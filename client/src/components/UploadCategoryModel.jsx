@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { IoAddSharp, IoClose } from 'react-icons/io5';
 import Axios from '@/utils/Axios.js';
 import SummaryApi from '@/common/SummaryApi.js';
@@ -108,7 +109,7 @@ const UploadCategoryModel = ({ close, fetchData }) => {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [close]);
 
-    return (
+    return createPortal(
         <section
             data-modal="true"
             onClick={(e) => {
@@ -252,7 +253,8 @@ const UploadCategoryModel = ({ close, fetchData }) => {
                 </form>
             </Card>
             </div>
-        </section>
+        </section>,
+        document.body
     );
 };
 

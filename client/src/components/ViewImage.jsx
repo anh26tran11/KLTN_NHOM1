@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { IoClose, IoExpand, IoContract } from 'react-icons/io5';
 import { FaSpinner } from 'react-icons/fa';
 
@@ -44,7 +45,7 @@ const ViewImage = ({ url, close }) => {
         setIsZoomed(!isZoomed);
     };
 
-    return (
+    return createPortal(
         <div
             data-modal="true"
             role="dialog"
@@ -56,7 +57,7 @@ const ViewImage = ({ url, close }) => {
                     close();
                 }
             }}
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 p-5 sm:p-6 flex items-center justify-center transition-opacity duration-300"
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs z-[60] p-5 sm:p-6 flex items-center justify-center transition-opacity duration-300"
         >
             <div
                 className={`relative transition-all duration-300 ${
@@ -151,7 +152,8 @@ const ViewImage = ({ url, close }) => {
                 )}
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

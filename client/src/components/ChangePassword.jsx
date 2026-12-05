@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
@@ -79,7 +80,7 @@ const ChangePassword = ({ close }) => {
         }
     };
 
-    return (
+    return createPortal(
         <section
             data-modal="true"
             onClick={close}
@@ -219,7 +220,8 @@ const ChangePassword = ({ close }) => {
                     </form>
                 </div>
             </div>
-        </section>
+        </section>,
+        document.body
     );
 };
 

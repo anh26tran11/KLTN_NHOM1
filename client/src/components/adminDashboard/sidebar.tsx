@@ -220,6 +220,193 @@ const findSectionForPath = (path: string): string | null => {
     return null;
 };
 
+const SIDEBAR_EASE =
+    'duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
+
+interface SidebarNavItemProps {
+    item: NavigationItem;
+    pathname: string;
+    collapsed: boolean;
+    unreadCount: number;
+    onNavigate: () => void;
+}
+
+// Defined outside Sidebar so React preserves DOM nodes and CSS transitions play smoothly
+function SidebarNavItem({
+    item,
+    pathname,
+    collapsed,
+    unreadCount,
+    onNavigate,
+}: SidebarNavItemProps) {
+    return (
+        <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+                <Link
+                    to={item.href}
+                    onClick={onNavigate}
+                    className={cn(
+                        'relative flex items-center rounded-xl py-2 text-sm font-medium overflow-hidden transition-[padding,background-color,color]',
+                        SIDEBAR_EASE,
+                        pathname === item.href
+                            ? 'bg-primary/15 text-primary font-semibold'
+                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                        collapsed ? 'px-[19px]' : 'px-3'
+                    )}
+                >
+                    <item.icon className="h-4 w-4 shrink-0" />
+                    <span
+                        className={cn(
+                            'truncate whitespace-nowrap overflow-hidden transition-[max-width,opacity,transform,margin] duration-200 ease-out motion-reduce:transition-none',
+                            collapsed
+                                ? 'ml-0 max-w-0 opacity-0 -translate-x-1 pointer-events-none'
+                                : 'ml-3 max-w-[180px] opacity-100 translate-x-0'
+                        )}
+                    >
+                        {item.name}
+                    </span>
+                    {item.name === 'Hỗ trợ khách hàng' && unreadCount > 0 && (
+                        <span
+                            className={cn(
+                                'flex items-center justify-center rounded-full bg-red-500 font-bold text-white shrink-0 transition-all duration-200 motion-reduce:transition-none',
+                                collapsed
+                                    ? 'absolute top-0.5 right-1 h-4 min-w-4 px-0.5 text-[9px]'
+                                    : 'ml-auto h-5 min-w-5 px-1 text-[10px]'
+                            )}
+                        >
+                            {unreadCount > 9 ? '9+' : unreadCount}
+                        </span>
+                    )}
+                </Link>
+            </TooltipTrigger>
+            {collapsed && (
+                <TooltipContent
+                    side="right"
+                    className="flex items-center gap-4"
+                >
+                    {item.name}
+                </TooltipContent>
+            )}
+        </Tooltip>
+    );
+}
+
+interface SidebarMenuSectionProps {
+    section: NavigationSection;
+    userRole: string;
+    pathname: string;
+    collapsed: boolean;
+    isExpanded: boolean;
+    unreadCount: number;
+    onToggle: (sectionKey: string) => void;
+    onNavigate: () => void;
+}
+
+function SidebarMenuSection({
+    section,
+    userRole,
+    pathname,
+    collapsed,
+    isExpanded,
+    unreadCount,
+    onToggle,
+    onNavigate,
+}: SidebarMenuSectionProps) {
+    const visibleItems = section.items.filter(
+        (item) => !item.roles || item.roles.includes(userRole)
+    );
+    if (visibleItems.length === 0) return null;
+
+    const sectionTitle =
+        section.key === 'restaurant'
+            ? userRole === 'CHEF'
+                ? 'Khu vực Bếp'
+                : userRole === 'WAITER'
+                  ? 'Nghiệp vụ Phục vụ'
+                  : userRole === 'CASHIER'
+                    ? 'Nghiệp vụ Thu ngân'
+                    : section.title
+            : section.title;
+
+    const SectionIcon =
+        section.key === 'restaurant' && userRole === 'CHEF'
+            ? ChefHat
+            : section.icon;
+
+    const isOpen = isExpanded && !collapsed;
+
+    return (
+        <div className="mb-1">
+            <Tooltip delayDuration={0}>
+                <TooltipTrigger asChild>
+                    <button
+                        type="button"
+                        onClick={() => onToggle(section.key)}
+                        aria-expanded={isOpen}
+                        className={cn(
+                            'w-full flex items-center py-2.5 rounded-xl text-left cursor-pointer overflow-hidden',
+                            'text-sm font-semibold text-foreground/85',
+                            'hover:bg-muted hover:text-foreground',
+                            'transition-[padding,background-color,color]',
+                            SIDEBAR_EASE,
+                            collapsed ? 'px-[19px]' : 'px-3'
+                        )}
+                    >
+                        <SectionIcon className="h-4 w-4 text-primary shrink-0" />
+                        <span
+                            className={cn(
+                                'truncate whitespace-nowrap overflow-hidden transition-[max-width,opacity,transform,margin] duration-200 ease-out motion-reduce:transition-none',
+                                collapsed
+                                    ? 'ml-0 max-w-0 opacity-0 -translate-x-1 pointer-events-none'
+                                    : 'ml-2.5 max-w-[175px] opacity-100 translate-x-0 flex-1'
+                            )}
+                        >
+                            {sectionTitle}
+                        </span>
+                        <ChevronDown
+                            className={cn(
+                                'h-4 shrink-0 text-muted-foreground transition-[transform,opacity,width,margin] duration-200 ease-out motion-reduce:transition-none',
+                                isExpanded && 'rotate-180',
+                                collapsed
+                                    ? 'ml-0 w-0 opacity-0 overflow-hidden'
+                                    : 'ml-2 w-4 opacity-100'
+                            )}
+                        />
+                    </button>
+                </TooltipTrigger>
+                {collapsed && (
+                    <TooltipContent side="right">{sectionTitle}</TooltipContent>
+                )}
+            </Tooltip>
+            <div
+                className={cn(
+                    'grid transition-[grid-template-rows,opacity,margin,visibility]',
+                    SIDEBAR_EASE,
+                    isOpen
+                        ? 'grid-rows-[1fr] opacity-100 mt-1 visible'
+                        : 'grid-rows-[0fr] opacity-0 mt-0 invisible pointer-events-none'
+                )}
+                aria-hidden={!isOpen}
+            >
+                <div className="overflow-hidden">
+                    <div className="ml-4 pl-2.5 border-l border-border/70 space-y-0.5 py-0.5">
+                        {visibleItems.map((item) => (
+                            <SidebarNavItem
+                                key={item.href}
+                                item={item}
+                                pathname={pathname}
+                                collapsed={false}
+                                unreadCount={unreadCount}
+                                onNavigate={onNavigate}
+                            />
+                        ))}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 interface SidebarProps {
     isMobileOpen?: boolean;
     setIsMobileOpen?: React.Dispatch<React.SetStateAction<boolean>> | ((open: boolean) => void);
@@ -235,6 +422,7 @@ export function Sidebar({
 
     const isMobileOpen = propMobileOpen !== undefined ? propMobileOpen : localMobileOpen;
     const setIsMobileOpen = propSetMobileOpen || setLocalMobileOpen;
+    const collapsed = isCollapsed && !isMobileOpen;
 
     // Helper to find which section matches the current path
     const activeSectionKey = findSectionForPath(pathname);
@@ -294,135 +482,13 @@ export function Sidebar({
             return next;
         });
     };
-    // NavItem component for individual links
-    const NavItem = ({
-        item,
-        isBottom = false,
-    }: {
-        item: NavigationItem;
-        isBottom?: boolean;
-    }) => (
-        <Tooltip delayDuration={0}>
-            <TooltipTrigger asChild>
-                <Link
-                    to={item.href}
-                    onClick={() => {
-                        if (typeof setIsMobileOpen === 'function') {
-                            setIsMobileOpen(false);
-                        }
-                    }}
-                    className={cn(
-                        'relative flex items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-                        pathname === item.href
-                            ? 'bg-primary/15 text-primary font-semibold'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                        isCollapsed && 'justify-center px-2'
-                    )}
-                >
-                    <item.icon
-                        className={cn('h-4 w-4 shrink-0', !isCollapsed && 'mr-3')}
-                    />
-                    {!isCollapsed && <span className="truncate">{item.name}</span>}
-                    {item.name === 'Hỗ trợ khách hàng' && unreadCount > 0 && (
-                        <span
-                            className={cn(
-                                'ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white',
-                                isCollapsed && 'absolute -top-1 -right-1'
-                            )}
-                        >
-                            {unreadCount > 9 ? '9+' : unreadCount}
-                        </span>
-                    )}
-                </Link>
-            </TooltipTrigger>
-            {isCollapsed && (
-                <TooltipContent
-                    side="right"
-                    className="flex items-center gap-4"
-                >
-                    {item.name}
-                </TooltipContent>
-            )}
-        </Tooltip>
-    );
-    // MenuSection component for collapsible groups
-    const MenuSection = ({ section }: { section: NavigationSection }) => {
-        // Filter items by role
-        const visibleItems = section.items.filter(
-            (item) => !item.roles || item.roles.includes(user.role)
-        );
-        if (visibleItems.length === 0) return null;
-        const isExpanded = expandedSections[section.key];
 
-        // Format section title and icon depending on role
-        const sectionTitle =
-            section.key === 'restaurant'
-                ? user.role === 'CHEF'
-                    ? 'Khu vực Bếp'
-                    : user.role === 'WAITER'
-                      ? 'Nghiệp vụ Phục vụ'
-                      : user.role === 'CASHIER'
-                        ? 'Nghiệp vụ Thu ngân'
-                        : section.title
-                : section.title;
-
-        const SectionIcon =
-            section.key === 'restaurant' && user.role === 'CHEF'
-                ? ChefHat
-                : section.icon;
-
-        return (
-            <div className="mb-1">
-                <Tooltip delayDuration={0}>
-                    <TooltipTrigger asChild>
-                        <button
-                            type="button"
-                            onClick={() => toggleSection(section.key)}
-                            className={cn(
-                                'w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left cursor-pointer',
-                                'text-sm font-semibold text-foreground/85',
-                                'hover:bg-muted hover:text-foreground',
-                                'transition-colors',
-                                isCollapsed && 'justify-center px-2'
-                            )}
-                        >
-                            {!isCollapsed && (
-                                <>
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        <SectionIcon className="h-4 w-4 text-primary shrink-0" />
-                                        <span className="truncate">
-                                            {sectionTitle}
-                                        </span>
-                                    </div>
-                                    <ChevronDown
-                                        className={cn(
-                                            'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
-                                            isExpanded && 'rotate-180'
-                                        )}
-                                    />
-                                </>
-                            )}
-                            {isCollapsed && (
-                                <SectionIcon className="h-4 w-4 text-primary shrink-0" />
-                            )}
-                        </button>
-                    </TooltipTrigger>
-                    {isCollapsed && (
-                        <TooltipContent side="right">
-                            {sectionTitle}
-                        </TooltipContent>
-                    )}
-                </Tooltip>
-                {isExpanded && !isCollapsed && (
-                    <div className="ml-4 pl-2.5 border-l border-border/70 mt-1 space-y-0.5">
-                        {visibleItems.map((item) => (
-                            <NavItem key={item.href} item={item} />
-                        ))}
-                    </div>
-                )}
-            </div>
-        );
+    const closeMobile = () => {
+        if (typeof setIsMobileOpen === 'function') {
+            setIsMobileOpen(false);
+        }
     };
+
     // Filter sections by user role
     const visibleSections = navigationSections.filter((section) =>
         section.roles.includes(user.role)
@@ -431,18 +497,22 @@ export function Sidebar({
         <TooltipProvider>
             <>
                 {/* Mobile Backdrop */}
-                {isMobileOpen && (
-                    <div
-                        className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 lg:hidden transition-opacity"
-                        onClick={() => setIsMobileOpen(false)}
-                        aria-hidden="true"
-                    />
-                )}
+                <div
+                    className={cn(
+                        'fixed inset-0 bg-black/60 backdrop-blur-xs z-50 lg:hidden transition-opacity duration-300 ease-out motion-reduce:transition-none',
+                        isMobileOpen
+                            ? 'opacity-100 pointer-events-auto'
+                            : 'opacity-0 pointer-events-none'
+                    )}
+                    onClick={closeMobile}
+                    aria-hidden="true"
+                />
 
                 <aside
                     className={cn(
-                        'fixed inset-y-0 left-0 z-50 flex flex-col bg-background border-r border-border transition-transform duration-300 ease-in-out lg:sticky lg:top-0 lg:h-dvh lg:z-auto shrink-0 shadow-2xl lg:shadow-none',
-                        isCollapsed ? 'w-[72px]' : 'w-72 max-w-[85vw]',
+                        'fixed inset-y-0 left-0 z-50 flex flex-col bg-background border-r border-border overflow-hidden transition-[width,transform] lg:sticky lg:top-0 lg:h-dvh lg:z-auto shrink-0 shadow-2xl lg:shadow-none will-change-[width,transform]',
+                        SIDEBAR_EASE,
+                        collapsed ? 'w-72 max-w-[85vw] lg:w-[72px]' : 'w-72 max-w-[85vw]',
                         isMobileOpen
                             ? 'translate-x-0'
                             : '-translate-x-full lg:translate-x-0'
@@ -451,8 +521,9 @@ export function Sidebar({
                     <div className="border-b border-border">
                         <div
                             className={cn(
-                                'flex h-16 items-center gap-2 px-4',
-                                isCollapsed && 'justify-center px-2'
+                                'flex h-16 items-center overflow-hidden transition-[padding]',
+                                SIDEBAR_EASE,
+                                collapsed ? 'px-1.5' : 'px-4'
                             )}
                         >
                             <Link
@@ -461,28 +532,36 @@ export function Sidebar({
                                         ? getDefaultWorkspaceByRole(user?.role)
                                         : '/'
                                 }
-                                onClick={() => setIsMobileOpen(false)}
-                                className="flex items-center gap-2 font-semibold"
+                                onClick={closeMobile}
+                                className="flex items-center font-semibold min-w-0 shrink-0"
                             >
                                 <img
                                     src={logo}
                                     alt="RestoHub logo"
-                                    width={26}
-                                    height={26}
+                                    className={cn(
+                                        'shrink-0 object-contain transition-[width,height]',
+                                        SIDEBAR_EASE,
+                                        collapsed ? 'w-6 h-6' : 'w-[26px] h-[26px]'
+                                    )}
                                 />
-                                {(!isCollapsed || isMobileOpen) && (
-                                    <span className="tracking-wide font-bold">
-                                        RestoHub
-                                    </span>
-                                )}
+                                <span
+                                    className={cn(
+                                        'tracking-wide font-bold whitespace-nowrap overflow-hidden transition-[max-width,opacity,transform,margin] duration-200 ease-out motion-reduce:transition-none',
+                                        collapsed
+                                            ? 'ml-0 max-w-0 opacity-0 -translate-x-1 pointer-events-none'
+                                            : 'ml-2 max-w-[140px] opacity-100 translate-x-0'
+                                    )}
+                                >
+                                    RestoHub
+                                </span>
                             </Link>
 
                             {/* Mobile close button */}
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="ml-auto h-8 w-8 lg:hidden"
-                                onClick={() => setIsMobileOpen(false)}
+                                className="ml-auto h-8 w-8 lg:hidden shrink-0"
+                                onClick={closeMobile}
                                 aria-label="Đóng menu"
                             >
                                 <X className="h-5 w-5" />
@@ -492,15 +571,14 @@ export function Sidebar({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className={cn(
-                                    'ml-auto h-8 w-8 hidden lg:inline-flex items-center justify-center',
-                                    isCollapsed && 'ml-0'
-                                )}
+                                title={isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+                                className="ml-auto h-8 w-8 hidden lg:inline-flex items-center justify-center shrink-0"
                                 onClick={() => setIsCollapsed(!isCollapsed)}
                             >
                                 <PanelLeftClose
                                     className={cn(
                                         'h-5 w-5 transition-transform',
+                                        SIDEBAR_EASE,
                                         isCollapsed && 'rotate-180'
                                     )}
                                 />
@@ -511,12 +589,19 @@ export function Sidebar({
                             </Button>
                         </div>
                     </div>
-                    <div className="flex-1 overflow-auto">
+                    <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbarCustom">
                         <nav className="flex-1 space-y-1 px-2 py-4">
                             {visibleSections.map((section) => (
-                                <MenuSection
+                                <SidebarMenuSection
                                     key={section.key}
                                     section={section}
+                                    userRole={user.role}
+                                    pathname={pathname}
+                                    collapsed={collapsed}
+                                    isExpanded={Boolean(expandedSections[section.key])}
+                                    unreadCount={unreadCount}
+                                    onToggle={toggleSection}
+                                    onNavigate={closeMobile}
                                 />
                             ))}
                         </nav>
@@ -526,7 +611,14 @@ export function Sidebar({
                             {bottomNavigation
                                 .filter((item) => !item.roles || item.roles.includes(user.role))
                                 .map((item) => (
-                                    <NavItem key={item.name} item={item} isBottom />
+                                    <SidebarNavItem
+                                        key={item.name}
+                                        item={item}
+                                        pathname={pathname}
+                                        collapsed={collapsed}
+                                        unreadCount={unreadCount}
+                                        onNavigate={closeMobile}
+                                    />
                                 ))}
                         </nav>
                     </div>

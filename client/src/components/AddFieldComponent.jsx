@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { IoClose } from 'react-icons/io5';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
@@ -7,11 +8,11 @@ import { Input } from './ui/input';
 import GlareHover from './GlareHover';
 
 const AddFieldComponent = ({ close, value, onChange, onSubmit }) => {
-    return (
+    return createPortal(
         <section
             data-modal="true"
             onClick={close}
-            className="bg-black/60 backdrop-blur-xs z-50 fixed inset-0 overflow-y-auto
+            className="bg-black/60 backdrop-blur-xs z-[60] fixed inset-0 overflow-y-auto
                 flex items-center justify-center p-4 sm:p-6"
         >
             <div
@@ -79,7 +80,8 @@ const AddFieldComponent = ({ close, value, onChange, onSubmit }) => {
                     </CardContent>
                 </Card>
             </div>
-        </section>
+        </section>,
+        document.body
     );
 };
 

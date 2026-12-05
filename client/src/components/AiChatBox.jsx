@@ -365,17 +365,6 @@ export default function AiChatBox() {
                 setAdminTyping(isTyping);
             };
 
-            const onConversationClosed = () => {
-                setMessages((prev) => [
-                    ...prev,
-                    {
-                        senderRole: 'system',
-                        text: 'Quản lý đã kết thúc phiên hỗ trợ. Bạn có thể tiếp tục trò chuyện với Trợ lý AI.',
-                    },
-                ]);
-                setChatMode('ai');
-            };
-
             const handlers = {
                 connect: onConnect,
                 'conversation:joined': onConversationJoined,
@@ -384,7 +373,6 @@ export default function AiChatBox() {
                 'mode:changed': onModeChanged,
                 'ai:typing': onAiTyping,
                 'admin:typing': onAdminTyping,
-                'conversation:closed': onConversationClosed,
             };
             Object.entries(handlers).forEach(([event, fn]) => {
                 socket.on(event, fn);

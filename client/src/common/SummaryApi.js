@@ -257,10 +257,6 @@ const SummaryApi = {
         url: '/api/support/conversations/:id/messages',
         method: 'post'
     },
-    close_support_conversation: {
-        url: '/api/support/conversations/:id/close',
-        method: 'patch'
-    },
     mark_support_conversation_read: {
         url: '/api/support/conversations/:id/read',
         method: 'patch'

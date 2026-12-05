@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import Axios from './../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
@@ -39,7 +40,7 @@ const UserProfileAvatarEdit = ({ close }) => {
         }
     };
 
-    return (
+    return createPortal(
         <section
             data-modal="true"
             onClick={close}
@@ -143,7 +144,8 @@ const UserProfileAvatarEdit = ({ close }) => {
                 </div>
                 </div>
             </div>
-        </section>
+        </section>,
+        document.body
     );
 };
 

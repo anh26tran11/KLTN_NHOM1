@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -269,7 +270,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
 
     if (!open) return null;
 
-    return (
+    return createPortal(
         <section
             data-modal="true"
             onClick={(e) => {
@@ -668,6 +669,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                     </div>
                 </div>
             </div>
-        </section>
+        </section>,
+        document.body
     );
 }

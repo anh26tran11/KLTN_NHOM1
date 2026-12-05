@@ -405,7 +405,7 @@ export function registerSupportChatSocket(io) {
                     };
 
                     const updatedChat = await SupportChat.findOneAndUpdate(
-                        { conversationId, chatMode: "ai", status: { $ne: "closed" } },
+                        { conversationId, chatMode: "ai" },
                         {
                             $push: { messages: aiMsg },
                             $set: { lastMessage: safeReply.slice(0, 500), lastMessageAt: aiNow },
@@ -432,7 +432,7 @@ export function registerSupportChatSocket(io) {
                         createdAt: new Date(),
                     };
                     const updatedFallback = await SupportChat.findOneAndUpdate(
-                        { conversationId, chatMode: "ai", status: { $ne: "closed" } },
+                        { conversationId, chatMode: "ai" },
                         { $push: { messages: fallbackMsg } },
                         { new: true, projection: { messages: { $slice: -1 } } }
                     );
@@ -622,46 +622,6 @@ export function registerSupportChatSocket(io) {
             } catch (err) {
                 console.error("[Socket] admin:switchMode error:", err?.message || err);
                 if (typeof ack === "function") ack({ ok: false, message: "Không thể chuyển chế độ hội thoại" });
-            }
-        });
-
-        socket.on("admin:closeConversation", async (payload, ack) => {
-            try {
-                const data = payload && typeof payload === "object" ? payload : {};
-                const adminUser = await authorizeAdminUser(socket, data.token);
-                if (!adminUser) {
-                    const errMsg = "Yêu cầu quyền quản lý";
-                    socket.emit("admin:error", { message: errMsg });
-                    if (typeof ack === "function") ack({ ok: false, message: errMsg });
-                    return;
-                }
-                if (!isSafeConversationId(data.conversationId)) {
-                    const errMsg = "Mã hội thoại không hợp lệ";
-                    socket.emit("admin:error", { message: errMsg });
-                    if (typeof ack === "function") ack({ ok: false, message: errMsg });
-                    return;
-                }
-
-                const conversationId = data.conversationId.trim();
-                const chat = await SupportChat.findOneAndUpdate(
-                    { conversationId },
-                    { $set: { status: "closed", chatMode: "ai", unreadByAdmin: 0 } },
-                    { new: true, projection: SUMMARY_FIELDS }
-                );
-                if (!chat) {
-                    const errMsg = "Hội thoại không tồn tại";
-                    socket.emit("admin:error", { message: errMsg });
-                    if (typeof ack === "function") ack({ ok: false, message: errMsg });
-                    return;
-                }
-
-                io.to(supportRoom(conversationId)).emit("conversation:closed", { conversationId });
-                io.to("admin_room").emit("admin:conversationUpdated", toConversationSummary(chat));
-                console.log(`[Socket] Conversation closed: ${conversationId}`);
-                if (typeof ack === "function") ack({ ok: true });
-            } catch (err) {
-                console.error("[Socket] admin:closeConversation error:", err?.message || err);
-                if (typeof ack === "function") ack({ ok: false, message: "Không thể đóng hội thoại" });
             }
         });
 

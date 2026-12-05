@@ -84,7 +84,6 @@ export default function SupportChatBox() {
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState('');
     const [connected, setConnected] = useState(false);
-    const [isClosed, setIsClosed] = useState(false);
     const [adminTyping, setAdminTyping] = useState(false);
     const [hasNewMessage, setHasNewMessage] = useState(false);
     const [guestName, setGuestName] = useState('');
@@ -169,7 +168,6 @@ export default function SupportChatBox() {
                 conversationId,
                 clientToken,
                 messages: history,
-                status,
             }) => {
                 retryingJoinRef.current = false;
                 conversationIdRef.current = conversationId;
@@ -179,7 +177,6 @@ export default function SupportChatBox() {
                     localStorage.setItem(GUEST_TOKEN_KEY, clientToken);
                 }
                 setMessages(history || []);
-                setIsClosed(status === 'closed');
             };
 
             const onChatError = () => {
@@ -220,7 +217,6 @@ export default function SupportChatBox() {
                 );
             };
 
-            const onConversationClosed = () => setIsClosed(true);
             const onDisconnect = () => setConnected(false);
             const onReconnect = () => doJoin();
 
@@ -230,7 +226,6 @@ export default function SupportChatBox() {
                 'chat:error': onChatError,
                 'message:new': onMessageNew,
                 'admin:typing': onAdminTyping,
-                'conversation:closed': onConversationClosed,
                 disconnect: onDisconnect,
                 reconnect: onReconnect,
             };
@@ -281,7 +276,6 @@ export default function SupportChatBox() {
             conversationIdRef.current = null;
             clientTokenRef.current = null;
             setMessages([]);
-            setIsClosed(false);
             setAdminTyping(false);
             setHasNewMessage(false);
             setNameEntered(true); // logged-in user không cần nhập tên
@@ -300,7 +294,6 @@ export default function SupportChatBox() {
             // User đã logout → reset về trạng thái guest
             conversationIdRef.current = null;
             setMessages([]);
-            setIsClosed(false);
             setNameEntered(false);
             setGuestName('');
             setHasNewMessage(false);
@@ -361,7 +354,7 @@ export default function SupportChatBox() {
 
     const handleSend = () => {
         const text = input.trim();
-        if (!text || isClosed || !socketRef.current?.connected) return;
+        if (!text || !socketRef.current?.connected) return;
 
         socketRef.current.emit('customer:message', {
             conversationId: conversationIdRef.current,
@@ -375,38 +368,6 @@ export default function SupportChatBox() {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             handleSend();
-        }
-    };
-
-    const handleNewChat = () => {
-        // Xóa conversation & clientToken guest cũ khỏi storage và state
-        const storageKey = getStorageKey(user?._id || null);
-        localStorage.removeItem(storageKey);
-        if (!user?._id) {
-            localStorage.removeItem(GUEST_TOKEN_KEY);
-            clientTokenRef.current = null;
-        }
-        conversationIdRef.current = null;
-        detachSocketListeners(socketRef.current);
-
-        // Ngắt socket cũ
-        destroySocket();
-        socketRef.current = null;
-        setConnected(false);
-
-        // Reset UI
-        setMessages([]);
-        setIsClosed(false);
-        setAdminTyping(false);
-        setInput('');
-
-        // Nếu là guest, hiện lại form nhập tên
-        if (!user?._id) {
-            setNameEntered(false);
-            setGuestName('');
-        } else {
-            // Nếu đã đăng nhập, tự động kết nối mới luon
-            connectAndJoin(user.name || 'Khách', user._id);
         }
     };
 
@@ -564,58 +525,35 @@ export default function SupportChatBox() {
                                             <ChatBubble key={i} msg={msg} />
                                         ))}
                                         {adminTyping && <TypingIndicator />}
-                                        {isClosed && (
-                                            <div className="text-center py-3 border-t border-gray-100 dark:border-gray-800 mt-2 flex flex-col items-center gap-2">
-                                                <p className="text-xs text-gray-400">
-                                                    Hội thoại đã được đóng. Cảm
-                                                    ơn bạn đã liên hệ!
-                                                </p>
-                                                <button
-                                                    onClick={handleNewChat}
-                                                    className="px-4 py-1.5 rounded-full text-xs font-medium bg-gradient-to-r from-emerald-500 to-teal-600 text-white hover:opacity-90 active:scale-95 transition cursor-pointer shadow-md shadow-teal-500/30"
-                                                >
-                                                    ✨ Bắt đầu chat mới
-                                                </button>
-                                            </div>
-                                        )}
                                         <div ref={messagesEndRef} />
                                     </div>
 
                                     {/* Input */}
                                     <div className="px-3 pb-3 pt-2 flex-shrink-0 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900">
-                                        {isClosed ? (
+                                        <div className="flex items-end gap-2 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-2 shadow-sm">
+                                            <textarea
+                                                ref={inputRef}
+                                                value={input}
+                                                onChange={(e) =>
+                                                    setInput(e.target.value)
+                                                }
+                                                onKeyDown={handleKeyDown}
+                                                placeholder="Nhập tin nhắn..."
+                                                rows={1}
+                                                disabled={!connected}
+                                                className="flex-1 resize-none bg-transparent text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 outline-none leading-relaxed max-h-24 overflow-y-auto"
+                                            />
                                             <button
-                                                onClick={handleNewChat}
-                                                className="w-full py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-sm font-medium cursor-pointer hover:opacity-90 active:scale-[0.98] transition shadow-md shadow-teal-500/30"
+                                                onClick={handleSend}
+                                                disabled={
+                                                    !input.trim() ||
+                                                    !connected
+                                                }
+                                                className="flex-shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-95 cursor-pointer shadow"
                                             >
-                                                ✨ Bắt đầu chat mới
+                                                <Send size={14} />
                                             </button>
-                                        ) : (
-                                            <div className="flex items-end gap-2 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-2 shadow-sm">
-                                                <textarea
-                                                    ref={inputRef}
-                                                    value={input}
-                                                    onChange={(e) =>
-                                                        setInput(e.target.value)
-                                                    }
-                                                    onKeyDown={handleKeyDown}
-                                                    placeholder="Nhập tin nhắn..."
-                                                    rows={1}
-                                                    disabled={!connected}
-                                                    className="flex-1 resize-none bg-transparent text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 outline-none leading-relaxed max-h-24 overflow-y-auto"
-                                                />
-                                                <button
-                                                    onClick={handleSend}
-                                                    disabled={
-                                                        !input.trim() ||
-                                                        !connected
-                                                    }
-                                                    className="flex-shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-95 cursor-pointer shadow"
-                                                >
-                                                    <Send size={14} />
-                                                </button>
-                                            </div>
-                                        )}
+                                        </div>
                                         <p className="text-center text-[10px] text-gray-400 dark:text-gray-600 mt-1.5">
                                             Phản hồi trong vòng vài phút
                                         </p>

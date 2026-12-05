@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Axios from '../utils/Axios';
@@ -1690,9 +1691,10 @@ const CheckoutPage = () => {
                     </div>
                 </div>
             </div>
-            {showConfirmModal.show && (
-                <div
-                    data-modal="true"
+            {showConfirmModal.show &&
+                createPortal(
+                    <div
+                        data-modal="true"
                     onClick={(e) => {
                         if (e.target === e.currentTarget && !loading) {
                             setShowConfirmModal({ show: false, type: '' });
@@ -1789,8 +1791,9 @@ const CheckoutPage = () => {
                         </div>
                         </div>
                     </div>
-                </div>
-            )}
+                </div>,
+                    document.body
+                )}
         </section>
     );
 };

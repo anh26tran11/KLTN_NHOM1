@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useForm } from 'react-hook-form';
 import { useGlobalContext } from '../provider/GlobalProvider';
 import Axios from '../utils/Axios';
@@ -249,7 +250,7 @@ const EditAddressDetails = ({ close, data }) => {
         }
     };
 
-    return (
+    return createPortal(
         <section
             data-modal="true"
             onClick={(e) => {
@@ -558,7 +559,8 @@ const EditAddressDetails = ({ close, data }) => {
                 </form>
             </Card>
             </div>
-        </section>
+        </section>,
+        document.body
     );
 };
 

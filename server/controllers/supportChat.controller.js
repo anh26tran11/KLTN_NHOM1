@@ -249,54 +249,6 @@ export async function getConversationById(req, res) {
     }
 }
 
-// Admin: đóng ticket (đồng bộ với socket: closed + ai + unreadByAdmin: 0)
-export async function closeConversation(req, res) {
-    try {
-        const rawId = req.params?.id;
-        if (!isSafeConversationId(rawId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Mã hội thoại không hợp lệ",
-                error: true,
-            });
-        }
-        const id = rawId.trim();
-
-        const chat = await SupportChat.findOneAndUpdate(
-            { conversationId: id },
-            { $set: { status: "closed", chatMode: "ai", unreadByAdmin: 0 } },
-            { new: true }
-        )
-            .select("-messages -clientTokenHash")
-            .lean();
-
-        if (!chat) {
-            return res.status(404).json({
-                success: false,
-                message: "Không tìm thấy hội thoại",
-                error: true,
-            });
-        }
-
-        const io = getIO();
-        if (io) {
-            io.to(supportRoom(chat.conversationId)).emit("conversation:closed", {
-                conversationId: chat.conversationId,
-            });
-            io.to("admin_room").emit("admin:conversationUpdated", {
-                conversationId: chat.conversationId,
-                status: chat.status,
-                chatMode: chat.chatMode,
-                unreadByAdmin: 0,
-            });
-        }
-
-        return res.json({ success: true, data: chat, error: false });
-    } catch (error) {
-        return handleControllerError(res, error, "Lỗi khi đóng hội thoại");
-    }
-}
-
 // Admin: đánh dấu đã đọc
 export async function markAsRead(req, res) {
     try {

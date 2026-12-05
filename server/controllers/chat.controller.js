@@ -750,10 +750,10 @@ async function persistAiTurn({
 
     if (existingChat) {
         return SupportChat.findOneAndUpdate(
-            { conversationId, chatMode: "ai", status: { $ne: "closed" } },
+            { conversationId, chatMode: "ai" },
             {
                 $push: { messages: { $each: pair } },
-                $set: { lastMessage: safeReply.slice(0, 500), lastMessageAt: now },
+                $set: { status: "open", lastMessage: safeReply.slice(0, 500), lastMessageAt: now },
             },
             { new: true }
         );

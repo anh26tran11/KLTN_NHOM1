@@ -11,7 +11,6 @@ import {
     X,
     User,
     Clock,
-    CheckCircle,
     Wifi,
     WifiOff,
     RefreshCw,
@@ -64,7 +63,7 @@ export default function SupportChatAdmin() {
     const [loading, setLoading] = useState(false);
     const [sending, setSending] = useState(false);
     const [unreadMap, setUnreadMap] = useState({});
-    const [filterTab, setFilterTab] = useState('all'); // 'all' | 'manager' | 'ai' | 'closed'
+    const [filterTab, setFilterTab] = useState('all'); // 'all' | 'manager' | 'ai'
     const [searchQuery, setSearchQuery] = useState('');
 
     const messagesEndRef = useRef(null);
@@ -236,17 +235,6 @@ export default function SupportChatAdmin() {
             );
         };
 
-        const handleConvClosed = (payload) => {
-            const targetId = payload?.conversationId || selectedIdRef.current;
-            setConversations((prev) =>
-                prev.map((c) =>
-                    c.conversationId === targetId
-                        ? { ...c, status: 'closed', chatMode: 'ai' }
-                        : c
-                )
-            );
-        };
-
         socket.on('connect', handleConnect);
         socket.on('disconnect', handleDisconnect);
         socket.on('admin:error', handleAdminError);
@@ -254,7 +242,6 @@ export default function SupportChatAdmin() {
         socket.on('admin:conversationUpdated', handleConvUpdated);
         socket.on('message:new', handleNewMessage);
         socket.on('mode:changed', handleModeChanged);
-        socket.on('conversation:closed', handleConvClosed);
 
         return () => {
             socket.off('connect', handleConnect);
@@ -264,7 +251,6 @@ export default function SupportChatAdmin() {
             socket.off('admin:conversationUpdated', handleConvUpdated);
             socket.off('message:new', handleNewMessage);
             socket.off('mode:changed', handleModeChanged);
-            socket.off('conversation:closed', handleConvClosed);
         };
     }, [user?._id, user?.name, user?.role, upsertMessage]);
 
@@ -473,54 +459,6 @@ export default function SupportChatAdmin() {
             });
     };
 
-    // Đóng cuộc hội thoại
-    const handleClose = async () => {
-        if (!selectedId) return;
-        const targetId = selectedId;
-        const socket = socketRef.current;
-        if (socket?.connected) {
-            socket.emit(
-                'admin:closeConversation',
-                {
-                    conversationId: targetId,
-                    token: getAccessToken(),
-                },
-                (ack) => {
-                    if (ack?.ok) {
-                        setConversations((prev) =>
-                            prev.map((c) =>
-                                c.conversationId === targetId
-                                    ? { ...c, status: 'closed', chatMode: 'ai' }
-                                    : c
-                            )
-                        );
-                    }
-                }
-            );
-            return;
-        }
-        try {
-            const res = await Axios({
-                ...SummaryApi.close_support_conversation,
-                url: SummaryApi.close_support_conversation.url.replace(
-                    ':id',
-                    encodeURIComponent(targetId)
-                ),
-            });
-            if (res.data?.success) {
-                setConversations((prev) =>
-                    prev.map((c) =>
-                        c.conversationId === targetId
-                            ? { ...c, status: 'closed', chatMode: 'ai' }
-                            : c
-                    )
-                );
-            }
-        } catch (err) {
-            toast.error(err?.response?.data?.message || 'Không thể đóng hội thoại');
-        }
-    };
-
     const selectedConv = conversations.find(
         (c) => c.conversationId === selectedId
     );
@@ -535,7 +473,6 @@ export default function SupportChatAdmin() {
         // Tab lọc
         if (filterTab === 'manager' && c.chatMode !== 'manager') return false;
         if (filterTab === 'ai' && c.chatMode === 'manager') return false;
-        if (filterTab === 'closed' && c.status !== 'closed') return false;
 
         // Tìm kiếm
         if (searchQuery.trim()) {
@@ -549,7 +486,7 @@ export default function SupportChatAdmin() {
     });
 
     const managerRequestsCount = conversations.filter(
-        (c) => c.chatMode === 'manager' && c.status !== 'closed'
+        (c) => c.chatMode === 'manager'
     ).length;
 
     return (
@@ -594,7 +531,7 @@ export default function SupportChatAdmin() {
                 </div>
 
                 {/* Filter Tabs */}
-                <div className="grid grid-cols-4 border-b border-border bg-muted/40 p-1.5 gap-1 text-xs">
+                <div className="grid grid-cols-3 border-b border-border bg-muted/40 p-1.5 gap-1 text-xs">
                     <button
                         onClick={() => setFilterTab('all')}
                         className={`py-1.5 px-1.5 rounded-lg font-semibold transition cursor-pointer text-center whitespace-nowrap ${
@@ -629,16 +566,6 @@ export default function SupportChatAdmin() {
                         }`}
                     >
                         Chat AI
-                    </button>
-                    <button
-                        onClick={() => setFilterTab('closed')}
-                        className={`py-1.5 px-1.5 rounded-lg font-semibold transition cursor-pointer text-center whitespace-nowrap ${
-                            filterTab === 'closed'
-                                ? 'bg-card text-foreground shadow-xs border border-border/60'
-                                : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                    >
-                        Đã đóng
                     </button>
                 </div>
 
@@ -719,15 +646,6 @@ export default function SupportChatAdmin() {
                                                 {unreadMap[conv.conversationId]}
                                             </span>
                                         )}
-                                        {conv.status === 'closed' ? (
-                                            <CheckCircle
-                                                size={11}
-                                                className="text-muted-foreground"
-                                                title="Đã đóng"
-                                            />
-                                        ) : (
-                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                        )}
                                     </div>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground truncate pl-7">
@@ -789,12 +707,7 @@ export default function SupportChatAdmin() {
                                     )}
                                 </div>
                                 <p className="text-[11px] text-muted-foreground mt-0.5 truncate max-w-[140px] sm:max-w-none">
-                                    ID: <span className="font-mono text-[10px]">{selectedConv.conversationId.slice(0, 8)}...</span> • Trạng thái:{' '}
-                                    {selectedConv.status === 'open' ? (
-                                        <span className="text-emerald-600 font-medium">Đang mở</span>
-                                    ) : (
-                                        <span className="text-muted-foreground">Đã đóng</span>
-                                    )}
+                                    ID: <span className="font-mono text-[10px]">{selectedConv.conversationId.slice(0, 8)}...</span>
                                 </p>
                             </div>
                         </div>
@@ -820,18 +733,6 @@ export default function SupportChatAdmin() {
                                     <RotateCcw size={13} />
                                     <span className="hidden sm:inline">Chuyển về cho AI</span>
                                     <span className="sm:hidden">Cho AI</span>
-                                </button>
-                            )}
-
-                            {selectedConv.status === 'open' && (
-                                <button
-                                    onClick={handleClose}
-                                    className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer whitespace-nowrap"
-                                    title="Đóng cuộc hội thoại"
-                                >
-                                    <X size={12} />
-                                    <span className="hidden sm:inline">Đóng hội thoại</span>
-                                    <span className="sm:hidden">Đóng</span>
                                 </button>
                             )}
                         </div>
@@ -911,13 +812,6 @@ export default function SupportChatAdmin() {
 
                     {/* Input Area */}
                     <div className="px-3 sm:px-5 pb-3 sm:pb-4 pt-2 border-t border-border bg-card/20">
-                        {selectedConv.status === 'closed' ? (
-                            <div className="text-center py-2 text-xs text-muted-foreground flex items-center justify-center gap-2">
-                                <CheckCircle size={14} />
-                                <span>Hội thoại đã đóng. Bạn có thể gửi tin nhắn để mở lại cuộc hội thoại.</span>
-                            </div>
-                        ) : null}
-
                         <div className="flex items-end gap-2 sm:gap-2.5 bg-muted/40 rounded-xl pl-3.5 pr-2 py-1.5 border border-border focus-within:ring-2 focus-within:ring-primary/20">
                             <textarea
                                 ref={inputRef}
