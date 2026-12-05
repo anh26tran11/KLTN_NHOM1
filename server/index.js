@@ -26,6 +26,11 @@ import notificationRouter from './route/notification.route.js';
 import reviewRouter from './route/review.route.js';
 import { registerSupportChatSocket } from "./socket/supportChat.socket.js";
 import { initAppSocket } from "./socket/appSocket.js";
+import {
+    ensureDailyTableReset,
+    resetStaleOccupiedTablesForNewDay,
+    scheduleDailyTableReset,
+} from "./utils/tableDailyReset.js";
 
 const app = express();
 const isVercel = process.env.VERCEL === "1";
@@ -121,10 +126,10 @@ app.use('/api/product', productRouter);
 app.use('/api/cart', cartRouter);
 app.use('/api/order', orderRouter);
 app.use('/api/voucher', voucherRouter);
-app.use('/api/table', tableRouter);
-app.use('/api/booking', bookingRouter);
+app.use('/api/table', ensureDailyTableReset, tableRouter);
+app.use('/api/booking', ensureDailyTableReset, bookingRouter);
 app.use('/api/employee', employeeRouter);
-app.use('/api/table-order', tableOrderRouter);
+app.use('/api/table-order', ensureDailyTableReset, tableOrderRouter);
 app.use('/api/chat', chatRouter);
 app.use('/api/support', supportChatRouter);
 app.use('/api/notification', notificationRouter);
@@ -230,7 +235,11 @@ if (!isVercel) {
     initAppSocket(io);
 
     connectDB()
-        .then(() => {
+        .then(async () => {
+            await resetStaleOccupiedTablesForNewDay().catch((err) => {
+                console.error("[TableDailyReset] Startup error:", err?.message || err);
+            });
+            scheduleDailyTableReset();
             httpServer.listen(PORT, () => {
                 console.log("Server is running", PORT);
             });
