@@ -35,10 +35,10 @@ const EditSubCategoryModel = ({ close, fetchData, data: SubCategoryData }) => {
         category:
             SubCategoryData.categoryData &&
             Array.isArray(SubCategoryData.categoryData)
-                ? [...SubCategoryData.categoryData]
+                ? SubCategoryData.categoryData.filter(Boolean)
                 : SubCategoryData.category &&
                   Array.isArray(SubCategoryData.category)
-                ? [...SubCategoryData.category]
+                ? SubCategoryData.category.filter(Boolean)
                 : [],
     });
 
@@ -94,6 +94,19 @@ const EditSubCategoryModel = ({ close, fetchData, data: SubCategoryData }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (!data.name?.trim()) {
+            AxiosToastError({ message: 'Vui lòng nhập tên loại sản phẩm' });
+            return;
+        }
+        if (!data.image) {
+            AxiosToastError({ message: 'Vui lòng tải ảnh loại sản phẩm' });
+            return;
+        }
+        if (data.category.length === 0) {
+            AxiosToastError({ message: 'Vui lòng chọn ít nhất 1 danh mục cha' });
+            return;
+        }
 
         try {
             setLoading(true);
@@ -301,18 +314,25 @@ const EditSubCategoryModel = ({ close, fetchData, data: SubCategoryData }) => {
                                     <SelectValue placeholder="Chọn danh mục" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {allCategory.map((category) => {
-                                        return (
-                                            <SelectItem
-                                                value={category?._id}
-                                                key={
-                                                    category._id + 'subCategory'
-                                                }
-                                            >
-                                                {category?.name}
-                                            </SelectItem>
-                                        );
-                                    })}
+                                    {allCategory
+                                        .filter(
+                                            (cat) =>
+                                                !data.category.some(
+                                                    (sel) => sel._id === cat._id
+                                                )
+                                        )
+                                        .map((category) => {
+                                            return (
+                                                <SelectItem
+                                                    value={category?._id}
+                                                    key={
+                                                        category._id + 'subCategory'
+                                                    }
+                                                >
+                                                    {category?.name}
+                                                </SelectItem>
+                                            );
+                                        })}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -330,6 +350,12 @@ const EditSubCategoryModel = ({ close, fetchData, data: SubCategoryData }) => {
                             </Button>
                             <Button
                                 type="submit"
+                                disabled={
+                                    !data.name?.trim() ||
+                                    !data.image ||
+                                    data.category.length === 0 ||
+                                    loading
+                                }
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl"
                             >
                                 {loading ? <Loading /> : 'Cập nhật'}

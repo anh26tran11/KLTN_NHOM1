@@ -222,6 +222,52 @@ export const updateSubCategoryController = async (req, res) => {
                     success: false
                 });
             }
+
+            // Prevent removing a parent category if active products would be left without any subcategory in that category
+            const newCatSet = new Set(parsedCats.ids.map(String));
+            const removedCatIds = (check.category || [])
+                .map((id) => String(id))
+                .filter((id) => !newCatSet.has(id));
+
+            if (removedCatIds.length > 0) {
+                const affectedProducts = await ProductModel.find({
+                    subCategory: _id,
+                    category: { $in: removedCatIds },
+                    isDeleted: { $ne: true },
+                }).select('category subCategory').lean();
+
+                if (affectedProducts.length > 0) {
+                    const otherSubIds = [...new Set(
+                        affectedProducts
+                            .flatMap((p) => (p.subCategory || []).map(String))
+                            .filter((sid) => sid !== String(_id))
+                    )];
+                    const otherSubs = otherSubIds.length > 0
+                        ? await SubCategoryModel.find({
+                            _id: { $in: otherSubIds },
+                            isDeleted: { $ne: true },
+                        }).select('category').lean()
+                        : [];
+                    const otherSubCatMap = new Map(
+                        otherSubs.map((s) => [String(s._id), new Set((s.category || []).map(String))])
+                    );
+
+                    const orphanedCount = affectedProducts.filter((p) => {
+                        const pRemoved = (p.category || []).map(String).filter((cid) => removedCatIds.includes(cid));
+                        const pOtherSubs = (p.subCategory || []).map(String).filter((sid) => otherSubCatMap.has(sid));
+                        return pRemoved.some((cid) => !pOtherSubs.some((sid) => otherSubCatMap.get(sid).has(cid)));
+                    }).length;
+
+                    if (orphanedCount > 0) {
+                        return res.status(400).json({
+                            message: `Không thể bỏ danh mục cha vì ${orphanedCount} sản phẩm sẽ không còn loại sản phẩm nào thuộc danh mục đó. Vui lòng cập nhật sản phẩm trước.`,
+                            error: true,
+                            success: false
+                        });
+                    }
+                }
+            }
+
             updateFields.category = parsedCats.ids;
         }
 

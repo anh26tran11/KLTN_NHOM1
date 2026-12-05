@@ -41,8 +41,8 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
         _id: propsData._id,
         name: propsData.name || '',
         image: propsData.image ? [...propsData.image] : [],
-        category: propsData.category ? [...propsData.category] : [],
-        subCategory: propsData.subCategory ? [...propsData.subCategory] : [],
+        category: propsData.category ? propsData.category.filter(Boolean) : [],
+        subCategory: propsData.subCategory ? propsData.subCategory.filter(Boolean) : [],
         unit: propsData.unit || '',
         stock: propsData.stock || '',
         price: propsData.price || '',
@@ -55,6 +55,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
     });
 
     const [loading, setLoading] = useState(false);
+    const [refsLoaded, setRefsLoaded] = useState(false);
     const [imageURL, setImageURL] = useState('');
     const [fieldName, setFieldName] = useState('');
 
@@ -159,6 +160,8 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                 }
             } catch (error) {
                 console.error('Error refreshing categories/subcategories:', error);
+            } finally {
+                setRefsLoaded(true);
             }
         };
 
@@ -203,6 +206,32 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
     const [selectSubCategoryValue, setSelectSubCategoryValue] = useState('');
     const allSubCategory = useSelector((state) => state.product.allSubCategory);
 
+    const getSubCatCategoryIds = (sub) =>
+        (Array.isArray(sub?.category) ? sub.category : [])
+            .filter(Boolean)
+            .map((c) => String(c._id || c));
+
+    const categoryHasSubCategory = (catId) =>
+        allSubCategory.some((sub) => getSubCatCategoryIds(sub).includes(String(catId)));
+
+    const uncoveredCategories = data.category.filter(
+        (cat) =>
+            !data.subCategory.some((sub) =>
+                getSubCatCategoryIds(sub).includes(String(cat._id || cat))
+            )
+    );
+
+    const availableSubCategories = allSubCategory.filter((subCat) => {
+        const notSelected = !data.subCategory.some(
+            (selected) => String(selected._id || selected) === String(subCat._id)
+        );
+        const subCatCatIds = getSubCatCategoryIds(subCat);
+        const belongsToSelectedCategory = data.category.some((selectedCategory) =>
+            subCatCatIds.includes(String(selectedCategory?._id || selectedCategory))
+        );
+        return notSelected && belongsToSelectedCategory;
+    });
+
     const handleRemoveSubCategorySelected = (subCategoryId) => {
         const updated = data.subCategory.filter(
             (el) => el._id !== subCategoryId
@@ -230,6 +259,22 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (data.category.length === 0) {
+            AxiosToastError({ message: 'Vui lòng chọn ít nhất 1 danh mục' });
+            return;
+        }
+        if (data.subCategory.length === 0) {
+            AxiosToastError({ message: 'Vui lòng chọn ít nhất 1 loại sản phẩm thuộc danh mục đã chọn' });
+            return;
+        }
+        if (uncoveredCategories.length > 0) {
+            AxiosToastError({
+                message: `Vui lòng chọn ít nhất 1 loại sản phẩm cho danh mục: ${uncoveredCategories.map((c) => c.name).join(', ')}`,
+            });
+            return;
+        }
+
         setLoading(true);
 
         try {
@@ -466,6 +511,13 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                         (el) => el._id === value
                                     );
 
+                                    if (refsLoaded && !categoryHasSubCategory(value)) {
+                                        AxiosToastError({
+                                            message: `Danh mục "${categoryDetails?.name || ''}" chưa có loại sản phẩm nào. Vui lòng tạo loại sản phẩm trước.`,
+                                        });
+                                        return;
+                                    }
+
                                     // Check for duplicates
                                     const alreadySelected = data.category.some(
                                         (cate) => cate._id === value
@@ -495,21 +547,32 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                                         selected._id === cat._id
                                                 )
                                         )
-                                        .map((category) => (
-                                            <SelectItem
-                                                key={category._id}
-                                                value={category._id}
-                                            >
-                                                {category.name}
-                                            </SelectItem>
-                                        ))}
+                                        .map((category) => {
+                                            const hasSubs =
+                                                !refsLoaded ||
+                                                categoryHasSubCategory(category._id);
+                                            return (
+                                                <SelectItem
+                                                    key={category._id}
+                                                    value={category._id}
+                                                    disabled={!hasSubs}
+                                                >
+                                                    {category.name}
+                                                    {!hasSubs
+                                                        ? ' (chưa có loại sản phẩm)'
+                                                        : ''}
+                                                </SelectItem>
+                                            );
+                                        })}
                                 </SelectContent>
                             </Select>
                         </div>
 
                         {/* Sub Category Selection */}
                         <div className="space-y-2">
-                            <Label htmlFor="subCategory">Loại sản phẩm</Label>
+                            <Label htmlFor="subCategory">
+                                Loại sản phẩm <span className="text-red-500">*</span>
+                            </Label>
 
                             {/* Selected SubCategories */}
                             {data.subCategory.length > 0 && (
@@ -574,49 +637,20 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                         <SelectValue placeholder="Chọn loại sản phẩm" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {allSubCategory
-                                            .filter((subCat) => {
-                                                // Lọc subcategory đã được chọn
-                                                const notSelected =
-                                                    !data.subCategory.some(
-                                                        (selected) =>
-                                                            selected._id ===
-                                                            subCat._id
-                                                    );
-
-                                                // Lọc subcategory thuộc về các category đã chọn
-                                                const belongsToSelectedCategory =
-                                                    subCat.category &&
-                                                    Array.isArray(
-                                                        subCat.category
-                                                    ) &&
-                                                    subCat.category.some(
-                                                        (subCatCategory) => {
-                                                            if (!subCatCategory) return false;
-                                                            const subCatCatId = String(subCatCategory._id || subCatCategory);
-                                                            return data.category.some(
-                                                                (selectedCategory) => {
-                                                                    if (!selectedCategory) return false;
-                                                                    const selectedCatId = String(selectedCategory._id || selectedCategory);
-                                                                    return selectedCatId === subCatCatId;
-                                                                }
-                                                            );
-                                                        }
-                                                    );
-
-                                                return (
-                                                    notSelected &&
-                                                    belongsToSelectedCategory
-                                                );
-                                            })
-                                            .map((subCategory) => (
+                                        {availableSubCategories.length > 0 ? (
+                                            availableSubCategories.map((subCategory) => (
                                                 <SelectItem
                                                     key={subCategory._id}
                                                     value={subCategory._id}
                                                 >
                                                     {subCategory.name}
                                                 </SelectItem>
-                                            ))}
+                                            ))
+                                        ) : (
+                                            <div className="px-3 py-2 text-xs text-muted-foreground">
+                                                Không còn loại sản phẩm khả dụng cho danh mục đã chọn
+                                            </div>
+                                        )}
                                     </SelectContent>
                                 </Select>
                             ) : (
@@ -625,6 +659,15 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                         Vui lòng chọn danh mục trước
                                     </p>
                                 </div>
+                            )}
+                            {data.category.length > 0 && uncoveredCategories.length > 0 && (
+                                <p className="text-xs text-amber-600 dark:text-amber-400">
+                                    Bắt buộc chọn ít nhất 1 loại sản phẩm cho danh mục:{' '}
+                                    <span className="font-semibold">
+                                        {uncoveredCategories.map((c) => c.name).join(', ')}
+                                    </span>{' '}
+                                    (sản phẩm chưa có loại sẽ bị ẩn khỏi thực đơn khách hàng).
+                                </p>
                             )}
                         </div>
 
@@ -894,6 +937,8 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                     !data.name ||
                                     !data.image[0] ||
                                     !data.category[0] ||
+                                    !data.subCategory[0] ||
+                                    uncoveredCategories.length > 0 ||
                                     !data.unit ||
                                     !data.stock ||
                                     !data.price ||

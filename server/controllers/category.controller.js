@@ -250,6 +250,19 @@ export const deleteCategoryController = async (req, res) => {
             });
         }
 
+        const [activeSubCount, activeProductCount] = await Promise.all([
+            SubCategoryModel.countDocuments({ category: { $in: [_id] }, isDeleted: { $ne: true } }),
+            ProductModel.countDocuments({ category: { $in: [_id] }, isDeleted: { $ne: true } }),
+        ]);
+
+        if (activeSubCount > 0 || activeProductCount > 0) {
+            return res.status(400).json({
+                message: `Không thể xóa danh mục đang có ${activeSubCount} loại sản phẩm và ${activeProductCount} sản phẩm. Vui lòng chuyển hoặc xóa trước.`,
+                error: true,
+                success: false
+            });
+        }
+
         category.isDeleted = true;
         category.deletedAt = new Date();
         await category.save();

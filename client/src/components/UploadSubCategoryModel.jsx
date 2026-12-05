@@ -87,6 +87,19 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+        if (!subCategoryData.name.trim()) {
+            AxiosToastError({ message: 'Vui lòng nhập tên loại sản phẩm' });
+            return;
+        }
+        if (!subCategoryData.image) {
+            AxiosToastError({ message: 'Vui lòng tải ảnh loại sản phẩm' });
+            return;
+        }
+        if (subCategoryData.category.length === 0) {
+            AxiosToastError({ message: 'Vui lòng chọn ít nhất 1 danh mục cha' });
+            return;
+        }
+
         try {
             setLoading(true);
             const response = await Axios({
@@ -257,61 +270,76 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                             </div>
 
                             {/* Select Category */}
-                            <Select
-                                value={selectCategoryValue}
-                                onValueChange={(value) => {
-                                    if (!value) return;
-                                    const categoryDetails = allCategory.find(
-                                        (el) => el._id == value
-                                    );
-
-                                    // Kiểm tra trùng lặp
-                                    const alreadySelected =
-                                        subCategoryData.category.some(
-                                            (cate) => cate._id === value
+                            {allCategory.length === 0 ? (
+                                <div className="w-full p-3 border border-dashed border-amber-400/70 bg-amber-500/10 rounded-md">
+                                    <p className="text-xs sm:text-sm text-amber-600 dark:text-amber-400">
+                                        Chưa có danh mục nào. Vui lòng tạo Danh mục trước khi thêm loại sản phẩm.
+                                    </p>
+                                </div>
+                            ) : (
+                                <Select
+                                    value={selectCategoryValue}
+                                    onValueChange={(value) => {
+                                        if (!value) return;
+                                        const categoryDetails = allCategory.find(
+                                            (el) => el._id == value
                                         );
 
-                                    if (alreadySelected) {
-                                        return;
-                                    }
+                                        // Kiểm tra trùng lặp
+                                        const alreadySelected =
+                                            subCategoryData.category.some(
+                                                (cate) => cate._id === value
+                                            );
 
-                                    setSubCategoryData((prev) => {
-                                        return {
-                                            ...prev,
-                                            category: [
-                                                ...prev.category,
-                                                categoryDetails,
-                                            ],
-                                        };
-                                    });
+                                        if (alreadySelected || !categoryDetails) {
+                                            return;
+                                        }
 
-                                    setSelectCategoryValue('');
-                                }}
-                            >
-                                <SelectTrigger
-                                    className={`${
-                                        subCategoryData.category[0]
-                                            ? 'mt-1'
-                                            : 'mt-0'
-                                    } w-full h-12`}
+                                        setSubCategoryData((prev) => {
+                                            return {
+                                                ...prev,
+                                                category: [
+                                                    ...prev.category,
+                                                    categoryDetails,
+                                                ],
+                                            };
+                                        });
+
+                                        setSelectCategoryValue('');
+                                    }}
                                 >
-                                    <SelectValue placeholder="Chọn danh mục" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {allCategory.map((category) => {
-                                        return (
-                                            <SelectItem
-                                                value={category?._id}
-                                                key={
-                                                    category._id + 'subCategory'
-                                                }
-                                            >
-                                                {category?.name}
-                                            </SelectItem>
-                                        );
-                                    })}
-                                </SelectContent>
-                            </Select>
+                                    <SelectTrigger
+                                        className={`${
+                                            subCategoryData.category[0]
+                                                ? 'mt-1'
+                                                : 'mt-0'
+                                        } w-full h-12`}
+                                    >
+                                        <SelectValue placeholder="Chọn danh mục" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {allCategory
+                                            .filter(
+                                                (cat) =>
+                                                    !subCategoryData.category.some(
+                                                        (sel) => sel._id === cat._id
+                                                    )
+                                            )
+                                            .map((category) => {
+                                                return (
+                                                    <SelectItem
+                                                        value={category?._id}
+                                                        key={
+                                                            category._id + 'subCategory'
+                                                        }
+                                                    >
+                                                        {category?.name}
+                                                    </SelectItem>
+                                                );
+                                            })}
+                                    </SelectContent>
+                                </Select>
+                            )}
                         </div>
 
                         <Divider />
@@ -327,6 +355,12 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                             </Button>
                             <Button
                                 type="submit"
+                                disabled={
+                                    !subCategoryData.name.trim() ||
+                                    !subCategoryData.image ||
+                                    subCategoryData.category.length === 0 ||
+                                    loading
+                                }
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl"
                             >
                                 {loading ? <Loading /> : 'Thêm Mới'}

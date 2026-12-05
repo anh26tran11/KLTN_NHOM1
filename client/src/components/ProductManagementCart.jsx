@@ -79,7 +79,7 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                         {data?.name}
                     </h3>
                     <div className="flex flex-wrap gap-1">
-                        {data.category.map((cate) => (
+                        {(data.category || []).filter(Boolean).map((cate) => (
                             <Badge
                                 key={cate._id || cate.name}
                                 variant="outline"
@@ -88,6 +88,25 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                                 {cate.name}
                             </Badge>
                         ))}
+                        {(data.subCategory || []).filter(Boolean).length > 0 ? (
+                            data.subCategory.filter(Boolean).map((sub) => (
+                                <Badge
+                                    key={sub._id || sub.name}
+                                    variant="outline"
+                                    className="bg-primary/10 text-primary border-primary/30 text-[11px] py-0 px-2"
+                                >
+                                    {sub.name}
+                                </Badge>
+                            ))
+                        ) : (
+                            <Badge
+                                variant="outline"
+                                className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40 text-[11px] py-0 px-2"
+                                title="Sản phẩm chưa thuộc loại sản phẩm nào nên đang ẩn khỏi thực đơn khách hàng"
+                            >
+                                Chưa có loại (đang ẩn)
+                            </Badge>
+                        )}
                     </div>
                 </div>
                 <div className="flex py-1 gap-2 text-sm justify-between items-baseline pt-2 border-t border-border/50">

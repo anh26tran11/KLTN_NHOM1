@@ -157,26 +157,68 @@ const validateOptionsArray = (raw) => {
     return { options: sanitized };
 };
 
-const verifyActiveReferences = async (categoryIds, subCategoryIds = []) => {
-    if (categoryIds && categoryIds.length > 0) {
-        const activeCatCount = await CategoryModel.countDocuments({
+const verifyHierarchyReferences = async (categoryIds, subCategoryIds) => {
+    if (!Array.isArray(categoryIds) || categoryIds.length === 0) {
+        return "Vui lòng chọn ít nhất 1 danh mục";
+    }
+    if (!Array.isArray(subCategoryIds) || subCategoryIds.length === 0) {
+        return "Vui lòng chọn ít nhất 1 loại sản phẩm thuộc danh mục đã chọn";
+    }
+
+    const [activeCats, activeSubs] = await Promise.all([
+        CategoryModel.find({
             _id: { $in: categoryIds },
             isDeleted: { $ne: true },
-        });
-        if (activeCatCount !== categoryIds.length) {
-            return "Một hoặc nhiều danh mục không tồn tại hoặc đã bị xóa";
-        }
-    }
-    if (subCategoryIds && subCategoryIds.length > 0) {
-        const activeSubCount = await SubCategoryModel.countDocuments({
+        }).select('_id name').lean(),
+        SubCategoryModel.find({
             _id: { $in: subCategoryIds },
             isDeleted: { $ne: true },
-        });
-        if (activeSubCount !== subCategoryIds.length) {
-            return "Một hoặc nhiều loại sản phẩm không tồn tại hoặc đã bị xóa";
+        }).select('_id name category').lean(),
+    ]);
+
+    if (activeCats.length !== categoryIds.length) {
+        return "Một hoặc nhiều danh mục không tồn tại hoặc đã bị xóa";
+    }
+    if (activeSubs.length !== subCategoryIds.length) {
+        return "Một hoặc nhiều loại sản phẩm không tồn tại hoặc đã bị xóa";
+    }
+
+    const selectedCatSet = new Set(categoryIds.map(String));
+
+    const unmatchedSub = activeSubs.find(
+        (sub) => !(sub.category || []).some((cid) => selectedCatSet.has(String(cid)))
+    );
+    if (unmatchedSub) {
+        return `Loại sản phẩm "${unmatchedSub.name}" không thuộc danh mục đã chọn`;
+    }
+
+    const coveredCatSet = new Set();
+    for (const sub of activeSubs) {
+        for (const cid of sub.category || []) {
+            const idStr = String(cid);
+            if (selectedCatSet.has(idStr)) coveredCatSet.add(idStr);
         }
     }
+    const uncoveredCat = activeCats.find((cat) => !coveredCatSet.has(String(cat._id)));
+    if (uncoveredCat) {
+        return `Danh mục "${uncoveredCat.name}" chưa có loại sản phẩm nào được chọn. Sản phẩm phải thuộc ít nhất 1 loại sản phẩm trong mỗi danh mục.`;
+    }
+
     return null;
+};
+
+const getValidActiveSubCategoryIds = async (targetCategoryIds = null) => {
+    const catQuery = { isDeleted: { $ne: true } };
+    if (targetCategoryIds) {
+        catQuery._id = { $in: targetCategoryIds };
+    }
+    const activeCatIds = await CategoryModel.find(catQuery).distinct('_id');
+    if (activeCatIds.length === 0) return [];
+
+    return SubCategoryModel.find({
+        isDeleted: { $ne: true },
+        category: { $in: activeCatIds },
+    }).distinct('_id');
 };
 
 // Vietnamese accent-insensitive expansion for unaccented base letters;
@@ -246,14 +288,11 @@ export const addProductController = async (req, res) => {
             return res.status(400).json({ message: parsedCategories.error, error: true, success: false });
         }
 
-        let subCategoryIds = [];
-        if (subCategory !== undefined && subCategory !== null) {
-            const parsedSubCats = validateObjectIdArray(subCategory, { required: false, label: "loại sản phẩm" });
-            if (parsedSubCats.error) {
-                return res.status(400).json({ message: parsedSubCats.error, error: true, success: false });
-            }
-            subCategoryIds = parsedSubCats.ids;
+        const parsedSubCats = validateObjectIdArray(subCategory, { required: true, label: "loại sản phẩm" });
+        if (parsedSubCats.error) {
+            return res.status(400).json({ message: parsedSubCats.error, error: true, success: false });
         }
+        const subCategoryIds = parsedSubCats.ids;
 
         const parsedPrice = parseStrictNumber(price, { min: 0 });
         if (parsedPrice === null) {
@@ -348,7 +387,7 @@ export const addProductController = async (req, res) => {
             parsedOptions = optRes.options;
         }
 
-        const refErr = await verifyActiveReferences(parsedCategories.ids, subCategoryIds);
+        const refErr = await verifyHierarchyReferences(parsedCategories.ids, subCategoryIds);
         if (refErr) {
             return res.status(400).json({ message: refErr, error: true, success: false });
         }
@@ -482,6 +521,26 @@ export const getProductController = async (req, res) => {
             query.category = new mongoose.Types.ObjectId(normalizedCategory);
         }
 
+        // Managers still see legacy uncategorized products so they can assign a subcategory or delete them
+        if (!isManager) {
+            const validSubIds = await getValidActiveSubCategoryIds(
+                normalizedCategory ? [normalizedCategory] : null
+            );
+            if (validSubIds.length === 0) {
+                const emptyPayload = {
+                    message: 'Dữ liệu sản phẩm',
+                    data: [],
+                    totalCount: 0,
+                    totalNoPage: 0,
+                    error: false,
+                    success: true
+                };
+                setProductCache(cacheKey, { timestamp: Date.now(), payload: emptyPayload });
+                return res.json(emptyPayload);
+            }
+            query.subCategory = { $in: validSubIds };
+        }
+
         const [data, totalCount] = await Promise.all([
             ProductModel.find(query)
                 .populate(POPULATE_CATEGORY)
@@ -556,8 +615,24 @@ export const getProductByCategory = async (request, response) => {
             return response.json(cached.payload);
         }
 
+        const validSubIds = await getValidActiveSubCategoryIds(sortedIds);
+        if (validSubIds.length === 0) {
+            const emptyPayload = {
+                message: "Category Product List",
+                data: [],
+                totalCount: 0,
+                page: pg.page,
+                limit: pg.limit,
+                error: false,
+                success: true
+            };
+            setProductCache(cacheKey, { timestamp: Date.now(), payload: emptyPayload });
+            return response.json(emptyPayload);
+        }
+
         const query = {
             category: { $in: sortedIds },
+            subCategory: { $in: validSubIds },
             publish: true,
             isDeleted: { $ne: true }
         };
@@ -651,9 +726,27 @@ export const getProductByCategoryAndSubCategory = async (request, response) => {
             return response.json(cached.payload);
         }
 
+        const validSubIdSet = new Set(
+            (await getValidActiveSubCategoryIds(sortedCats)).map(String)
+        );
+        const allowedSubCats = sortedSubCats.filter((sid) => validSubIdSet.has(String(sid)));
+        if (allowedSubCats.length === 0) {
+            const emptyPayload = {
+                message: "Danh sách sản phẩm",
+                data: [],
+                totalCount: 0,
+                page: pg.page,
+                limit: pg.limit,
+                success: true,
+                error: false
+            };
+            setProductCache(cacheKey, { timestamp: Date.now(), payload: emptyPayload });
+            return response.json(emptyPayload);
+        }
+
         const query = {
             category: { $in: sortedCats },
-            subCategory: { $in: sortedSubCats },
+            subCategory: { $in: allowedSubCats },
             publish: true,
             isDeleted: { $ne: true }
         };
@@ -712,7 +805,14 @@ export const getProductDetails = async (request, response) => {
             .populate(POPULATE_CATEGORY)
             .populate(POPULATE_SUBCATEGORY);
 
-        if (!product) {
+        const activeCatIdSet = new Set(
+            (product?.category || []).filter(Boolean).map((c) => String(c._id))
+        );
+        const hasValidSubCategory = (product?.subCategory || [])
+            .filter(Boolean)
+            .some((sub) => (sub.category || []).some((cid) => activeCatIdSet.has(String(cid))));
+
+        if (!product || !hasValidSubCategory) {
             return response.status(404).json({
                 message: "Sản phẩm không tồn tại hoặc đã ngừng kinh doanh",
                 error: true,
@@ -792,7 +892,7 @@ export const updateProductDetails = async (request, response) => {
         }
 
         if (has('subCategory')) {
-            const parsedSubCats = validateObjectIdArray(body.subCategory, { required: false, label: "loại sản phẩm" });
+            const parsedSubCats = validateObjectIdArray(body.subCategory, { required: true, label: "loại sản phẩm" });
             if (parsedSubCats.error) {
                 return response.status(400).json({ message: parsedSubCats.error, error: true, success: false });
             }
@@ -932,8 +1032,24 @@ export const updateProductDetails = async (request, response) => {
             });
         }
 
-        if (categoryIdsToVerify || subCategoryIdsToVerify) {
-            const refErr = await verifyActiveReferences(categoryIdsToVerify, subCategoryIdsToVerify || []);
+        if (categoryIdsToVerify || subCategoryIdsToVerify || updatePayload.publish === true) {
+            let effectiveCatIds = categoryIdsToVerify;
+            let effectiveSubIds = subCategoryIdsToVerify;
+            if (!effectiveCatIds || !effectiveSubIds) {
+                const existing = await ProductModel.findOne({ _id, isDeleted: { $ne: true } })
+                    .select('category subCategory')
+                    .lean();
+                if (!existing) {
+                    return response.status(404).json({
+                        message: "Sản phẩm không tồn tại hoặc đã bị xóa",
+                        error: true,
+                        success: false
+                    });
+                }
+                if (!effectiveCatIds) effectiveCatIds = (existing.category || []).map(String);
+                if (!effectiveSubIds) effectiveSubIds = (existing.subCategory || []).map(String);
+            }
+            const refErr = await verifyHierarchyReferences(effectiveCatIds, effectiveSubIds);
             if (refErr) {
                 return response.status(400).json({ message: refErr, error: true, success: false });
             }
@@ -1046,10 +1162,26 @@ export const searchProduct = async (request, response) => {
             normalizedCategory = category;
         }
 
+        const validSubIds = await getValidActiveSubCategoryIds(
+            normalizedCategory ? [normalizedCategory] : null
+        );
+        if (validSubIds.length === 0) {
+            return response.json({
+                message: 'Kết quả tìm kiếm',
+                data: [],
+                totalCount: 0,
+                totalNoPage: 0,
+                currentPage: pg.page,
+                success: true,
+                error: false,
+            });
+        }
+
         const searchPattern = buildVietnameseSearchRegex(trimmedSearch);
         const query = {
             publish: true,
             isDeleted: { $ne: true },
+            subCategory: { $in: validSubIds },
             name: { $regex: searchPattern, $options: 'i' },
         };
 
@@ -1129,7 +1261,23 @@ export const getInitialProducts = async (req, res) => {
             return res.json(cached.payload);
         }
 
-        const query = { publish: true, isDeleted: { $ne: true } };
+        const validSubIds = await getValidActiveSubCategoryIds(
+            normalizedCategory ? [normalizedCategory] : null
+        );
+        if (validSubIds.length === 0) {
+            const emptyPayload = {
+                message: 'Lấy sản phẩm thành công',
+                data: [],
+                totalPage: 0,
+                totalCount: 0,
+                success: true,
+                error: false,
+            };
+            setProductCache(cacheKey, { timestamp: Date.now(), payload: emptyPayload });
+            return res.json(emptyPayload);
+        }
+
+        const query = { publish: true, isDeleted: { $ne: true }, subCategory: { $in: validSubIds } };
         if (normalizedCategory) {
             query.category = new mongoose.Types.ObjectId(normalizedCategory);
         }
@@ -1190,9 +1338,23 @@ export const getFeaturedProducts = async (req, res) => {
             return res.json(cached.payload);
         }
 
+        const validSubIds = await getValidActiveSubCategoryIds();
+        if (validSubIds.length === 0) {
+            const emptyPayload = {
+                message: 'Danh sách món đặc biệt',
+                data: [],
+                totalCount: 0,
+                success: true,
+                error: false,
+            };
+            setProductCache(cacheKey, { timestamp: Date.now(), payload: emptyPayload });
+            return res.json(emptyPayload);
+        }
+
         const baseQuery = {
             publish: true,
             isDeleted: { $ne: true },
+            subCategory: { $in: validSubIds },
             stock: { $gt: 0 },
             status: { $ne: 'out_of_stock' },
         };
