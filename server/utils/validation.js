@@ -347,7 +347,7 @@ export const handleControllerError = (res, error, fallbackMessage = "Đã xảy 
 };
 
 export const getCookieOptions = (maxAgeMs) => {
-    const isProd = process.env.NODE_ENV === "production";
+    const isProd = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
     return {
         httpOnly: true,
         secure: isProd,

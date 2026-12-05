@@ -127,6 +127,7 @@ const refreshAccessToken = async (refreshToken) => {
         const response = await axios({
             ...SummaryApi.refresh_token,
             baseURL: baseURL, // Add baseURL here
+            withCredentials: true,
             headers: {
                 Authorization: `Bearer ${refreshToken}`,
             },

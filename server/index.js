@@ -28,25 +28,42 @@ import { registerSupportChatSocket } from "./socket/supportChat.socket.js";
 import { initAppSocket } from "./socket/appSocket.js";
 
 const app = express();
-const httpServer = http.createServer(app);
+const isVercel = process.env.VERCEL === "1";
 
-// Socket.io
-const io = new Server(httpServer, {
-    cors: {
-        origin: process.env.FRONTEND_URL,
-        methods: ["GET", "POST"],
-        credentials: true,
-    },
-});
-registerSupportChatSocket(io);
-initAppSocket(io);
+if (isVercel) {
+    app.set("trust proxy", 1);
+}
 
-app.use(
-    cors({
-        credentials: true,
-        origin: process.env.FRONTEND_URL,
-    }),
+const normalizeOrigin = (url) =>
+    typeof url === "string" ? url.trim().replace(/\/+$/, "") : "";
+
+const allowedOrigins = new Set(
+    [
+        "http://localhost:5173",
+        "https://kltn-nhom-1.vercel.app",
+        ...(process.env.FRONTEND_URL || "").split(","),
+    ]
+        .map(normalizeOrigin)
+        .filter((origin) => origin && origin !== "*"),
 );
+
+const corsOptions = {
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.has(normalizeOrigin(origin))) {
+            return callback(null, true);
+        }
+        const err = new Error(`CORS blocked for origin: ${origin}`);
+        err.status = 403;
+        err.code = "CORS_NOT_ALLOWED";
+        return callback(err);
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Chat-Token"],
+    credentials: true,
+    optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
 
 app.use(express.json({ limit: "200kb" }));
 // Express 5 leaves req.body undefined when request has no body or non-JSON Content-Type
@@ -87,6 +104,15 @@ app.get("/", (req, res) => {
     res.json({ message: "Server is running " + PORT });
 });
 
+app.use("/api", async (req, res, next) => {
+    try {
+        await connectDB();
+        next();
+    } catch (err) {
+        next(err);
+    }
+});
+
 app.use('/api/user', userRouter);
 app.use('/api/category', categoryRouter);
 app.use('/api/sub-category', subCategoryRouter);
@@ -116,6 +142,14 @@ app.use((req, res) => {
 // Central JSON error handler (malformed JSON, Multer errors, Mongoose ValidationError/CastError, etc.)
 app.use((err, req, res, next) => {
     if (!err) return next();
+    if (err.code === 'CORS_NOT_ALLOWED') {
+        res.vary('Origin');
+        return res.status(403).json({
+            message: 'Origin không được phép truy cập theo chính sách CORS',
+            error: true,
+            success: false,
+        });
+    }
     if (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400)) {
         return res.status(400).json({
             message: 'Dữ liệu JSON gửi lên không hợp lệ',
@@ -182,8 +216,28 @@ process.on('unhandledRejection', (reason) => {
     console.error('[UnhandledRejection]', reason);
 });
 
-connectDB().then(() => {
-    httpServer.listen(PORT, () => {
-        console.log("Server is running", PORT);
+if (!isVercel) {
+    const httpServer = http.createServer(app);
+    // Socket.io runs only on stateful Node servers; Vercel Serverless does not hold WebSockets
+    const io = new Server(httpServer, {
+        cors: {
+            origin: corsOptions.origin,
+            methods: ["GET", "POST"],
+            credentials: true,
+        },
     });
-});
+    registerSupportChatSocket(io);
+    initAppSocket(io);
+
+    connectDB()
+        .then(() => {
+            httpServer.listen(PORT, () => {
+                console.log("Server is running", PORT);
+            });
+        })
+        .catch(() => {
+            process.exit(1);
+        });
+}
+
+export default app;

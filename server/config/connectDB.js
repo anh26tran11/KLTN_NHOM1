@@ -10,12 +10,6 @@ try {
     // Ignore in restricted environments
 }
 
-if (!process.env.MONGODB_URL) {
-    throw new Error(
-        "Vui lòng cung cấp MONGODB_URL trong tệp .env"
-    )
-}
-
 const getFallbackUri = (srvUri) => {
     if (process.env.MONGODB_FALLBACK_URL) {
         return process.env.MONGODB_FALLBACK_URL;
@@ -23,13 +17,28 @@ const getFallbackUri = (srvUri) => {
     return srvUri;
 };
 
+let connectionPromise = null;
+
 async function connectDB() {
-    try {
+    if (mongoose.connection.readyState === 1) {
+        return mongoose.connection;
+    }
+    if (connectionPromise) {
+        return connectionPromise;
+    }
+    if (!process.env.MONGODB_URL) {
+        throw new Error(
+            "Vui lòng cung cấp MONGODB_URL trong tệp .env"
+        );
+    }
+
+    const isVercel = process.env.VERCEL === "1";
+
+    connectionPromise = (async () => {
         try {
             await mongoose.connect(process.env.MONGODB_URL);
         } catch (connErr) {
             console.warn("⚠️ MONGODB_URL connection failed:", connErr.message);
-            console.log("Trying fallback connection string...");
             const fallbackUri = getFallbackUri(process.env.MONGODB_URL);
             if (fallbackUri !== process.env.MONGODB_URL) {
                 try {
@@ -37,11 +46,13 @@ async function connectDB() {
                     await mongoose.connect(fallbackUri);
                 } catch (atlasErr) {
                     console.warn("⚠️ Fallback Atlas URI failed:", atlasErr.message);
+                    if (isVercel) throw atlasErr;
                     console.log("Attempting fallback to local MongoDB (127.0.0.1:27017)...");
                     await mongoose.connect("mongodb://127.0.0.1:27017/RestoHub");
                     console.log("✅ Connected to local MongoDB fallback");
                 }
             } else {
+                if (isVercel) throw connErr;
                 try {
                     console.log("Attempting fallback to local MongoDB (127.0.0.1:27017)...");
                     await mongoose.connect("mongodb://127.0.0.1:27017/RestoHub");
@@ -51,10 +62,17 @@ async function connectDB() {
                 }
             }
         }
-    } catch (error) {
-        console.log("MongoDB connect error", error)
-        process.exit(1);
-    }
+        return mongoose.connection;
+    })()
+        .catch((error) => {
+            console.error("MongoDB connect error", error);
+            throw error;
+        })
+        .finally(() => {
+            connectionPromise = null;
+        });
+
+    return connectionPromise;
 }
 
 export default connectDB

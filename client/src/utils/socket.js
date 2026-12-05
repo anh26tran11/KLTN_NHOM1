@@ -1,6 +1,7 @@
 import { io } from "socket.io-client";
+import { baseURL } from "../common/SummaryApi";
 
-const SOCKET_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+const SOCKET_URL = baseURL;
 
 // Singleton instance
 let socket = null;
