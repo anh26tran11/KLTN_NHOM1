@@ -1,0 +1,444 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { useDispatch } from 'react-redux';
+import { setAllCategory } from '../store/productSlice';
+import UploadCategoryModel from '../components/UploadCategoryModel';
+import SummaryApi from '../common/SummaryApi';
+import Loading from './../components/Loading';
+import NoData from '../components/NoData';
+import Axios from '../utils/Axios';
+import EditCategory from '../components/EditCategoryModel';
+import ConfirmBox from '../components/ConfirmBox';
+import AxiosToastError from '../utils/AxiosToastError';
+import successAlert from '../utils/successAlert';
+import ViewImage from '../components/ViewImage';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import {
+    Search,
+    RotateCcw,
+    Trash2,
+    FolderKanban,
+    Plus,
+    RefreshCw,
+    Edit3,
+    X,
+    ArchiveRestore,
+} from 'lucide-react';
+
+const CategoryPage = () => {
+    const dispatch = useDispatch();
+    const [openUploadCaregory, setOpenUploadCaregory] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [data, setData] = useState([]);
+    const [deletedData, setDeletedData] = useState([]);
+    const [activeTab, setActiveTab] = useState('active');
+    const [searchTerm, setSearchTerm] = useState('');
+    const [openEdit, setOpenEdit] = useState(false);
+    const [editData, setEditData] = useState({
+        name: '',
+        image: '',
+    });
+
+    const [openConfirmBoxDelete, setOpenConfirmBoxDelete] = useState(false);
+    const [openConfirmBoxHardDelete, setOpenConfirmBoxHardDelete] =
+        useState(false);
+    const [deleteCategory, setDeleteCategory] = useState({
+        _id: '',
+    });
+    const [imageURL, setImageURL] = useState('');
+
+    const fetchCategory = async () => {
+        const accessToken = localStorage.getItem('accesstoken');
+        if (!accessToken) return;
+
+        try {
+            setLoading(true);
+            const response = await Axios({
+                ...SummaryApi.get_category,
+            });
+
+            const { data: responseData } = response;
+
+            if (responseData.success) {
+                const categoryList = responseData.data || [];
+                setData(categoryList);
+                dispatch(
+                    setAllCategory(
+                        [...categoryList].sort((a, b) =>
+                            a.name.localeCompare(b.name)
+                        )
+                    )
+                );
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchDeletedCategories = async () => {
+        const accessToken = localStorage.getItem('accesstoken');
+        if (!accessToken) return;
+
+        try {
+            const response = await Axios({
+                ...SummaryApi.get_deleted_categories,
+            });
+
+            const { data: responseData } = response;
+
+            if (responseData.success) {
+                setDeletedData(responseData.data || []);
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    };
+
+    const handleRefresh = () => {
+        fetchCategory();
+        fetchDeletedCategories();
+    };
+
+    useEffect(() => {
+        fetchCategory();
+        fetchDeletedCategories();
+    }, []);
+
+    const handleSoftDelete = async () => {
+        try {
+            const response = await Axios({
+                ...SummaryApi.delete_category,
+                data: deleteCategory,
+            });
+
+            const { data: responseData } = response;
+
+            if (responseData.success) {
+                successAlert(responseData.message);
+                fetchCategory();
+                fetchDeletedCategories();
+                setOpenConfirmBoxDelete(false);
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    };
+
+    const handleRestore = async (category) => {
+        try {
+            const response = await Axios({
+                ...SummaryApi.restore_category,
+                data: { _id: category._id },
+            });
+
+            const { data: responseData } = response;
+
+            if (responseData.success) {
+                successAlert(responseData.message);
+                fetchCategory();
+                fetchDeletedCategories();
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    };
+
+    const handleHardDelete = async () => {
+        try {
+            const response = await Axios({
+                ...SummaryApi.hard_delete_category,
+                data: deleteCategory,
+            });
+
+            const { data: responseData } = response;
+
+            if (responseData.success) {
+                successAlert(responseData.message);
+                fetchDeletedCategories();
+                setOpenConfirmBoxHardDelete(false);
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    };
+
+    const filteredData = useMemo(() => {
+        const dataToFilter = activeTab === 'active' ? data : deletedData;
+        if (!searchTerm.trim()) return dataToFilter;
+
+        const lowerTerm = searchTerm.trim().toLowerCase();
+        return dataToFilter.filter((cat) =>
+            cat.name.toLowerCase().includes(lowerTerm)
+        );
+    }, [data, deletedData, searchTerm, activeTab]);
+
+    const renderCategoryCard = (category, index, isDeleted = false) => (
+        <Card
+            key={category._id || index}
+            className="group rounded-2xl border border-border/80 bg-card hover:border-primary/50 shadow-xs hover:shadow-md transition-all duration-300 overflow-hidden relative flex flex-col p-0 gap-0"
+        >
+            <div className="relative w-full overflow-hidden bg-muted/30">
+                <img
+                    src={category.image}
+                    alt={category.name}
+                    className="w-full h-36 sm:h-44 object-cover transition-transform duration-500 cursor-pointer group-hover:scale-105"
+                    onError={(e) => {
+                        e.target.onerror = null;
+                        e.target.src = '/placeholder-category.jpg';
+                    }}
+                    onClick={() => setImageURL(category.image)}
+                />
+            </div>
+
+            <CardContent className="p-3.5 flex flex-col justify-between gap-3 flex-1">
+                <h3
+                    title={category.name}
+                    className="text-center font-semibold text-foreground text-sm sm:text-base line-clamp-2 min-h-[2.5rem] flex items-center justify-center"
+                >
+                    {category.name}
+                </h3>
+
+                <div className="flex w-full items-center justify-center gap-2 pt-2 border-t border-border/50">
+                    {!isDeleted ? (
+                        <>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenEdit(true);
+                                    setEditData(category);
+                                }}
+                                className="flex-1 h-9 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
+                            >
+                                <Edit3 className="h-3.5 w-3.5" />
+                                Sửa
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenConfirmBoxDelete(true);
+                                    setDeleteCategory(category);
+                                }}
+                                className="flex-1 h-9 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                            >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Xóa
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRestore(category);
+                                }}
+                                className="flex-1 h-9 rounded-xl text-xs font-medium border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+                                title="Khôi phục"
+                            >
+                                <RotateCcw className="h-3.5 w-3.5" /> Khôi phục
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenConfirmBoxHardDelete(true);
+                                    setDeleteCategory(category);
+                                }}
+                                className="flex-1 h-9 rounded-xl text-xs font-medium shadow-xs cursor-pointer"
+                                title="Xóa vĩnh viễn"
+                            >
+                                <Trash2 className="h-3.5 w-3.5" /> Xóa hẳn
+                            </Button>
+                        </>
+                    )}
+                </div>
+            </CardContent>
+        </Card>
+    );
+
+    return (
+        <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
+            {/* Header Card */}
+            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-border/80 rounded-xl bg-card shadow-xs w-full min-w-0">
+                <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
+                        <FolderKanban className="w-6 h-6" />
+                    </div>
+                    <div className="min-w-0">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                            Quản lý danh mục
+                        </h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            Tổ chức các nhóm thực đơn chính hiển thị cho khách
+                            hàng và khôi phục danh mục đã ẩn
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+                    <Button
+                        variant="outline"
+                        onClick={handleRefresh}
+                        disabled={loading}
+                        className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer"
+                    >
+                        <RefreshCw
+                            className={`w-3.5 h-3.5 ${
+                                loading ? 'animate-spin text-primary' : ''
+                            }`}
+                        />
+                        Làm mới
+                    </Button>
+                    <Button
+                        onClick={() => setOpenUploadCaregory(true)}
+                        className="h-10 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 flex-1 sm:flex-initial cursor-pointer"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Thêm danh mục
+                    </Button>
+                </div>
+            </Card>
+
+            {/* Tabs + Search Toolbar */}
+            <Tabs
+                value={activeTab}
+                onValueChange={setActiveTab}
+                className="w-full space-y-4"
+            >
+                <div className="p-3.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <TabsList className="w-full sm:w-fit">
+                        <TabsTrigger
+                            value="active"
+                            className="flex-1 sm:flex-initial"
+                        >
+                            <FolderKanban className="w-4 h-4" />
+                            Đang hoạt động ({data.length})
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="deleted"
+                            className="flex-1 sm:flex-initial"
+                        >
+                            <ArchiveRestore className="w-4 h-4" />
+                            Đã xóa ({deletedData.length})
+                        </TabsTrigger>
+                    </TabsList>
+
+                    <div className="relative w-full sm:w-72 md:w-80">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                            type="text"
+                            placeholder="Tìm kiếm theo tên danh mục..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="pl-10 pr-8 h-10 rounded-xl bg-background text-xs sm:text-sm"
+                        />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchTerm('')}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                                <X size={14} />
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                <TabsContent value="active" className="mt-0">
+                    {loading ? (
+                        <div className="py-12 flex justify-center">
+                            <Loading />
+                        </div>
+                    ) : !filteredData[0] ? (
+                        <NoData
+                            message={
+                                searchTerm.trim()
+                                    ? 'Không tìm thấy danh mục phù hợp'
+                                    : 'Chưa có danh mục nào'
+                            }
+                        />
+                    ) : (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-4">
+                            {filteredData.map((category, index) =>
+                                renderCategoryCard(category, index, false)
+                            )}
+                        </div>
+                    )}
+                </TabsContent>
+
+                <TabsContent value="deleted" className="mt-0">
+                    {!filteredData[0] ? (
+                        <NoData
+                            message={
+                                searchTerm.trim()
+                                    ? 'Không tìm thấy danh mục đã xóa phù hợp'
+                                    : 'Không có danh mục đã xóa'
+                            }
+                        />
+                    ) : (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-4">
+                            {filteredData.map((category, index) =>
+                                renderCategoryCard(category, index, true)
+                            )}
+                        </div>
+                    )}
+                </TabsContent>
+            </Tabs>
+
+            {openUploadCaregory && (
+                <UploadCategoryModel
+                    fetchData={fetchCategory}
+                    close={() => setOpenUploadCaregory(false)}
+                />
+            )}
+
+            {openEdit && (
+                <EditCategory
+                    fetchData={fetchCategory}
+                    data={editData}
+                    close={() => setOpenEdit(false)}
+                />
+            )}
+
+            {openConfirmBoxDelete && (
+                <ConfirmBox
+                    confirm={handleSoftDelete}
+                    cancel={() => setOpenConfirmBoxDelete(false)}
+                    close={() => setOpenConfirmBoxDelete(false)}
+                    title="Xóa danh mục"
+                    message="Bạn có chắc chắn muốn chuyển danh mục này vào mục Đã xóa? Bạn có thể khôi phục lại bất cứ lúc nào."
+                    confirmText="Xóa tạm"
+                    cancelText="Hủy bỏ"
+                />
+            )}
+
+            {openConfirmBoxHardDelete && (
+                <ConfirmBox
+                    confirm={handleHardDelete}
+                    cancel={() => setOpenConfirmBoxHardDelete(false)}
+                    close={() => setOpenConfirmBoxHardDelete(false)}
+                    title="Xóa vĩnh viễn danh mục"
+                    message="Bạn có chắc chắn muốn xóa vĩnh viễn danh mục này? Hành động này không thể hoàn tác!"
+                    confirmText="Xóa vĩnh viễn"
+                    cancelText="Hủy bỏ"
+                />
+            )}
+
+            {imageURL && (
+                <ViewImage url={imageURL} close={() => setImageURL('')} />
+            )}
+        </section>
+    );
+};
+
+export default CategoryPage;

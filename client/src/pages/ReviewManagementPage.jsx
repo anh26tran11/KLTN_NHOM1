@@ -1,0 +1,724 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import ConfirmBox from '@/components/ConfirmBox';
+import {
+    Star,
+    MessageSquare,
+    Reply,
+    RefreshCw,
+    Search,
+    CornerDownRight,
+    X,
+    Filter,
+    FilterX,
+    Eye,
+    EyeOff,
+    Receipt,
+    Copy,
+} from 'lucide-react';
+import Axios from '../utils/Axios';
+import SummaryApi from '../common/SummaryApi';
+import toast from 'react-hot-toast';
+import { formatTime } from '../utils/formatTime';
+
+export default function ReviewManagementPage() {
+    const [reviews, setReviews] = useState([]);
+    const [summary, setSummary] = useState(null);
+    const [loading, setLoading] = useState(false);
+    const [starFilter, setStarFilter] = useState('');
+    const [repliedFilter, setRepliedFilter] = useState('');
+    const [hiddenFilter, setHiddenFilter] = useState('');
+    const [searchTerm, setSearchTerm] = useState('');
+    const [replyingId, setReplyingId] = useState(null);
+    const [replyComment, setReplyComment] = useState('');
+    const [submittingReply, setSubmittingReply] = useState(false);
+    const [confirmToggleReview, setConfirmToggleReview] = useState(null);
+
+    const replyTemplates = [
+        'Cảm ơn quý khách đã tin tưởng và ủng hộ nhà hàng! Rất mong được đón tiếp bạn trong những lần tiếp theo ❤️',
+        'Nhà hàng rất vui vì bạn hài lòng với hương vị món ăn! Chúc bạn và gia đình có những trải nghiệm ẩm thực tuyệt vời.',
+        'Nhà hàng chân thành cảm ơn ý kiến đóng góp quý báu của bạn và sẽ nhanh chóng hoàn thiện để phục vụ tốt hơn nữa!',
+    ];
+
+    const fetchAllReviews = useCallback(async () => {
+        try {
+            setLoading(true);
+            const params = {};
+            if (starFilter) params.rating = starFilter;
+            if (repliedFilter) params.replied = repliedFilter;
+            if (hiddenFilter) params.isHidden = hiddenFilter;
+            if (searchTerm.trim()) params.search = searchTerm.trim();
+
+            const res = await Axios({
+                ...SummaryApi.get_all_reviews,
+                params,
+            });
+
+            if (res.data.success) {
+                setReviews(res.data.data || []);
+                if (res.data.summary) {
+                    setSummary(res.data.summary);
+                }
+            }
+        } catch (error) {
+            console.error('Error fetching all reviews:', error);
+            toast.error('Không thể tải danh sách đánh giá');
+        } finally {
+            setLoading(false);
+        }
+    }, [starFilter, repliedFilter, hiddenFilter, searchTerm]);
+
+    useEffect(() => {
+        fetchAllReviews();
+    }, [fetchAllReviews]);
+
+    const executeToggleHideReview = async () => {
+        if (!confirmToggleReview) return;
+        try {
+            const res = await Axios({
+                url: SummaryApi.toggle_hide_review.url.replace(
+                    ':id',
+                    confirmToggleReview._id
+                ),
+                method: SummaryApi.toggle_hide_review.method,
+            });
+
+            if (res.data.success) {
+                toast.success(res.data.message || 'Thao tác thành công');
+                setConfirmToggleReview(null);
+                fetchAllReviews();
+            }
+        } catch (error) {
+            console.error('Error toggling hide review:', error);
+            toast.error(
+                error.response?.data?.message || 'Không thể thực hiện thao tác'
+            );
+        }
+    };
+
+    const handleSendReply = async (reviewId) => {
+        if (!replyComment.trim()) {
+            toast.error('Vui lòng nhập nội dung phản hồi');
+            return;
+        }
+
+        try {
+            setSubmittingReply(true);
+            const res = await Axios({
+                url: SummaryApi.reply_review.url.replace(':id', reviewId),
+                method: SummaryApi.reply_review.method,
+                data: { comment: replyComment.trim() },
+            });
+
+            if (res.data.success) {
+                toast.success(
+                    'Đã gửi câu trả lời phản hồi khách hàng thành công!'
+                );
+                setReplyingId(null);
+                setReplyComment('');
+                fetchAllReviews();
+            }
+        } catch (error) {
+            console.error('Error replying to review:', error);
+            toast.error(
+                error.response?.data?.message || 'Lỗi khi gửi phản hồi'
+            );
+        } finally {
+            setSubmittingReply(false);
+        }
+    };
+
+    const totalReviews = summary?.totalReviews ?? reviews.length;
+    const pendingReplies =
+        summary?.pendingReplies ??
+        reviews.filter((r) => !r.reply?.comment).length;
+    const avgRating =
+        summary?.avgRating !== undefined
+            ? Number(summary.avgRating).toFixed(1)
+            : reviews.length > 0
+              ? (
+                    reviews.reduce(
+                        (acc, r) => acc + (Number(r.rating) || 0),
+                        0
+                    ) / reviews.length
+                ).toFixed(1)
+              : '0.0';
+
+    const hasActiveFilters = Boolean(
+        starFilter || repliedFilter || hiddenFilter || searchTerm.trim()
+    );
+
+    const clearFilters = () => {
+        setStarFilter('');
+        setRepliedFilter('');
+        setHiddenFilter('');
+        setSearchTerm('');
+    };
+
+    const copyOrderCode = (orderCode) => {
+        navigator.clipboard?.writeText(orderCode);
+        toast.success(`Đã sao chép mã đơn ${orderCode}`);
+    };
+
+    return (
+        <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
+            {/* Header */}
+            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-border/80 shadow-xs bg-card rounded-xl w-full min-w-0">
+                <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="p-3 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <Star className="w-6 h-6" />
+                    </div>
+                    <div className="min-w-0">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                            Quản lý & Phản hồi đánh giá
+                        </h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            Theo dõi đánh giá thực khách kèm mã đơn hàng, kiểm
+                            soát nội dung hiển thị và gửi phản hồi công khai
+                        </p>
+                    </div>
+                </div>
+
+                <Button
+                    variant="outline"
+                    onClick={fetchAllReviews}
+                    disabled={loading}
+                    className="h-10 px-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 rounded-xl cursor-pointer w-full sm:w-auto justify-center shrink-0"
+                >
+                    <RefreshCw
+                        className={`w-3.5 h-3.5 ${
+                            loading ? 'animate-spin text-primary' : ''
+                        }`}
+                    />
+                    Làm mới
+                </Button>
+            </Card>
+
+            {/* Metric Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="bg-card border border-border/80 rounded-xl p-4 flex items-center gap-3.5 shadow-xs">
+                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <MessageSquare className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                        <div className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+                            {totalReviews}
+                        </div>
+                        <div className="text-xs text-muted-foreground truncate">
+                            Tổng đánh giá từ đơn hàng
+                        </div>
+                    </div>
+                </div>
+
+                <div className="bg-card border border-border/80 rounded-xl p-4 flex items-center gap-3.5 shadow-xs">
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+                        <Star className="w-5 h-5 fill-amber-400" />
+                    </div>
+                    <div className="min-w-0">
+                        <div className="text-xl sm:text-2xl font-bold text-amber-500 flex items-center gap-1 tracking-tight">
+                            {avgRating}{' '}
+                            <Star
+                                size={16}
+                                className="fill-amber-400 text-amber-400 shrink-0"
+                            />
+                        </div>
+                        <div className="text-xs text-muted-foreground truncate">
+                            Điểm hài lòng trung bình (/5)
+                        </div>
+                    </div>
+                </div>
+
+                <div className="bg-card border border-border/80 rounded-xl p-4 flex items-center gap-3.5 shadow-xs">
+                    <div className="p-2.5 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                        <Reply className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                        <div className="text-xl sm:text-2xl font-bold text-orange-600 dark:text-orange-400 tracking-tight">
+                            {pendingReplies}
+                        </div>
+                        <div className="text-xs text-muted-foreground truncate">
+                            Đánh giá đang chờ phản hồi
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Stable 2-Row Filter Card (Zero wrapping or jumping when changing filters) */}
+            <div className="bg-card p-3.5 sm:p-4 rounded-xl border border-border/80 shadow-xs space-y-3">
+                {/* Row 1: Search + Status Select + Visibility Select + Fixed Reset Button */}
+                <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-2.5 min-w-0">
+                    <div className="relative flex-1 min-w-0">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            placeholder="Tìm theo mã đơn hàng, tên món, tên khách hoặc nội dung..."
+                            className="pl-10 pr-8 h-10 text-xs sm:text-sm w-full rounded-xl bg-background"
+                        />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchTerm('')}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                                <X size={14} />
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:flex items-center gap-2.5 min-w-0 shrink-0">
+                        <Select
+                            value={repliedFilter || 'ALL'}
+                            onValueChange={(val) =>
+                                setRepliedFilter(val === 'ALL' ? '' : val)
+                            }
+                        >
+                            <SelectTrigger className="w-full xl:w-64 h-10 rounded-xl bg-background text-xs sm:text-sm">
+                                <SelectValue placeholder="Trạng thái phản hồi" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="ALL">
+                                    Trạng thái phản hồi (Tất cả)
+                                </SelectItem>
+                                <SelectItem value="false">
+                                    Chờ phản hồi ({pendingReplies})
+                                </SelectItem>
+                                <SelectItem value="true">
+                                    Đã phản hồi
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        <Select
+                            value={hiddenFilter || 'ALL'}
+                            onValueChange={(val) =>
+                                setHiddenFilter(val === 'ALL' ? '' : val)
+                            }
+                        >
+                            <SelectTrigger className="w-full xl:w-56 h-10 rounded-xl bg-background text-xs sm:text-sm">
+                                <SelectValue placeholder="Hiển thị / Ẩn" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="ALL">
+                                    Hiển thị / Ẩn (Tất cả)
+                                </SelectItem>
+                                <SelectItem value="false">
+                                    Đang hiển thị công khai
+                                </SelectItem>
+                                <SelectItem value="true">
+                                    Đã bị ẩn (Vi phạm)
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={!hasActiveFilters}
+                            onClick={clearFilters}
+                            className="h-10 px-3.5 text-xs sm:text-sm font-medium rounded-xl cursor-pointer shrink-0 w-full sm:w-auto"
+                        >
+                            <FilterX className="w-4 h-4" />
+                            Đặt lại
+                        </Button>
+                    </div>
+                </div>
+
+                {/* Row 2: Dedicated Star Rating Pills + Filtered Count */}
+                <div className="pt-2.5 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-semibold text-muted-foreground mr-1 inline-flex items-center gap-1 whitespace-nowrap">
+                            <Filter size={13} /> Lọc theo số sao:
+                        </span>
+                        {['', '5', '4', '3', '2', '1'].map((star) => {
+                            const isActive = starFilter === star;
+                            return (
+                                <button
+                                    key={star || 'all'}
+                                    type="button"
+                                    onClick={() => setStarFilter(star)}
+                                    className={`inline-flex items-center gap-1 rounded-full text-xs h-8 px-3.5 font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                        isActive
+                                            ? 'bg-primary text-primary-foreground shadow-xs'
+                                            : 'bg-background hover:bg-muted/60 text-muted-foreground hover:text-foreground border border-border/70'
+                                    }`}
+                                >
+                                    {star === '' ? (
+                                        'Tất cả'
+                                    ) : (
+                                        <>
+                                            <span>{star}</span>
+                                            <Star
+                                                size={11}
+                                                className={
+                                                    isActive
+                                                        ? 'fill-current'
+                                                        : 'fill-amber-400 text-amber-400'
+                                                }
+                                            />
+                                        </>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                        Hiển thị{' '}
+                        <strong className="text-foreground">
+                            {reviews.length}
+                        </strong>{' '}
+                        / {totalReviews} đánh giá
+                    </span>
+                </div>
+            </div>
+
+            {/* Reviews List */}
+            <div className="space-y-4">
+                {loading ? (
+                    <Card className="py-14 px-4 text-center text-muted-foreground rounded-xl bg-card border-border/80">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
+                        <p className="text-xs sm:text-sm">
+                            Đang tải danh sách đánh giá...
+                        </p>
+                    </Card>
+                ) : reviews.length === 0 ? (
+                    <Card className="py-14 px-4 text-center text-muted-foreground border-dashed rounded-xl bg-card/50">
+                        <div className="w-12 h-12 rounded-xl bg-muted/60 text-muted-foreground/60 flex items-center justify-center mx-auto mb-2.5">
+                            <MessageSquare size={24} />
+                        </div>
+                        <p className="text-sm font-bold text-foreground">
+                            {hasActiveFilters
+                                ? 'Không tìm thấy đánh giá nào phù hợp với bộ lọc'
+                                : 'Chưa có đánh giá nào từ khách hàng'}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                            {hasActiveFilters
+                                ? 'Thử thay đổi số sao, trạng thái hoặc từ khóa tìm kiếm để xem các đánh giá khác.'
+                                : 'Khi khách hàng hoàn tất đơn hàng và gửi đánh giá, các phản hồi sẽ hiển thị tại đây.'}
+                        </p>
+                        {hasActiveFilters && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={clearFilters}
+                                className="mt-3 text-xs rounded-xl cursor-pointer mx-auto"
+                            >
+                                Đặt lại bộ lọc
+                            </Button>
+                        )}
+                    </Card>
+                ) : (
+                    reviews.map((rev) => {
+                        const isReplying = replyingId === rev._id;
+                        const hasReply = Boolean(rev.reply?.comment);
+
+                        return (
+                            <Card
+                                key={rev._id}
+                                className="p-4 sm:p-6 space-y-3.5 border-border/80 shadow-xs hover:shadow-sm transition-shadow bg-card rounded-xl overflow-hidden"
+                            >
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3.5 min-w-0">
+                                    {/* Left: Dish Image, Dish Name, Stars & Order ID Badge */}
+                                    <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                                        {rev.productId?.image?.[0] ? (
+                                            <img
+                                                src={rev.productId.image[0]}
+                                                alt={rev.productId?.name}
+                                                className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-border shrink-0"
+                                            />
+                                        ) : (
+                                            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-muted flex items-center justify-center text-lg shrink-0">
+                                                🍲
+                                            </div>
+                                        )}
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                                <h4 className="font-bold text-sm sm:text-base text-foreground truncate max-w-full">
+                                                    {rev.productId?.name ||
+                                                        'Món ăn'}
+                                                </h4>
+
+                                                {/* Order ID Badge */}
+                                                {rev.orderId ? (
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/25 text-[11px] font-semibold max-w-full min-w-0">
+                                                        <Receipt size={12} className="shrink-0" />
+                                                        <span className="shrink-0">Mã đơn:</span>
+                                                        <strong className="font-mono tracking-wide truncate">
+                                                            {rev.orderId}
+                                                        </strong>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                copyOrderCode(
+                                                                    rev.orderId
+                                                                )
+                                                            }
+                                                            title="Sao chép mã đơn hàng"
+                                                            className="ml-0.5 p-0.5 rounded hover:bg-primary/15 text-primary transition-colors cursor-pointer shrink-0"
+                                                        >
+                                                            <Copy size={11} />
+                                                        </button>
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-muted text-muted-foreground border border-border text-[11px] font-medium whitespace-nowrap">
+                                                        <Receipt size={12} className="shrink-0" />
+                                                        Mã đơn: Chưa ghi nhận
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-center gap-1.5">
+                                                <div className="flex items-center gap-0.5">
+                                                    {[1, 2, 3, 4, 5].map(
+                                                        (s) => (
+                                                            <Star
+                                                                key={s}
+                                                                size={13}
+                                                                className={
+                                                                    s <=
+                                                                    rev.rating
+                                                                        ? 'fill-amber-400 text-amber-400'
+                                                                        : 'text-muted-foreground/30'
+                                                                }
+                                                            />
+                                                        )
+                                                    )}
+                                                </div>
+                                                <span className="text-xs font-bold text-amber-500">
+                                                    ({rev.rating} sao)
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Right: Customer Info, Timestamp & Visibility Status */}
+                                    <div className="text-left sm:text-right shrink-0 space-y-1">
+                                        <div className="text-xs sm:text-sm font-bold text-foreground">
+                                            Khách hàng:{' '}
+                                            {rev.userId?.name ||
+                                                'Khách vãng lai'}
+                                        </div>
+                                        <div className="text-[11px] text-muted-foreground">
+                                            {formatTime(rev.createdAt)}
+                                        </div>
+                                        <div className="flex sm:justify-end gap-1.5 pt-0.5">
+                                            {hasReply ? (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25">
+                                                    Đã phản hồi
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                                                    Chờ phản hồi
+                                                </span>
+                                            )}
+                                            {rev.isHidden ? (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                                                    <EyeOff size={11} /> Đã bị
+                                                    ẩn
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                                    <Eye size={11} /> Đang hiển
+                                                    thị
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Review content */}
+                                <div className="text-sm text-foreground/90 leading-relaxed bg-muted/20 p-3.5 rounded-xl border border-border/40 break-words whitespace-pre-wrap">
+                                    "{rev.comment}"
+                                </div>
+
+                                {/* Existing reply if any */}
+                                {hasReply && (
+                                    <div className="p-3.5 sm:p-4 rounded-xl bg-orange-500/10 border-l-4 border-l-orange-500 text-xs space-y-1.5">
+                                        <div className="flex items-center justify-between font-bold text-orange-600">
+                                            <span className="flex items-center gap-1.5">
+                                                <CornerDownRight
+                                                    size={14}
+                                                    className="shrink-0"
+                                                />{' '}
+                                                Phản hồi từ Nhà hàng (
+                                                {rev.reply.repliedBy?.name ||
+                                                    'Quản lý'}
+                                                )
+                                            </span>
+                                            <span className="font-normal text-muted-foreground text-[11px] shrink-0">
+                                                {formatTime(
+                                                    rev.reply.repliedAt
+                                                )}
+                                            </span>
+                                        </div>
+                                        <p className="text-foreground/90 leading-relaxed pl-5 break-words whitespace-pre-wrap">
+                                            {rev.reply.comment}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Reply action button / form */}
+                                {!isReplying ? (
+                                    <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() =>
+                                                setConfirmToggleReview(rev)
+                                            }
+                                            className={`text-xs h-9 px-3.5 flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
+                                                rev.isHidden
+                                                    ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
+                                                    : 'border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10'
+                                            }`}
+                                            title={
+                                                rev.isHidden
+                                                    ? 'Hiển thị lại đánh giá này'
+                                                    : 'Ẩn đánh giá vi phạm / tiêu cực'
+                                            }
+                                        >
+                                            {rev.isHidden ? (
+                                                <>
+                                                    <Eye size={13} /> Bỏ ẩn đánh
+                                                    giá
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <EyeOff size={13} /> Ẩn đánh
+                                                    giá vi phạm
+                                                </>
+                                            )}
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant={
+                                                hasReply ? 'outline' : 'default'
+                                            }
+                                            onClick={() => {
+                                                setReplyingId(rev._id);
+                                                setReplyComment(
+                                                    rev.reply?.comment || ''
+                                                );
+                                            }}
+                                            className={`text-xs h-9 px-3.5 flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
+                                                !hasReply
+                                                    ? 'bg-orange-600 hover:bg-orange-700 text-white shadow-xs'
+                                                    : ''
+                                            }`}
+                                        >
+                                            <Reply size={14} />
+                                            {hasReply
+                                                ? 'Chỉnh sửa phản hồi'
+                                                : 'Phản hồi đánh giá này'}
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-3 pt-3 border-t border-border animate-in fade-in duration-150">
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                            <label className="text-xs font-bold text-muted-foreground">
+                                                Nội dung phản hồi hiển thị công
+                                                khai:
+                                            </label>
+                                            <span className="text-[11px] text-muted-foreground">
+                                                Nhấn mẫu bên dưới để điền nhanh
+                                            </span>
+                                        </div>
+
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {replyTemplates.map((t, idx) => (
+                                                <button
+                                                    key={idx}
+                                                    type="button"
+                                                    title={t}
+                                                    onClick={() =>
+                                                        setReplyComment(t)
+                                                    }
+                                                    className="text-[11px] bg-muted/60 hover:bg-muted text-foreground px-2.5 py-1 rounded-lg border border-border/80 font-medium text-left max-w-full sm:max-w-md truncate transition-colors cursor-pointer"
+                                                >
+                                                    {t}
+                                                </button>
+                                            ))}
+                                        </div>
+
+                                        <Textarea
+                                            value={replyComment}
+                                            onChange={(e) =>
+                                                setReplyComment(e.target.value)
+                                            }
+                                            placeholder="Cảm ơn bạn đã phản hồi! Nhà hàng rất vui vì bạn thích món ăn..."
+                                            rows={3}
+                                            className="text-xs sm:text-sm rounded-xl bg-background focus:ring-2 focus:ring-orange-500/20"
+                                        />
+
+                                        <div className="flex justify-end gap-2.5">
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => {
+                                                    setReplyingId(null);
+                                                    setReplyComment('');
+                                                }}
+                                                className="text-xs h-9 px-4 font-semibold rounded-xl cursor-pointer"
+                                            >
+                                                Hủy bỏ
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                disabled={submittingReply}
+                                                onClick={() =>
+                                                    handleSendReply(rev._id)
+                                                }
+                                                className="text-xs h-9 px-4 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-xs cursor-pointer"
+                                            >
+                                                {submittingReply
+                                                    ? 'Đang lưu…'
+                                                    : 'Gửi phản hồi'}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                )}
+                            </Card>
+                        );
+                    })
+                )}
+            </div>
+
+            {confirmToggleReview && (
+                <ConfirmBox
+                    open={Boolean(confirmToggleReview)}
+                    close={() => setConfirmToggleReview(null)}
+                    cancel={() => setConfirmToggleReview(null)}
+                    confirm={executeToggleHideReview}
+                    title={
+                        confirmToggleReview.isHidden
+                            ? 'Hiển thị lại đánh giá'
+                            : 'Ẩn đánh giá vi phạm'
+                    }
+                    message={
+                        confirmToggleReview.isHidden
+                            ? 'Đánh giá này sẽ được hiển thị công khai trở lại trên trang chi tiết món ăn. Bạn có muốn tiếp tục?'
+                            : 'Đánh giá này sẽ bị ẩn khỏi trang chi tiết món ăn đối với khách hàng. Bạn có chắc chắn muốn ẩn?'
+                    }
+                    confirmText={
+                        confirmToggleReview.isHidden ? 'Bỏ ẩn' : 'Ẩn đánh giá'
+                    }
+                    cancelText="Hủy bỏ"
+                    confirmVariant={
+                        confirmToggleReview.isHidden ? 'default' : 'destructive'
+                    }
+                />
+            )}
+        </section>
+    );
+}

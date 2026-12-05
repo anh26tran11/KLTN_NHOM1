@@ -1,0 +1,774 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { useSelector } from 'react-redux';
+import { motion, AnimatePresence } from 'framer-motion';
+import { getSocket } from '../utils/socket';
+import {
+    Bot,
+    X,
+    Send,
+    Sparkles,
+    ChevronLeft,
+    ChevronRight,
+    Headphones,
+    UserCheck,
+    RotateCcw,
+    Clock,
+} from 'lucide-react';
+
+const QUICK_SUGGESTIONS = [
+    '🍲 Gợi ý món cho 2 người',
+    '🥗 Có món chay hoặc ăn kiêng không?',
+    '📅 Làm sao để đặt bàn trước?',
+    '💳 Thanh toán SePay VietQR ra sao?',
+    '🚫 Nhà hàng có mang về hay giao hàng không?',
+    '🎁 Các voucher ưu đãi hiện có',
+];
+
+const GUEST_STORAGE_KEY = 'restohub_chat_conv_guest';
+const GUEST_TOKEN_KEY = 'restohub_chat_token_guest';
+const USER_STORAGE_KEY_PREFIX = 'restohub_chat_conv_user_';
+
+function getStorageKey(userId) {
+    return userId ? `${USER_STORAGE_KEY_PREFIX}${userId}` : GUEST_STORAGE_KEY;
+}
+
+function formatChatText(text) {
+    if (!text || typeof text !== 'string') return text;
+    return text
+        .replace(/^[ \t]{2,}\*[ \t]+/gm, '   🔸 ')
+        .replace(/^[ \t]*\*[ \t]+/gm, '🔹 ')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\*([^*]+)\*/g, '$1')
+        .replace(/\*/g, '');
+}
+
+function ChatBubble({ msg }) {
+    const isUser = msg.role === 'user' || msg.senderRole === 'customer';
+    const isAdmin = msg.senderRole === 'admin';
+    const isSystem = msg.senderRole === 'system';
+
+    // 1. Tin nhắn hệ thống (System Message)
+    if (isSystem) {
+        return (
+            <div className="flex justify-center my-3 px-2">
+                <div className="bg-amber-50/95 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200/90 dark:border-amber-800/80 text-xs px-3.5 py-2 rounded-2xl text-center shadow-xs flex items-center gap-2 max-w-[90%]">
+                    <Clock size={14} className="text-amber-600 dark:text-amber-400 flex-shrink-0 animate-pulse" />
+                    <span className="leading-relaxed font-medium">{formatChatText(msg.text)}</span>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div
+            className={`flex gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'} items-end mb-3.5`}
+        >
+            {/* Avatar bên trái cho AI hoặc Quản lý */}
+            {!isUser && (
+                <div
+                    className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-md ${
+                        isAdmin
+                            ? 'bg-gradient-to-br from-blue-600 via-indigo-600 to-blue-700 ring-2 ring-blue-300/50 dark:ring-blue-500/30'
+                            : 'bg-gradient-to-br from-violet-600 to-indigo-700 ring-2 ring-violet-300/40 dark:ring-violet-500/30'
+                    }`}
+                >
+                    {isAdmin ? (
+                        <UserCheck size={15} className="text-white" />
+                    ) : (
+                        <Bot size={16} className="text-white" />
+                    )}
+                </div>
+            )}
+
+            {/* Bubble nội dung tin nhắn */}
+            <div
+                className={`max-w-[78%] px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed transition-all ${
+                    isUser
+                        ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-br-xs shadow-md shadow-orange-500/20'
+                        : isAdmin
+                          ? 'bg-blue-50/90 dark:bg-[#1a263c] text-blue-950 dark:text-blue-100 rounded-bl-xs border border-blue-200/80 dark:border-blue-800/70 shadow-md shadow-black/5 dark:shadow-black/20'
+                          : 'bg-white dark:bg-[#202738] text-slate-800 dark:text-slate-100 rounded-bl-xs border border-stone-200/80 dark:border-slate-700/70 shadow-md shadow-black/5 dark:shadow-black/20'
+                }`}
+                style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+            >
+                {!isUser && (
+                    <div className="flex items-center gap-1.5 mb-1 pb-1 border-b border-black/5 dark:border-white/5">
+                        <span
+                            className={`text-[10px] font-bold tracking-wider uppercase ${
+                                isAdmin
+                                    ? 'text-blue-700 dark:text-blue-300'
+                                    : 'text-amber-600 dark:text-amber-400'
+                            }`}
+                        >
+                            {isAdmin
+                                ? `Quản lý • ${msg.senderName || 'RestoHub'}`
+                                : 'Trợ lý AI RestoHub'}
+                        </span>
+                    </div>
+                )}
+                <div className={isUser ? 'text-white' : ''}>{formatChatText(msg.text)}</div>
+            </div>
+        </div>
+    );
+}
+
+function TypingIndicator({ isManager = false, managerName = '' }) {
+    return (
+        <div className="flex gap-2.5 items-end mb-3.5">
+            <div
+                className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center shadow-md ${
+                    isManager
+                        ? 'bg-gradient-to-br from-blue-600 via-indigo-600 to-blue-700'
+                        : 'bg-gradient-to-br from-violet-600 to-indigo-700'
+                }`}
+            >
+                {isManager ? (
+                    <UserCheck size={15} className="text-white" />
+                ) : (
+                    <Bot size={16} className="text-white" />
+                )}
+            </div>
+            <div className="bg-white dark:bg-[#202738] border border-stone-200/80 dark:border-slate-700/70 px-4 py-2.5 rounded-2xl rounded-bl-xs shadow-md shadow-black/5 dark:shadow-black/20">
+                <div className="flex items-center gap-2.5">
+                    <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                        {isManager
+                            ? `Quản lý ${managerName ? managerName + ' ' : ''}đang nhập...`
+                            : 'Trợ lý AI đang suy nghĩ...'}
+                    </span>
+                    <div className="flex gap-1 items-center">
+                        <span
+                            className={`w-1.5 h-1.5 rounded-full animate-bounce ${
+                                isManager ? 'bg-blue-500' : 'bg-orange-500'
+                            }`}
+                            style={{ animationDelay: '0ms' }}
+                        />
+                        <span
+                            className={`w-1.5 h-1.5 rounded-full animate-bounce ${
+                                isManager ? 'bg-blue-500' : 'bg-orange-500'
+                            }`}
+                            style={{ animationDelay: '150ms' }}
+                        />
+                        <span
+                            className={`w-1.5 h-1.5 rounded-full animate-bounce ${
+                                isManager ? 'bg-blue-500' : 'bg-orange-500'
+                            }`}
+                            style={{ animationDelay: '300ms' }}
+                        />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export default function AiChatBox() {
+    const user = useSelector((state) => state.user);
+
+    const [isOpen, setIsOpen] = useState(false);
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [input, setInput] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [chatMode, setChatMode] = useState('ai'); // 'ai' | 'manager'
+    const [managerName, setManagerName] = useState('');
+    const [adminTyping, setAdminTyping] = useState(false);
+    const [messages, setMessages] = useState([
+        {
+            role: 'bot',
+            senderRole: 'ai',
+            text: 'Xin chào! 👋 Tôi là Trợ lý AI của RestoHub. Tôi có thể tư vấn món ăn phù hợp theo sở thích, hướng dẫn đặt bàn trước và giải đáp chính sách nhà hàng. Bạn cần hỗ trợ gì hôm nay?',
+        },
+    ]);
+
+    const isOpenRef = useRef(isOpen);
+    isOpenRef.current = isOpen;
+
+    const conversationIdRef = useRef(null);
+    const clientTokenRef = useRef(null);
+    const retryingJoinRef = useRef(false);
+    const listenersRef = useRef(null);
+    const messagesEndRef = useRef(null);
+    const inputRef = useRef(null);
+    const quickPromptsRef = useRef(null);
+    const socketRef = useRef(null);
+    const prevUserIdRef = useRef(null);
+
+    const [canScrollLeft, setCanScrollLeft] = useState(false);
+    const [canScrollRight, setCanScrollRight] = useState(true);
+
+    const checkScroll = useCallback(() => {
+        if (quickPromptsRef.current) {
+            const { scrollLeft, scrollWidth, clientWidth } = quickPromptsRef.current;
+            setCanScrollLeft(scrollLeft > 5);
+            setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 5);
+        }
+    }, []);
+
+    const scrollQuickPrompts = (direction) => {
+        if (quickPromptsRef.current) {
+            const scrollAmount = 180;
+            quickPromptsRef.current.scrollBy({
+                left: direction === 'left' ? -scrollAmount : scrollAmount,
+                behavior: 'smooth',
+            });
+            setTimeout(checkScroll, 300);
+        }
+    };
+
+    const handleQuickPromptsWheel = (e) => {
+        if (quickPromptsRef.current) {
+            if (e.deltaY !== 0) {
+                e.preventDefault();
+                quickPromptsRef.current.scrollLeft += e.deltaY;
+                checkScroll();
+            }
+        }
+    };
+
+    const scrollToBottom = useCallback(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, []);
+
+    useEffect(() => {
+        if (isOpen) {
+            scrollToBottom();
+        }
+    }, [messages, loading, adminTyping, isOpen, scrollToBottom]);
+
+    useEffect(() => {
+        if (isOpen) {
+            inputRef.current?.focus();
+            setUnreadCount(0);
+            setTimeout(checkScroll, 100);
+        }
+    }, [isOpen, chatMode, checkScroll]);
+
+    const detachSocketListeners = useCallback((socket) => {
+        if (!socket || !listenersRef.current) return;
+        const handlers = listenersRef.current;
+        Object.entries(handlers).forEach(([event, fn]) => {
+            socket.off(event, fn);
+        });
+        listenersRef.current = null;
+    }, []);
+
+    // Socket Event Registration (named handler refs so shared socket listeners stay intact)
+    const registerSocketEvents = useCallback(
+        (socket, resolvedName, resolvedUserId) => {
+            detachSocketListeners(socket);
+
+            const storageKey = getStorageKey(resolvedUserId);
+            const savedConvId = localStorage.getItem(storageKey);
+            conversationIdRef.current = savedConvId || null;
+
+            if (!resolvedUserId) {
+                clientTokenRef.current = localStorage.getItem(GUEST_TOKEN_KEY) || null;
+            } else {
+                clientTokenRef.current = null;
+            }
+            retryingJoinRef.current = false;
+
+            const buildJoinPayload = () => {
+                const payload = {
+                    conversationId: conversationIdRef.current,
+                    customerName: resolvedName,
+                };
+                if (resolvedUserId) {
+                    const token = localStorage.getItem('accesstoken') || '';
+                    if (token) payload.token = token;
+                } else if (clientTokenRef.current) {
+                    payload.clientToken = clientTokenRef.current;
+                }
+                return payload;
+            };
+
+            const doJoin = () => {
+                socket.emit('customer:join', buildJoinPayload());
+            };
+
+            const onConnect = () => {
+                doJoin();
+            };
+
+            const onConversationJoined = ({
+                conversationId,
+                clientToken,
+                messages: history,
+                chatMode: mode,
+            }) => {
+                retryingJoinRef.current = false;
+                conversationIdRef.current = conversationId;
+                localStorage.setItem(storageKey, conversationId);
+                if (!resolvedUserId && typeof clientToken === 'string' && clientToken) {
+                    clientTokenRef.current = clientToken;
+                    localStorage.setItem(GUEST_TOKEN_KEY, clientToken);
+                }
+                if (history && history.length > 0) {
+                    setMessages(history);
+                    const lastAdmin = [...history]
+                        .reverse()
+                        .find((m) => m.senderRole === 'admin');
+                    if (lastAdmin && lastAdmin.senderName) {
+                        setManagerName(lastAdmin.senderName);
+                    }
+                }
+                if (mode) setChatMode(mode);
+            };
+
+            const onChatError = () => {
+                // One-shot recovery when a legacy/stale guest conversationId has no valid clientToken
+                if (!resolvedUserId && conversationIdRef.current && !retryingJoinRef.current) {
+                    retryingJoinRef.current = true;
+                    conversationIdRef.current = null;
+                    clientTokenRef.current = null;
+                    localStorage.removeItem(GUEST_STORAGE_KEY);
+                    localStorage.removeItem(GUEST_TOKEN_KEY);
+                    socket.emit('customer:join', {
+                        conversationId: null,
+                        customerName: resolvedName,
+                    });
+                }
+            };
+
+            const onMessageNew = (msg) => {
+                if (msg.conversationId && conversationIdRef.current && msg.conversationId !== conversationIdRef.current) {
+                    return;
+                }
+                setMessages((prev) => {
+                    if (msg._id && prev.some((m) => m._id && String(m._id) === String(msg._id))) {
+                        return prev;
+                    }
+                    return [...prev, msg];
+                });
+
+                // Nếu box chat đang đóng, tăng số lượng tin nhắn chưa đọc
+                if (!isOpenRef.current) {
+                    if (msg.senderRole === 'ai' || msg.senderRole === 'admin') {
+                        setUnreadCount((prev) => prev + 1);
+                    }
+                }
+
+                if (msg.senderRole === 'admin') {
+                    setAdminTyping(false);
+                    if (msg.senderName) setManagerName(msg.senderName);
+                }
+            };
+
+            const onModeChanged = ({ chatMode: newMode }) => {
+                setChatMode(newMode);
+            };
+
+            const onAiTyping = (isTyping) => {
+                setLoading(isTyping);
+            };
+
+            const onAdminTyping = (isTyping) => {
+                setAdminTyping(isTyping);
+            };
+
+            const onConversationClosed = () => {
+                setMessages((prev) => [
+                    ...prev,
+                    {
+                        senderRole: 'system',
+                        text: 'Quản lý đã kết thúc phiên hỗ trợ. Bạn có thể tiếp tục trò chuyện với Trợ lý AI.',
+                    },
+                ]);
+                setChatMode('ai');
+            };
+
+            const handlers = {
+                connect: onConnect,
+                'conversation:joined': onConversationJoined,
+                'chat:error': onChatError,
+                'message:new': onMessageNew,
+                'mode:changed': onModeChanged,
+                'ai:typing': onAiTyping,
+                'admin:typing': onAdminTyping,
+                'conversation:closed': onConversationClosed,
+            };
+            Object.entries(handlers).forEach(([event, fn]) => {
+                socket.on(event, fn);
+            });
+            listenersRef.current = handlers;
+
+            return doJoin;
+        },
+        [detachSocketListeners]
+    );
+
+    // Kết nối socket
+    const connectAndJoin = useCallback(
+        (name, userId) => {
+            const socket = getSocket();
+            socketRef.current = socket;
+            const doJoin = registerSocketEvents(socket, name, userId);
+
+            if (!socket.connected) {
+                socket.connect();
+            } else {
+                doJoin();
+            }
+        },
+        [registerSocketEvents]
+    );
+
+    // Cleanup only this widget's socket listeners on unmount
+    useEffect(() => {
+        return () => {
+            detachSocketListeners(socketRef.current);
+        };
+    }, [detachSocketListeners]);
+
+    // Khởi tạo socket khi mở hoặc khi user đổi
+    useEffect(() => {
+        const currentUserId = user?._id || null;
+        const prevUserId = prevUserIdRef.current;
+        if (prevUserId !== currentUserId) {
+            prevUserIdRef.current = currentUserId;
+            if (prevUserId && !currentUserId) {
+                // Logged out: clear guest session keys so next visitor starts clean
+                localStorage.removeItem(GUEST_STORAGE_KEY);
+                localStorage.removeItem(GUEST_TOKEN_KEY);
+                clientTokenRef.current = null;
+            }
+            conversationIdRef.current = localStorage.getItem(getStorageKey(currentUserId));
+            clientTokenRef.current = currentUserId
+                ? null
+                : localStorage.getItem(GUEST_TOKEN_KEY) || null;
+            setMessages([
+                {
+                    role: 'bot',
+                    senderRole: 'ai',
+                    text: 'Xin chào! 👋 Tôi là Trợ lý AI của RestoHub. Tôi có thể tư vấn món ăn phù hợp theo sở thích, hướng dẫn đặt bàn trước và giải đáp chính sách nhà hàng. Bạn cần hỗ trợ gì hôm nay?',
+                },
+            ]);
+            setChatMode('ai');
+            setManagerName('');
+        }
+
+        connectAndJoin(user?.name || 'Khách vãng lai', currentUserId);
+    }, [user?._id, user?.name, connectAndJoin]);
+
+    // Chuyển sang chat với Quản lý
+    const handleSwitchToManager = () => {
+        if (!socketRef.current || !conversationIdRef.current) return;
+        socketRef.current.emit('customer:switchToManager', {
+            conversationId: conversationIdRef.current,
+        });
+        setChatMode('manager');
+    };
+
+    // Quay lại chat với AI
+    const handleSwitchToAi = () => {
+        if (!socketRef.current || !conversationIdRef.current) return;
+        socketRef.current.emit('customer:switchToAi', {
+            conversationId: conversationIdRef.current,
+        });
+        setChatMode('ai');
+    };
+
+    // Gửi tin nhắn
+    const handleSend = (messageText) => {
+        const text = (messageText || input).trim();
+        if (!text || !conversationIdRef.current) return;
+
+        const socket = socketRef.current || getSocket();
+        socketRef.current = socket;
+        if (!socket.connected) {
+            socket.connect();
+        }
+
+        socket.emit('customer:message', {
+            conversationId: conversationIdRef.current,
+            text,
+            senderName: user?.name || 'Khách',
+        });
+
+        setInput('');
+    };
+
+    const handleKeyDown = (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleSend();
+        }
+    };
+
+    const handleOpen = () => {
+        setIsOpen(true);
+        setUnreadCount(0);
+        connectAndJoin(user?.name || 'Khách vãng lai', user?._id || null);
+    };
+
+    const handleClose = () => {
+        setIsOpen(false);
+    };
+
+    const isInputReady = input.trim().length > 0;
+
+    useEffect(() => {
+        const el = inputRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
+    }, [input, isOpen]);
+
+    return (
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
+            {/* 1. Nút tròn launcher nổi: Hiển thị ngay lập tức khi box chat đóng */}
+            <AnimatePresence>
+                {!isOpen && (
+                    <motion.button
+                        key="chat-launcher-btn"
+                        initial={{ scale: 0.7, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.5, opacity: 0 }}
+                        transition={{ duration: 0.14, ease: 'easeOut' }}
+                        onClick={handleOpen}
+                        className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full 
+                                   bg-gradient-to-tr from-violet-600 via-indigo-600 to-amber-500 
+                                   hover:from-violet-500 hover:to-orange-500 text-white 
+                                   shadow-2xl shadow-orange-500/30 ring-2 ring-white/20
+                                   flex items-center justify-center cursor-pointer
+                                   hover:scale-105 active:scale-95 transition-transform duration-150"
+                        title="Trợ lý AI & Hỗ trợ RestoHub"
+                    >
+                        <Bot className="w-5 h-5 sm:w-6 sm:h-6" />
+                        {/* Huy hiệu số tin nhắn chưa đọc nổi bật */}
+                        {unreadCount > 0 && (
+                            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 bg-red-500 text-white text-[11px] font-bold rounded-full border-2 border-white dark:border-[#1a1f2c] flex items-center justify-center shadow-lg animate-bounce">
+                                {unreadCount > 9 ? '9+' : unreadCount}
+                            </span>
+                        )}
+                    </motion.button>
+                )}
+            </AnimatePresence>
+
+            {/* 2. Hộp thoại chat: Mở ngay lập tức không trễ và thu nhỏ mượt mà về góc */}
+            <AnimatePresence>
+                {isOpen && (
+                    <motion.div
+                        key="chat-window-box"
+                        initial={{ opacity: 0, scale: 0.25, y: 30, x: 15 }}
+                        animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
+                        exit={{ opacity: 0, scale: 0.2, y: 35, x: 20 }}
+                        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        style={{ transformOrigin: 'bottom right' }}
+                        className="w-[390px] max-w-[calc(100vw-1.5rem)] sm:max-w-[calc(100vw-2rem)] h-[min(570px,calc(100dvh-5rem))] rounded-2xl sm:rounded-3xl 
+                                   shadow-2xl shadow-indigo-950/20 dark:shadow-black/70 
+                                   border border-stone-200/90 dark:border-slate-800/80 overflow-hidden
+                                   flex flex-col bg-[#fcfbf9] dark:bg-[#1a1f2c]"
+                    >
+                        {/* Header: Đổi màu theo chế độ (AI: Tím/Indigo, Quản lý: Deep Navy & Blue) */}
+                        <div
+                            className={`flex items-center justify-between px-4 py-3.5 flex-shrink-0 transition-colors duration-300 ${
+                                chatMode === 'manager'
+                                    ? 'bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 text-white'
+                                    : 'bg-gradient-to-r from-violet-700 via-indigo-700 to-purple-800 text-white'
+                            }`}
+                        >
+                            <div className="flex items-center gap-2.5">
+                                <div className="w-9 h-9 rounded-full bg-white/15 backdrop-blur flex items-center justify-center shadow-inner ring-1 ring-white/20">
+                                    {chatMode === 'manager' ? (
+                                        <UserCheck size={18} className="text-amber-300" />
+                                    ) : (
+                                        <Bot size={18} className="text-white" />
+                                    )}
+                                </div>
+                                <div>
+                                    <p className="text-white font-semibold text-sm leading-tight">
+                                        {chatMode === 'manager'
+                                            ? `Đang kết nối với Quản lý ${managerName ? managerName : 'Nhà hàng'}`
+                                            : 'Trợ lý AI'}
+                                    </p>
+                                    <div className="flex items-center gap-1.5 mt-0.5">
+                                        <span
+                                            className={`w-1.5 h-1.5 rounded-full ${
+                                                chatMode === 'manager'
+                                                    ? 'bg-amber-400 animate-pulse'
+                                                    : 'bg-emerald-400'
+                                            }`}
+                                        />
+                                        <p className="text-white/80 text-[11px] font-normal">
+                                            {chatMode === 'manager'
+                                                ? 'Hỗ trợ trực tiếp'
+                                                : 'Trả lời 24/7'}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Header Action Buttons */}
+                            <div className="flex items-center gap-2">
+                                {/* Nút Kết nối Quản lý (với hiệu ứng Glow nhẹ) */}
+                                {chatMode === 'ai' ? (
+                                    <button
+                                        onClick={handleSwitchToManager}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full 
+                                                   bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 
+                                                   text-white text-xs font-semibold shadow-md shadow-orange-500/40 ring-1 ring-orange-300/60
+                                                   hover:shadow-orange-500/60 transition-all duration-200 cursor-pointer active:scale-95"
+                                        title="Kết nối trực tiếp với Quản lý nhà hàng"
+                                    >
+                                        <Headphones size={13} />
+                                        <span>Kết nối Quản lý</span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={handleSwitchToAi}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full 
+                                                   bg-white/20 hover:bg-white/30 text-white text-xs font-medium 
+                                                   backdrop-blur transition cursor-pointer active:scale-95 shadow-xs"
+                                        title="Quay lại trò chuyện với Trợ lý AI"
+                                    >
+                                        <Bot size={13} />
+                                        <span>Quay lại AI</span>
+                                    </button>
+                                )}
+
+                                {/* DUY NHẤT nút Đóng (X): Bấm vào sẽ có hoạt ảnh thu nhỏ mượt mà */}
+                                <button
+                                    onClick={handleClose}
+                                    className="w-7 h-7 rounded-full hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition cursor-pointer active:scale-90"
+                                    title="Thu nhỏ / Đóng chat"
+                                >
+                                    <X size={17} />
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Main Chat Body */}
+                        <div className="flex-1 flex flex-col min-h-0">
+                            {/* Messages Container (Nền Charcoal/Slate mềm mại, không chói) */}
+                            <div className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-2 scroll-smooth bg-[#f8f7f4] dark:bg-[#141824]">
+                                {messages.map((msg, i) => (
+                                    <ChatBubble
+                                        key={msg._id || i}
+                                        msg={msg}
+                                    />
+                                ))}
+                                {loading && <TypingIndicator isManager={false} />}
+                                {adminTyping && (
+                                    <TypingIndicator
+                                        isManager={true}
+                                        managerName={managerName}
+                                    />
+                                )}
+                                <div ref={messagesEndRef} />
+                            </div>
+
+                            {/* Quick Prompts: Thiết kế Horizontal Scroll kèm 2 nút điều hướng Trái/Phải */}
+                            {chatMode === 'ai' && (
+                                <div className="px-2.5 py-1.5 bg-[#fcfbf9] dark:bg-[#181d2a] border-t border-stone-200/60 dark:border-slate-800/60 flex items-center gap-1 relative select-none flex-shrink-0">
+                                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 flex-shrink-0 pl-1 mr-0.5">
+                                        <Sparkles size={12} /> Gợi ý:
+                                    </span>
+
+                                    {/* Nút cuộn sang trái */}
+                                    <button
+                                        type="button"
+                                        onClick={() => scrollQuickPrompts('left')}
+                                        disabled={!canScrollLeft}
+                                        aria-label="Cuộn sang trái"
+                                        className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all 
+                                            ${
+                                                canScrollLeft
+                                                    ? 'bg-white dark:bg-[#202738] text-slate-700 dark:text-slate-200 hover:text-orange-500 hover:border-orange-400 border border-stone-200/90 dark:border-slate-700/80 shadow-xs cursor-pointer active:scale-90 hover:scale-105'
+                                                    : 'opacity-20 cursor-not-allowed text-slate-400 dark:text-slate-600'
+                                            }`}
+                                        title="Xem gợi ý trước"
+                                    >
+                                        <ChevronLeft size={14} />
+                                    </button>
+
+                                    {/* Container danh sách gợi ý cuộn ngang */}
+                                    <div
+                                        ref={quickPromptsRef}
+                                        onScroll={checkScroll}
+                                        onWheel={handleQuickPromptsWheel}
+                                        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden py-0.5"
+                                    >
+                                        {QUICK_SUGGESTIONS.map((s, idx) => (
+                                            <button
+                                                key={idx}
+                                                type="button"
+                                                onClick={() => handleSend(s)}
+                                                className="flex-shrink-0 text-xs px-3 py-1.5 rounded-full 
+                                                           bg-white dark:bg-[#202738] 
+                                                           text-slate-700 dark:text-slate-200 
+                                                           border border-stone-200/90 dark:border-slate-700/80 
+                                                           hover:border-orange-400 dark:hover:border-orange-500 
+                                                           hover:text-orange-600 dark:hover:text-orange-400 
+                                                           hover:bg-orange-50/60 dark:hover:bg-orange-950/30 
+                                                           shadow-xs transition-all duration-150 cursor-pointer whitespace-nowrap active:scale-95"
+                                            >
+                                                {s}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {/* Nút cuộn sang phải */}
+                                    <button
+                                        type="button"
+                                        onClick={() => scrollQuickPrompts('right')}
+                                        disabled={!canScrollRight}
+                                        aria-label="Cuộn sang phải"
+                                        className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all 
+                                            ${
+                                                canScrollRight
+                                                    ? 'bg-white dark:bg-[#202738] text-slate-700 dark:text-slate-200 hover:text-orange-500 hover:border-orange-400 border border-stone-200/90 dark:border-slate-700/80 shadow-xs cursor-pointer active:scale-90 hover:scale-105'
+                                                    : 'opacity-20 cursor-not-allowed text-slate-400 dark:text-slate-600'
+                                            }`}
+                                        title="Xem thêm gợi ý"
+                                    >
+                                        <ChevronRight size={14} />
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Input Area: Điểm nhấn màu ẩm thực Cam/Vàng nghệ khi bắt đầu gõ */}
+                            <div className="px-3.5 pb-3 pt-2.5 flex-shrink-0 border-t border-stone-200/80 dark:border-slate-800/80 bg-[#ffffff] dark:bg-[#181d2a]">
+                                <div className="flex items-end gap-2 bg-stone-50 dark:bg-[#1f2537] rounded-2xl border border-stone-200 dark:border-slate-700/80 pl-3.5 pr-2 py-1.5 shadow-inner focus-within:border-orange-500/60 focus-within:ring-2 focus-within:ring-orange-500/20 transition-all">
+                                    <textarea
+                                        ref={inputRef}
+                                        value={input}
+                                        onChange={(e) => setInput(e.target.value)}
+                                        onKeyDown={handleKeyDown}
+                                        placeholder={
+                                            chatMode === 'manager'
+                                                ? 'Nhập tin nhắn gửi Quản lý nhà hàng...'
+                                                : 'Hỏi AI về món ăn, khẩu phần, đặt bàn...'
+                                        }
+                                        rows={1}
+                                        className="block flex-1 min-h-8 resize-none bg-transparent text-sm text-slate-800 dark:text-slate-100 
+                                                   placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none leading-5 py-1.5 max-h-24 overflow-y-auto"
+                                    />
+                                    <button
+                                        onClick={() => handleSend()}
+                                        disabled={!isInputReady}
+                                        className={`flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all duration-200 ${
+                                            isInputReady
+                                                ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/30 scale-105 active:scale-95 cursor-pointer hover:brightness-105'
+                                                : 'bg-slate-200 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-50'
+                                        }`}
+                                        title={isInputReady ? 'Gửi tin nhắn' : 'Nhập tin nhắn để gửi'}
+                                    >
+                                        <Send size={15} />
+                                    </button>
+                                </div>
+
+                                <div className="flex items-center justify-between text-[10.5px] leading-snug text-slate-400 dark:text-slate-500 mt-1.5 px-1">
+                                    <span className="truncate">
+                                        {chatMode === 'manager'
+                                            ? '👨‍💼 Đang kết nối trực tiếp với Quản lý'
+                                            : '🤖 Trợ lý thông minh kết hợp Gemini & Kho tri thức RestoHub'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
+    );
+}

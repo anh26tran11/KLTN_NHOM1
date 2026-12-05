@@ -1,0 +1,304 @@
+import CategoryModel from "../models/category.model.js";
+import SubCategoryModel from "../models/subCategory.model.js";
+import ProductModel from "../models/product.model.js";
+import { clearProductCache } from "./product.controller.js";
+import {
+    isValidHttpUrl,
+    isValidObjectIdStr,
+    handleControllerError,
+} from "../utils/validation.js";
+
+const escapeRegex = (str = '') => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const extractUniqueCategoryIds = (category) => {
+    if (!Array.isArray(category) || category.length === 0) {
+        return { error: "Vui lòng chọn ít nhất 1 danh mục cha" };
+    }
+    const ids = [];
+    for (const item of category) {
+        const raw = item && typeof item === 'object' && '_id' in item ? item._id : item;
+        if (!isValidObjectIdStr(raw)) {
+            return { error: "ID danh mục cha không hợp lệ" };
+        }
+        ids.push(raw);
+    }
+    return { ids: [...new Set(ids)] };
+};
+
+export const addSubCategoryController = async (req, res) => {
+    try {
+        const { name, image, category } = req.body || {};
+
+        if (typeof name !== 'string' || typeof image !== 'string') {
+            return res.status(400).json({
+                message: "Vui lòng điền đầy đủ các trường bắt buộc.",
+                error: true,
+                success: false
+            });
+        }
+
+        const trimmedName = name.trim();
+        if (trimmedName.length < 1 || trimmedName.length > 100) {
+            return res.status(400).json({
+                message: "Tên loại sản phẩm phải từ 1 đến 100 ký tự.",
+                error: true,
+                success: false
+            });
+        }
+
+        if (!isValidHttpUrl(image)) {
+            return res.status(400).json({
+                message: "Đường dẫn hình ảnh phải là URL http(s) hợp lệ.",
+                error: true,
+                success: false
+            });
+        }
+
+        const parsedCats = extractUniqueCategoryIds(category);
+        if (parsedCats.error) {
+            return res.status(400).json({
+                message: parsedCats.error,
+                error: true,
+                success: false
+            });
+        }
+
+        const activeParentCount = await CategoryModel.countDocuments({
+            _id: { $in: parsedCats.ids },
+            isDeleted: false
+        });
+        if (activeParentCount !== parsedCats.ids.length) {
+            return res.status(400).json({
+                message: "Một hoặc nhiều danh mục cha không tồn tại hoặc đã bị xóa",
+                error: true,
+                success: false
+            });
+        }
+
+        const duplicate = await SubCategoryModel.findOne({
+            name: { $regex: new RegExp(`^${escapeRegex(trimmedName)}$`, 'i') },
+            isDeleted: { $ne: true }
+        });
+        if (duplicate) {
+            return res.status(409).json({
+                message: `Loại sản phẩm "${trimmedName}" đã tồn tại. Vui lòng chọn tên khác.`,
+                error: true,
+                success: false
+            });
+        }
+
+        const addSubCategory = new SubCategoryModel({
+            name: trimmedName,
+            image: image.trim(),
+            category: parsedCats.ids
+        });
+
+        const saveCategory = await addSubCategory.save();
+        clearProductCache();
+
+        const populatedCategory = await SubCategoryModel.findById(saveCategory._id)
+            .populate({ path: 'category', match: { isDeleted: false } });
+
+        return res.status(201).json({
+            message: "Thêm loại sản phẩm thành công",
+            data: populatedCategory || saveCategory,
+            error: false,
+            success: true
+        });
+    } catch (error) {
+        return handleControllerError(res, error, "Không tạo được loại sản phẩm");
+    }
+};
+
+export const getSubCategoryController = async (req, res) => {
+    try {
+        const data = await SubCategoryModel.find({ isDeleted: { $ne: true } })
+            .sort({ createdAt: -1 })
+            .populate({ path: 'category', match: { isDeleted: false } });
+
+        return res.json({
+            message: 'Loại sản phẩm Data',
+            data,
+            error: false,
+            success: true
+        });
+    } catch (error) {
+        return handleControllerError(res, error, "Lỗi khi lấy danh sách loại sản phẩm");
+    }
+};
+
+export const updateSubCategoryController = async (req, res) => {
+    try {
+        const { _id, name, image, category } = req.body || {};
+
+        if (!isValidObjectIdStr(_id)) {
+            return res.status(400).json({
+                message: 'ID loại sản phẩm không hợp lệ',
+                error: true,
+                success: false
+            });
+        }
+
+        const check = await SubCategoryModel.findById(_id);
+        if (!check) {
+            return res.status(404).json({
+                message: 'Không tìm thấy loại sản phẩm',
+                error: true,
+                success: false
+            });
+        }
+
+        if (check.isDeleted) {
+            return res.status(400).json({
+                message: 'Không thể chỉnh sửa loại sản phẩm đã bị xóa',
+                error: true,
+                success: false
+            });
+        }
+
+        const updateFields = {};
+
+        if (name !== undefined) {
+            if (typeof name !== 'string') {
+                return res.status(400).json({
+                    message: 'Tên loại sản phẩm phải là chuỗi ký tự',
+                    error: true,
+                    success: false
+                });
+            }
+            const trimmedName = name.trim();
+            if (trimmedName.length < 1 || trimmedName.length > 100) {
+                return res.status(400).json({
+                    message: 'Tên loại sản phẩm phải từ 1 đến 100 ký tự',
+                    error: true,
+                    success: false
+                });
+            }
+            if (trimmedName.toLowerCase() !== String(check.name || '').trim().toLowerCase()) {
+                const duplicate = await SubCategoryModel.findOne({
+                    _id: { $ne: _id },
+                    name: { $regex: new RegExp(`^${escapeRegex(trimmedName)}$`, 'i') },
+                    isDeleted: { $ne: true }
+                });
+                if (duplicate) {
+                    return res.status(409).json({
+                        message: `Loại sản phẩm "${trimmedName}" đã tồn tại. Vui lòng chọn tên khác.`,
+                        error: true,
+                        success: false
+                    });
+                }
+            }
+            updateFields.name = trimmedName;
+        }
+
+        if (image !== undefined) {
+            if (typeof image !== 'string' || !isValidHttpUrl(image)) {
+                return res.status(400).json({
+                    message: 'Đường dẫn hình ảnh phải là URL http(s) hợp lệ',
+                    error: true,
+                    success: false
+                });
+            }
+            updateFields.image = image.trim();
+        }
+
+        if (category !== undefined) {
+            const parsedCats = extractUniqueCategoryIds(category);
+            if (parsedCats.error) {
+                return res.status(400).json({
+                    message: parsedCats.error,
+                    error: true,
+                    success: false
+                });
+            }
+            const activeParentCount = await CategoryModel.countDocuments({
+                _id: { $in: parsedCats.ids },
+                isDeleted: false
+            });
+            if (activeParentCount !== parsedCats.ids.length) {
+                return res.status(400).json({
+                    message: 'Một hoặc nhiều danh mục cha không tồn tại hoặc đã bị xóa',
+                    error: true,
+                    success: false
+                });
+            }
+            updateFields.category = parsedCats.ids;
+        }
+
+        if (Object.keys(updateFields).length === 0) {
+            return res.status(400).json({
+                message: 'Không có dữ liệu hợp lệ để cập nhật',
+                error: true,
+                success: false
+            });
+        }
+
+        const update = await SubCategoryModel.findByIdAndUpdate(
+            _id,
+            { $set: updateFields },
+            { new: true, runValidators: true }
+        ).populate({ path: 'category', match: { isDeleted: false } });
+
+        clearProductCache();
+
+        return res.json({
+            message: 'Cập nhật loại sản phẩm thành công',
+            error: false,
+            success: true,
+            data: update
+        });
+    } catch (error) {
+        return handleControllerError(res, error, "Lỗi khi cập nhật loại sản phẩm");
+    }
+};
+
+export const deleteSubCategoryController = async (req, res) => {
+    try {
+        const { _id } = req.body || {};
+
+        if (!isValidObjectIdStr(_id)) {
+            return res.status(400).json({
+                message: 'ID loại sản phẩm không hợp lệ',
+                error: true,
+                success: false
+            });
+        }
+
+        const linkedProducts = await ProductModel.countDocuments({
+            subCategory: { $in: [_id] },
+            isDeleted: { $ne: true }
+        });
+
+        if (linkedProducts > 0) {
+            return res.status(400).json({
+                message: `Loại sản phẩm này đang được gắn cho ${linkedProducts} sản phẩm, không thể xóa`,
+                error: true,
+                success: false
+            });
+        }
+
+        const deleteSubCategory = await SubCategoryModel.findOneAndUpdate(
+            { _id, isDeleted: { $ne: true } },
+            { $set: { isDeleted: true, deletedAt: new Date() } },
+            { new: true }
+        );
+        if (!deleteSubCategory) {
+            return res.status(404).json({
+                message: 'Không tìm thấy loại sản phẩm cần xóa',
+                error: true,
+                success: false
+            });
+        }
+
+        clearProductCache();
+
+        return res.json({
+            message: 'Xóa loại sản phẩm thành công',
+            data: deleteSubCategory,
+            error: false,
+            success: true
+        });
+    } catch (error) {
+        return handleControllerError(res, error, "Lỗi khi xóa loại sản phẩm");
+    }
+};

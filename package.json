@@ -1,0 +1,30 @@
+{
+  "name": "kltn-restohub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RestoHub - Fullstack Restaurant Management System",
+  "scripts": {
+    "dev": "start-dev.bat",
+    "dev:mac": "bash start-dev.sh",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev"
+  },
+  "devDependencies": {
+    "docx": "^9.15.0"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "mammoth": "^1.13.0",
+    "puppeteer-core": "^25.19.0",
+    "sharp": "^0.35.6",
+    "xlsx": "^0.18.5"
+  },
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}
