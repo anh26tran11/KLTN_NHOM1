@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/tooltip';
 import { Link, useLocation } from 'react-router-dom';
 import logo from '@/assets/logo.png';
+import logoLight from '@/assets/logo2.png';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/store/store';
 import { useSupportChat } from '@/contexts/SupportChatContext';
@@ -536,10 +537,19 @@ export function Sidebar({
                                 className="flex items-center font-semibold min-w-0 shrink-0"
                             >
                                 <img
+                                    src={logoLight}
+                                    alt="RestoHub logo"
+                                    className={cn(
+                                        'dark:hidden shrink-0 object-contain transition-[width,height]',
+                                        SIDEBAR_EASE,
+                                        collapsed ? 'w-6 h-6' : 'w-[26px] h-[26px]'
+                                    )}
+                                />
+                                <img
                                     src={logo}
                                     alt="RestoHub logo"
                                     className={cn(
-                                        'shrink-0 object-contain transition-[width,height]',
+                                        'hidden dark:block shrink-0 object-contain transition-[width,height]',
                                         SIDEBAR_EASE,
                                         collapsed ? 'w-6 h-6' : 'w-[26px] h-[26px]'
                                     )}

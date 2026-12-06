@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { useSelector } from 'react-redux';
 import defaultAvatar from '@/assets/defaultAvatar.png';
 import logo from '@/assets/logo.png';
+import logoLight from '@/assets/logo2.png';
 import { ThemeToggle } from '../theme-toggle';
 import UserMenu from '../UserMenu';
 import { MessageSquare, Menu } from 'lucide-react';
@@ -66,7 +67,8 @@ export function TopNav({ onToggleMobileMenu }: TopNavProps) {
                         }
                         className="flex items-center gap-1.5 font-semibold text-sm"
                     >
-                        <img src={logo} alt="RestoHub logo" width={22} height={22} />
+                        <img src={logoLight} alt="RestoHub logo" width={24} height={24} className="dark:hidden object-contain" />
+                        <img src={logo} alt="RestoHub logo" width={24} height={24} className="hidden dark:block object-contain" />
                         <span className="font-bold tracking-tight">RestoHub</span>
                     </Link>
                 </div>

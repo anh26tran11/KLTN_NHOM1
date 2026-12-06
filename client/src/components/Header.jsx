@@ -10,6 +10,7 @@ import {
     MessageSquare,
 } from 'lucide-react';
 import logo from '../assets/logo.png';
+import logoLight from '../assets/logo2.png';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { FaCartPlus } from 'react-icons/fa6';
@@ -140,11 +141,18 @@ export default function Header() {
                             className="flex items-center gap-2 hover:opacity-90 transition-opacity shrink-0"
                         >
                             <img
+                                src={logoLight}
+                                alt="RestoHub logo"
+                                width={26}
+                                height={26}
+                                className="h-6 w-6 object-contain dark:hidden"
+                            />
+                            <img
                                 src={logo}
                                 alt="RestoHub logo"
                                 width={26}
                                 height={26}
-                                className="h-6 w-6 object-contain"
+                                className="h-6 w-6 object-contain hidden dark:block"
                             />
                             <span className="font-bold text-base lg:text-lg tracking-wide text-foreground whitespace-nowrap">
                                 RestoHub
@@ -389,11 +397,18 @@ export default function Header() {
                                             className="flex items-center gap-2"
                                         >
                                             <img
+                                                src={logoLight}
+                                                alt="RestoHub logo"
+                                                width={24}
+                                                height={24}
+                                                className="h-6 w-6 object-contain dark:hidden"
+                                            />
+                                            <img
                                                 src={logo}
                                                 alt="RestoHub logo"
                                                 width={24}
                                                 height={24}
-                                                className="h-6 w-6"
+                                                className="h-6 w-6 object-contain hidden dark:block"
                                             />
                                             <span className="font-bold tracking-wide text-foreground">
                                                 RestoHub
