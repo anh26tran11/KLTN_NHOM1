@@ -429,14 +429,14 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
                 <Button
                     type="button"
                     onClick={handleADDTocart}
-                    className="w-full h-10 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
+                    className="w-full h-10 px-2 sm:px-4 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
                     disabled={loading || !data?._id || data?.stock <= 0}
                 >
                     {loading ? (
                         <Loading />
                     ) : (
-                        <span className="flex items-center justify-center gap-2 text-xs sm:text-sm font-bold">
-                            <ShoppingCart className="w-4 h-4 shrink-0" />
+                        <span className="flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm font-bold whitespace-nowrap">
+                            <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                             <span>
                                 {data?.stock <= 0 ? 'Hết hàng' : 'Thêm vào giỏ'}
                             </span>

@@ -52,10 +52,6 @@ const DisplayTableCart = ({ data, column }) => {
                                         cell.column.columnDef.meta?.className ||
                                         ''
                                     }`}
-                                    style={{
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                    }}
                                 >
                                     {flexRender(
                                         cell.column.columnDef.cell,

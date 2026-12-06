@@ -342,14 +342,130 @@ const CartPage = () => {
                     </Button>
                 </div>
             ) : (
-                <div className="liquid-glass border border-border/70 rounded-2xl p-3 sm:p-6 shadow-xs overflow-x-auto">
-                    <DisplayTableCart data={cart} column={columns} />
+                <div className="liquid-glass border border-border/70 rounded-2xl p-3 sm:p-6 shadow-xs">
+                    {/* Mobile Card List (< md) */}
+                    <div className="md:hidden space-y-3">
+                        {cart.map((item) => {
+                            const product = item.productId;
+                            const isChecked = selectedItems.includes(item._id);
+                            const optionsPrice =
+                                item.selectedOptions?.reduce(
+                                    (sum, opt) => sum + (opt.priceModifier || 0),
+                                    0
+                                ) || 0;
+                            const unitOriginal = (product?.price || 0) + optionsPrice;
+                            const unitFinal =
+                                pricewithDiscount(
+                                    product?.price || 0,
+                                    product?.discount || 0
+                                ) + optionsPrice;
+
+                            return (
+                                <div
+                                    key={item._id}
+                                    className={`p-3 rounded-xl border transition-colors bg-card/80 space-y-3 ${
+                                        isChecked
+                                            ? 'border-primary/60 bg-primary/5'
+                                            : 'border-border/70'
+                                    }`}
+                                >
+                                    <div className="flex items-start gap-2.5">
+                                        <input
+                                            type="checkbox"
+                                            checked={isChecked}
+                                            onChange={() => toggleSelect(item._id)}
+                                            aria-label={`Chọn ${product?.name || 'món ăn'}`}
+                                            className="accent-primary w-4 h-4 mt-1 rounded cursor-pointer shrink-0"
+                                        />
+                                        <img
+                                            onClick={() => {
+                                                if (!product?._id) return;
+                                                navigate(
+                                                    `/product/${valideURLConvert(
+                                                        product.name
+                                                    )}-${product._id}`
+                                                );
+                                                scrollToTop();
+                                            }}
+                                            src={product?.image?.[0] || ''}
+                                            alt={product?.name || ''}
+                                            className="w-16 h-16 shrink-0 object-cover rounded-xl border border-border/60 cursor-pointer"
+                                            onError={(e) => {
+                                                e.target.src = '/placeholder-image.jpg';
+                                            }}
+                                        />
+                                        <div className="flex-1 min-w-0 space-y-1">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <p className="font-semibold text-sm text-foreground leading-snug line-clamp-2">
+                                                    {product?.name || 'Tên không xác định'}
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRemoveItem(item._id)}
+                                                    title="Xóa món này"
+                                                    aria-label="Xóa món này"
+                                                    className="inline-flex items-center justify-center w-7 h-7 shrink-0 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors cursor-pointer"
+                                                >
+                                                    <IoClose size={16} />
+                                                </button>
+                                            </div>
+                                            {product?.unit && (
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    {product.unit}
+                                                </p>
+                                            )}
+                                            {item.selectedOptions?.length > 0 && (
+                                                <div className="text-xs text-muted-foreground space-y-0.5">
+                                                    {item.selectedOptions.map((opt, idx) => (
+                                                        <span key={idx} className="block break-words">
+                                                            {opt.optionName}: {opt.choiceName}
+                                                            {opt.priceModifier > 0 &&
+                                                                ` (+${DisplayPriceInVND(opt.priceModifier)})`}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            {item.notes && (
+                                                <p className="text-xs text-muted-foreground italic break-words">
+                                                    Ghi chú: {item.notes}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-3 pt-2 border-t border-border/50">
+                                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                                            <p className="text-sm font-bold text-primary whitespace-nowrap">
+                                                {DisplayPriceInVND(unitFinal)}
+                                            </p>
+                                            {product?.discount > 0 && (
+                                                <p className="text-xs line-through text-muted-foreground whitespace-nowrap">
+                                                    {DisplayPriceInVND(unitOriginal)}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className="w-28 shrink-0">
+                                            <AddToCartButton
+                                                data={product}
+                                                cartItemRow={item}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {/* Desktop & Tablet Table (>= md) */}
+                    <div className="hidden md:block overflow-x-auto">
+                        <DisplayTableCart data={cart} column={columns} />
+                    </div>
 
                     <div
-                        className="flex justify-between items-center mt-6 px-5 py-4 liquid-glass-2 border border-border/60 shadow-xs text-sm rounded-xl"
+                        className="flex flex-wrap justify-between items-center gap-2 mt-5 sm:mt-6 px-4 sm:px-5 py-3.5 sm:py-4 liquid-glass-2 border border-border/60 shadow-xs text-sm rounded-xl"
                     >
-                        <div>
-                            <p className="font-bold text-foreground">
+                        <div className="min-w-0">
+                            <p className="font-bold text-foreground text-xs sm:text-sm">
                                 Tổng cộng ({selectedItems.length} sản phẩm đã
                                 chọn):
                             </p>
@@ -359,13 +475,13 @@ const CartPage = () => {
                                 </p>
                             )}
                         </div>
-                        <p className="text-base sm:text-xl font-bold text-primary">
+                        <p className="text-base sm:text-xl font-bold text-primary whitespace-nowrap">
                             {DisplayPriceInVND(totalPrice)}
                         </p>
                     </div>
 
-                    <div className="mt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm">
-                        <div className="flex items-center gap-6 w-full sm:w-auto">
+                    <div className="mt-5 sm:mt-6 flex flex-col sm:flex-row justify-between items-center gap-3.5 sm:gap-4 text-sm">
+                        <div className="flex items-center justify-between sm:justify-start gap-4 sm:gap-6 w-full sm:w-auto">
                             <label className="flex items-center gap-2 cursor-pointer font-medium select-none">
                                 <input
                                     type="checkbox"
@@ -400,7 +516,7 @@ const CartPage = () => {
                             <Button
                                 onClick={goToCheckout}
                                 disabled={selectedItems.length === 0}
-                                className="bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl px-6 shadow-xs hover:shadow-md transition-all duration-200"
+                                className="w-full sm:w-auto h-11 sm:h-10 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl px-6 shadow-xs hover:shadow-md transition-all duration-200"
                             >
                                 {loading ? <Loading /> : 'Đặt hàng'}
                             </Button>

@@ -144,7 +144,7 @@ export function AppverseFooter() {
         return (
             <section>
                 <div className="container mx-auto px-4 py-8 sm:py-10">
-                    <Card className="relative overflow-hidden rounded-3xl liquid-glass border border-border/80 p-6 sm:p-10 shadow-md">
+                    <Card className="relative overflow-hidden rounded-3xl liquid-glass border border-border/80 p-4 sm:p-6 md:p-10 shadow-md">
                         <div className="grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
                             <div className="space-y-4">
                                 <div className="h-6 w-48 rounded-full bg-muted animate-pulse" />
@@ -180,7 +180,7 @@ export function AppverseFooter() {
             onMouseLeave={() => setIsPaused(false)}
         >
             <div className="container mx-auto px-4 py-8 sm:py-10">
-                <Card className="relative overflow-hidden rounded-3xl liquid-glass border border-border/80 p-6 sm:p-10 shadow-md">
+                <Card className="relative overflow-hidden rounded-3xl liquid-glass border border-border/80 p-4 sm:p-6 md:p-10 shadow-md">
                     <div className="relative grid items-center gap-8 md:grid-cols-[1.2fr_1fr]">
                         {/* Left Column: Dish Info, Price & Order Actions */}
                         <div className="space-y-4">
@@ -261,8 +261,8 @@ export function AppverseFooter() {
 
                             {/* Carousel Switcher for Multiple Featured Dishes */}
                             {products.length > 1 && (
-                                <div className="flex items-center gap-3 pt-2">
-                                    <div className="flex items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
+                                    <div className="flex items-center gap-1.5 shrink-0">
                                         <button
                                             type="button"
                                             onClick={handlePrev}
@@ -300,7 +300,7 @@ export function AppverseFooter() {
                                         ))}
                                     </div>
 
-                                    <span className="text-xs text-muted-foreground font-medium">
+                                    <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">
                                         {activeIndex + 1}/{products.length} món
                                         đặc biệt
                                     </span>

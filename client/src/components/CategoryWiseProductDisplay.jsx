@@ -92,8 +92,8 @@ const CategoryWiseProductDisplay = ({ id, name }) => {
                 <div className="relative">
                     <div
                         ref={containerRef}
-                        className="grid grid-flow-col auto-cols-[minmax(210px,1fr)] lg:auto-cols-[minmax(240px,1fr)] xl:auto-cols-[minmax(260px,1fr)]
-                gap-4 md:gap-5 overflow-x-auto scroll-smooth scrollbar-hide pb-4"
+                        className="grid grid-flow-col auto-cols-[200px] sm:auto-cols-[225px] lg:auto-cols-[245px] xl:auto-cols-[260px]
+                gap-3.5 sm:gap-4 md:gap-5 overflow-x-auto scroll-smooth scrollbar-hide pb-4"
                     >
                         {loading
                             ? loadingCardNumber.map((_, index) => (
@@ -108,8 +108,8 @@ const CategoryWiseProductDisplay = ({ id, name }) => {
                     </div>
 
                     {/* Left Arrow */}
-                    {data.length > 0 && !loading && (
-                        <div className="absolute hidden md:block left-2 top-1/2 -translate-y-1/2 z-10">
+                    {data.length > 2 && !loading && (
+                        <div className="absolute hidden md:block left-2 top-[34%] -translate-y-1/2 z-10">
                             <button
                                 onClick={handleScrollLeft}
                                 className="bg-card/95 border border-border shadow-md text-foreground p-2.5 rounded-full hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer"
@@ -121,8 +121,8 @@ const CategoryWiseProductDisplay = ({ id, name }) => {
                     )}
 
                     {/* Right Arrow */}
-                    {data.length > 0 && !loading && (
-                        <div className="absolute hidden md:block right-2 top-1/2 -translate-y-1/2 z-10">
+                    {data.length > 2 && !loading && (
+                        <div className="absolute hidden md:block right-2 top-[34%] -translate-y-1/2 z-10">
                             <button
                                 onClick={handleScrollRight}
                                 className="bg-card/95 border border-border shadow-md text-foreground p-2.5 rounded-full hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer"

@@ -100,16 +100,18 @@ const BestVoucherSuggestion = ({
                     </div>
 
                     {/* Action buttons */}
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <button
+                            type="button"
                             onClick={handleApply}
-                            className="px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-semibold transition-all hover:scale-105 active:scale-95 shadow-xs"
+                            className="px-3.5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-semibold transition-all hover:scale-105 active:scale-95 shadow-xs whitespace-nowrap cursor-pointer"
                         >
                             ⚡ Áp dụng ngay
                         </button>
                         <button
+                            type="button"
                             onClick={onDismiss}
-                            className="px-3 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-xl text-xs font-medium transition-colors border border-border/60"
+                            className="px-3 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-xl text-xs font-medium transition-colors border border-border/60 whitespace-nowrap cursor-pointer"
                         >
                             Bỏ qua
                         </button>

@@ -73,7 +73,7 @@ export function ProductCard({ data }: ProductCardProps) {
                         )}
                     </div>
 
-                    <CardContent className="p-3.5 flex flex-col flex-1 justify-between gap-3 text-foreground">
+                    <CardContent className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between gap-2.5 sm:gap-3 text-foreground">
                         <div className="space-y-1.5">
                             <h3
                                 title={data.name}

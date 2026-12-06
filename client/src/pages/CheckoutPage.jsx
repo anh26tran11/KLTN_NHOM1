@@ -1289,15 +1289,15 @@ const CheckoutPage = () => {
                                     {/* Show voucher selection button if not both vouchers are selected */}
                                     {!selectedVouchers.regular ? (
                                         <div
-                                            className="flex items-center justify-between cursor-pointer"
+                                            className="flex items-center justify-between gap-2 cursor-pointer"
                                             onClick={() =>
                                                 setShowVouchers(!showVouchers)
                                             }
                                         >
-                                            <div className="flex items-center gap-2 text-sm py-4">
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm py-3.5 min-w-0">
                                                 <svg
                                                     xmlns="http://www.w3.org/2000/svg"
-                                                    className="h-5 w-5 text-green-600"
+                                                    className="h-5 w-5 text-green-600 shrink-0"
                                                     fill="none"
                                                     viewBox="0 0 24 24"
                                                     stroke="currentColor"
@@ -1314,20 +1314,14 @@ const CheckoutPage = () => {
                                                 </p>
                                                 {availableVouchers.active
                                                     ?.length > 0 && (
-                                                    <div className="flex gap-1">
-                                                        {availableVouchers
-                                                            .active?.length >
-                                                            0 && (
-                                                            <span className="sm:text-xs text-[10px] bg-green-100 text-green-800 px-1.5 sm:py-0.5 rounded-full">
-                                                                {
-                                                                    availableVouchers
-                                                                        .active
-                                                                        .length
-                                                                }{' '}
-                                                                mã khả dụng
-                                                            </span>
-                                                        )}
-                                                    </div>
+                                                    <span className="sm:text-xs text-[10px] bg-green-100 text-green-800 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 font-semibold">
+                                                        {
+                                                            availableVouchers
+                                                                .active
+                                                                .length
+                                                        }{' '}
+                                                        mã khả dụng
+                                                    </span>
                                                 )}
                                             </div>
                                             <div

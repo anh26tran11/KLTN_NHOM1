@@ -31,22 +31,22 @@ export const HeroSection = () => {
     return (
         <section className="relative overflow-hidden">
             {/* Background Pattern */}
-            <div className="absolute inset-0 opacity-5">
-                <div className="absolute top-0 left-0 w-96 h-96 bg-orange-500 rounded-full blur-3xl"></div>
-                <div className="absolute bottom-0 right-0 w-96 h-96 bg-amber-500 rounded-full blur-3xl"></div>
+            <div className="absolute inset-0 opacity-5 pointer-events-none">
+                <div className="absolute top-0 left-0 w-64 h-64 sm:w-96 sm:h-96 bg-orange-500 rounded-full blur-3xl"></div>
+                <div className="absolute bottom-0 right-0 w-64 h-64 sm:w-96 sm:h-96 bg-amber-500 rounded-full blur-3xl"></div>
             </div>
 
-            <div className="relative container mx-auto px-4 py-16 md:py-24">
-                <div className="max-w-4xl mx-auto text-center space-y-8">
+            <div className="relative container mx-auto px-4 py-10 sm:py-16 md:py-24">
+                <div className="max-w-4xl mx-auto text-center space-y-6 sm:space-y-8">
                     {/* Main Heading */}
-                    <div className="space-y-4">
-                        <h1 className="text-4xl md:text-6xl font-bold text-foreground leading-tight">
+                    <div className="space-y-3 sm:space-y-4">
+                        <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold text-foreground leading-tight">
                             Chào mừng đến với{' '}
                             <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 to-amber-600">
                                 RestoHub Restaurant
                             </span>
                         </h1>
-                        <p className="text-lg md:text-xl text-foreground/80 font-semibold max-w-2xl mx-auto">
+                        <p className="text-base sm:text-lg md:text-xl text-foreground/80 font-semibold max-w-2xl mx-auto">
                             Trải nghiệm ẩm thực tuyệt vời với thực đơn đa dạng,
                             đặt bàn dễ dàng và phục vụ chu đáo tại bàn
                         </p>

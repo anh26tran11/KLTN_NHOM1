@@ -513,15 +513,15 @@ const SepayPaymentPage = () => {
                         className="max-w-4xl w-full bg-card/90 backdrop-blur-md border border-border rounded-2xl overflow-hidden shadow-2xl flex flex-col md:flex-row"
                     >
                         {/* Left Side: QR and status */}
-                        <div className="flex-1 p-8 bg-muted/30 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border">
-                            <div className="relative group">
+                        <div className="flex-1 p-4 sm:p-8 bg-muted/30 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border">
+                            <div className="relative group max-w-full">
                                 <div className="absolute -inset-1 bg-gradient-to-r from-primary to-amber-500 rounded-2xl blur opacity-20 group-hover:opacity-40 transition duration-1000 group-hover:duration-200"></div>
-                                <div className="relative bg-white p-4 rounded-2xl shadow-xl border border-border">
+                                <div className="relative bg-white p-3 sm:p-4 rounded-2xl shadow-xl border border-border">
                                     <PaymentQrImage
                                         src={paymentDetails.qrCode || ''}
                                         alt="VietQR Payment Code"
-                                        className="w-64 h-64 mx-auto object-contain rounded-lg"
-                                        containerClassName="min-w-[256px] min-h-[256px]"
+                                        className="w-52 h-52 sm:w-64 sm:h-64 mx-auto object-contain rounded-lg"
+                                        containerClassName="min-w-[208px] min-h-[208px] sm:min-w-[256px] sm:min-h-[256px]"
                                         onRetryConfig={() => setDetailsReloadCount((c) => c + 1)}
                                         emptyMessage="Không thể tạo mã QR lúc này. Bạn vẫn có thể chuyển khoản thủ công theo thông tin bên cạnh hoặc bấm Thử lại."
                                     />
@@ -543,9 +543,9 @@ const SepayPaymentPage = () => {
                         </div>
 
                         {/* Right Side: Bank details & Actions */}
-                        <div className="flex-1 p-8 flex flex-col justify-between">
+                        <div className="flex-1 p-4 sm:p-8 flex flex-col justify-between min-w-0">
                             <div>
-                                <h2 className="text-2xl font-bold mb-1 text-foreground">Thông tin chuyển khoản</h2>
+                                <h2 className="text-xl sm:text-2xl font-bold mb-1 text-foreground">Thông tin chuyển khoản</h2>
                                 <p className="text-xs text-muted-foreground mb-6">Vui lòng chuyển đúng số tiền và nội dung chuyển khoản dưới đây.</p>
 
                                 <div className="space-y-4">
@@ -615,7 +615,7 @@ const SepayPaymentPage = () => {
                                             <div className="text-xs text-amber-700 dark:text-amber-400 flex items-center">
                                                 <span>Nội dung chuyển khoản (Bắt buộc ghi chính xác)</span>
                                             </div>
-                                            <div className="font-mono font-black text-amber-700 dark:text-amber-400 text-xl tracking-wider select-all mt-1">
+                                            <div className="font-mono font-black text-amber-700 dark:text-amber-400 text-lg sm:text-xl tracking-wider select-all mt-1 break-all">
                                                 {paymentDetails.memo}
                                             </div>
                                         </div>

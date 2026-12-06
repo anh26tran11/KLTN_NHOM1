@@ -1500,25 +1500,28 @@ const BookingPage = () => {
                         {
                             step: 1,
                             label: 'Thông tin liên hệ',
+                            shortLabel: 'Liên hệ',
                             done: step1Done,
                             active: !step1Done,
                         },
                         {
                             step: 2,
                             label: 'Chọn giờ & bàn trống',
+                            shortLabel: 'Giờ & bàn',
                             done: step2Done,
                             active: step1Done && !step2Done,
                         },
                         {
                             step: 3,
                             label: 'Đặt cọc giữ chỗ',
+                            shortLabel: 'Đặt cọc',
                             done: false,
                             active: step1Done && step2Done,
                         },
                     ].map((item) => (
                         <div
                             key={item.step}
-                            className={`flex items-center gap-2 sm:gap-2.5 rounded-xl px-2.5 py-2 border text-xs transition-colors ${
+                            className={`flex items-center justify-center sm:justify-start gap-1 sm:gap-2.5 rounded-xl px-1.5 sm:px-2.5 py-2 border text-[11px] sm:text-xs transition-colors min-w-0 ${
                                 item.done
                                     ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                                     : item.active
@@ -1527,7 +1530,7 @@ const BookingPage = () => {
                             }`}
                         >
                             <span
-                                className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                                className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full text-[10px] sm:text-[11px] font-bold flex items-center justify-center shrink-0 ${
                                     item.done
                                         ? 'bg-emerald-500 text-white'
                                         : item.active
@@ -1541,7 +1544,10 @@ const BookingPage = () => {
                                     item.step
                                 )}
                             </span>
-                            <span className="font-semibold truncate">
+                            <span className="font-semibold truncate sm:hidden">
+                                {item.shortLabel}
+                            </span>
+                            <span className="font-semibold truncate hidden sm:inline">
                                 {item.label}
                             </span>
                         </div>
@@ -1805,7 +1811,7 @@ const BookingPage = () => {
                                                             String(preset)
                                                         )
                                                     }
-                                                    className={`h-8 rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center ${
+                                                    className={`h-8 px-1 rounded-lg text-[11px] sm:text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${
                                                         active
                                                             ? 'bg-orange-500 text-white border-orange-500 shadow-xs'
                                                             : 'bg-background/60 text-muted-foreground border-border/70 hover:border-orange-500/50 hover:text-foreground'
@@ -1918,7 +1924,7 @@ const BookingPage = () => {
                                                             d.value
                                                         )
                                                     }
-                                                    className={`h-8 rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center ${
+                                                    className={`h-8 px-1 rounded-lg text-[11px] sm:text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${
                                                         active
                                                             ? 'bg-orange-500 text-white border-orange-500 shadow-xs'
                                                             : 'bg-background/60 text-muted-foreground border-border/70 hover:border-orange-500/50 hover:text-foreground'

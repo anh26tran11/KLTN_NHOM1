@@ -245,23 +245,23 @@ export function LoginForm({
                         </Button>
                     </div>
                 </div>
-                <div className="flex items-center justify-between font-semibold text-highlight">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-highlight">
                     <div className="flex items-center space-x-2">
                         <input
                             type="checkbox"
                             id="remember"
-                            className="rounded border-border cursor-pointer accent-primary"
+                            className="rounded border-border cursor-pointer accent-primary shrink-0"
                         />
                         <Label
                             htmlFor="remember"
-                            className="text-sm cursor-pointer hover:opacity-80"
+                            className="text-xs sm:text-sm cursor-pointer hover:opacity-80 whitespace-nowrap"
                         >
                             Ghi nhớ đăng nhập
                         </Label>
                     </div>
                     <Link
                         to={'/forgot-password'}
-                        className="p-0 h-auto text-sm hover:opacity-80 cursor-pointer"
+                        className="p-0 h-auto text-xs sm:text-sm hover:opacity-80 cursor-pointer whitespace-nowrap"
                     >
                         Quên mật khẩu?
                     </Link>

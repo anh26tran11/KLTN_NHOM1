@@ -129,14 +129,14 @@ const BookingDatePicker = ({
                     disabled={disabled}
                     aria-expanded={open}
                     className={cn(
-                        'h-11 w-full rounded-xl border border-input bg-background/50 dark:bg-input/30 px-3.5 text-left text-sm shadow-xs transition-all outline-none flex items-center justify-between gap-2 cursor-pointer',
+                        'h-11 w-full rounded-xl border border-input bg-background/50 dark:bg-input/30 px-3 sm:px-3.5 text-left text-xs sm:text-sm shadow-xs transition-all outline-none flex items-center justify-between gap-2 cursor-pointer',
                         'hover:border-orange-500/60 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
                         'disabled:opacity-50 disabled:pointer-events-none',
                         open && 'border-orange-500 ring-2 ring-orange-500/20',
                         className
                     )}
                 >
-                    <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                         <CalendarDays className="w-4 h-4 text-orange-500 shrink-0" />
                         {value ? (
                             <span className="font-semibold text-foreground truncate">
@@ -151,7 +151,7 @@ const BookingDatePicker = ({
 
                     <span className="flex items-center gap-1.5 shrink-0">
                         {relativeBadge && (
-                            <span className="px-2 py-0.5 rounded-md bg-orange-500/15 text-orange-600 dark:text-orange-400 text-[11px] font-bold">
+                            <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-orange-500/15 text-orange-600 dark:text-orange-400 text-[11px] font-bold">
                                 {relativeBadge}
                             </span>
                         )}
