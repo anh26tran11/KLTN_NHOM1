@@ -734,14 +734,14 @@ export default function ReviewManagementPage() {
 
                                 {/* Reply action button / form */}
                                 {!isReplying ? (
-                                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-2.5 pt-3 border-t border-border/60 sm:pt-1 sm:border-t-0">
+                                    <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 pt-3 border-t border-border/60 sm:pt-1 sm:border-t-0">
                                         <Button
                                             size="sm"
                                             variant="outline"
                                             onClick={() =>
                                                 setConfirmToggleReview(rev)
                                             }
-                                            className={`order-2 sm:order-1 h-9 px-3.5 has-[>svg]:px-3.5 text-xs flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
+                                            className={`h-9 px-3.5 has-[>svg]:px-3.5 text-xs flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
                                                 rev.isHidden
                                                     ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
                                                     : 'border-border/80 sm:border-rose-500/30 text-foreground sm:text-rose-600 dark:sm:text-rose-400 hover:bg-muted sm:hover:bg-rose-500/10'
@@ -785,10 +785,10 @@ export default function ReviewManagementPage() {
                                                     rev.reply?.comment || ''
                                                 );
                                             }}
-                                            className={`order-1 sm:order-2 h-9 px-4 sm:px-3.5 has-[>svg]:px-4 sm:has-[>svg]:px-3.5 text-xs flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
+                                            className={`h-9 px-3.5 has-[>svg]:px-3.5 text-xs flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
                                                 !hasReply
                                                     ? 'bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs'
-                                                    : 'border-primary/40 text-primary hover:bg-primary/10'
+                                                    : 'border-border/80 text-foreground hover:bg-muted'
                                             }`}
                                         >
                                             <Reply size={14} />

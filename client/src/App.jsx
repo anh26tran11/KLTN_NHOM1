@@ -92,6 +92,51 @@ function App() {
         document.title = resolvedTitle ? `${resolvedTitle} · RestoHub` : 'RestoHub Restaurant';
     }, [location.pathname, language, t]);
 
+    // Tự động thu nhỏ viewport về tỷ lệ mặc định (1.0) trên iOS sau khi thoát khỏi khung nhập liệu
+    useEffect(() => {
+        const meta = document.querySelector('meta[name="viewport"]');
+        if (!meta) return;
+
+        const baseContent =
+            meta.getAttribute('content') || 'width=device-width, initial-scale=1.0';
+        const lockedContent = baseContent.includes('maximum-scale')
+            ? baseContent
+            : `${baseContent}, maximum-scale=1.0`;
+
+        let blurTimer = null;
+        let restoreTimer = null;
+
+        const isEditable = (el) =>
+            Boolean(
+                el &&
+                    (el.matches?.('input, textarea, select') ||
+                        el.isContentEditable)
+            );
+
+        const handleFocusOut = (e) => {
+            if (!isEditable(e.target)) return;
+            clearTimeout(blurTimer);
+            blurTimer = setTimeout(() => {
+                if (isEditable(document.activeElement)) return;
+                if (!window.visualViewport || window.visualViewport.scale <= 1.01) return;
+
+                meta.setAttribute('content', lockedContent);
+                clearTimeout(restoreTimer);
+                restoreTimer = setTimeout(() => {
+                    meta.setAttribute('content', baseContent);
+                }, 250);
+            }, 120);
+        };
+
+        document.addEventListener('focusout', handleFocusOut, true);
+        return () => {
+            clearTimeout(blurTimer);
+            clearTimeout(restoreTimer);
+            meta.setAttribute('content', baseContent);
+            document.removeEventListener('focusout', handleFocusOut, true);
+        };
+    }, []);
+
     useEffect(() => {
         (async () => {
             // 1) User
