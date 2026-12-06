@@ -23,6 +23,7 @@ import {
     ChevronLeft,
     ChevronRight,
     ArrowUpDown,
+    X,
 } from 'lucide-react';
 import AddVoucher from '../components/AddVoucher';
 import EditVoucher from '../components/EditVoucher';
@@ -50,6 +51,22 @@ const removeVietnameseTones = (str = '') => {
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/đ/g, 'd')
         .replace(/Đ/g, 'D');
+};
+
+const formatVoucherSummary = (voucher) => {
+    const base =
+        voucher.discountType === 'percentage'
+            ? `Giảm ${voucher.discountValue}%${
+                  voucher.maxDiscount > 0
+                      ? ` tối đa ${Number(voucher.maxDiscount).toLocaleString('vi-VN')}đ`
+                      : ''
+              }`
+            : `Giảm trực tiếp ${Number(voucher.discountValue || 0).toLocaleString('vi-VN')}đ`;
+    const minOrder =
+        voucher.minOrderValue > 0
+            ? ` cho đơn từ ${Number(voucher.minOrderValue).toLocaleString('vi-VN')}đ`
+            : '';
+    return `${base}${minOrder}`;
 };
 
 const PAGE_SIZE = 10;
@@ -511,31 +528,39 @@ const VoucherPage = () => {
     };
 
     return (
-        <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
+        <section className="w-full flex flex-col gap-3.5 sm:gap-4 z-10 pb-4 min-w-0">
             {/* Header Card */}
-            <Card className="p-4 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-card rounded-xl border border-border/80 shadow-xs">
-                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                    <div className="p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
-                        <TicketPercent className="w-6 h-6" />
+            <Card className="order-1 p-4 sm:p-6 flex flex-row sm:flex-col lg:flex-row justify-between items-center sm:items-start lg:items-center gap-3 sm:gap-4 bg-card rounded-xl border border-border/80 shadow-xs">
+                <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                    <div className="p-2.5 sm:p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
+                        <TicketPercent className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Quản lý mã giảm giá
+                        <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground truncate">
+                            <span className="sm:hidden">Mã giảm giá</span>
+                            <span className="hidden sm:inline">
+                                Quản lý mã giảm giá
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Thiết lập chương trình khuyến mãi, điều kiện đơn
-                            hàng tối thiểu, thời hạn hiệu lực và theo dõi hiệu
-                            quả sử dụng
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                Tạo, bật/tắt và theo dõi lượt dùng voucher.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Thiết lập chương trình khuyến mãi, điều kiện đơn
+                                hàng tối thiểu, thời hạn hiệu lực và theo dõi
+                                hiệu quả sử dụng
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
+                <div className="flex items-center gap-2 sm:gap-2.5 sm:w-full lg:w-auto shrink-0 sm:flex-wrap">
                     <Button
                         variant="outline"
                         onClick={fetchVoucher}
                         disabled={loading}
-                        className="h-10 px-3.5 flex items-center gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
+                        className="hidden sm:flex h-10 px-3.5 has-[>svg]:px-3.5 items-center gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
                     >
                         <RefreshCw
                             className={`w-3.5 h-3.5 ${
@@ -550,7 +575,7 @@ const VoucherPage = () => {
                             variant="outline"
                             onClick={handleExportPDF}
                             disabled={loading || filteredData.length === 0}
-                            className="h-10 px-3.5 flex items-center gap-2 rounded-xl text-xs sm:text-sm font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
+                            className="hidden sm:flex h-10 px-3.5 has-[>svg]:px-3.5 items-center gap-2 rounded-xl text-xs sm:text-sm font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
                         >
                             <FileDown className="w-4 h-4" />
                             Xuất PDF
@@ -559,68 +584,77 @@ const VoucherPage = () => {
 
                     <Button
                         onClick={() => setOpenUploadVoucher(true)}
-                        className="h-10 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 flex-1 sm:flex-initial cursor-pointer"
+                        className="h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 sm:flex-1 lg:flex-initial shrink-0 cursor-pointer"
                     >
                         <Plus className="w-4 h-4" />
-                        Thêm mã giảm giá
+                        <span className="sm:hidden">Tạo mã</span>
+                        <span className="hidden sm:inline">
+                            Thêm mã giảm giá
+                        </span>
                     </Button>
                 </div>
             </Card>
 
             {/* Quick Summary Stat Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-                        <TicketPercent className="w-4 h-4 sm:w-5 sm:h-5" />
+            <div className="order-3 sm:order-2 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="p-3.5 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-0 sm:gap-3.5">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                        <TicketPercent className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0 w-full">
-                        <div className="text-lg sm:text-2xl font-bold text-foreground leading-tight">
+                    <div className="min-w-0 w-full flex flex-col-reverse sm:flex-col gap-1 sm:gap-0">
+                        <div className="text-2xl font-bold text-foreground leading-none sm:leading-tight">
                             {stats.total}
                         </div>
-                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Tổng mã giảm giá
+                        <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
+                            <span className="sm:hidden">Tổng số mã</span>
+                            <span className="hidden sm:inline">
+                                Tổng mã giảm giá
+                            </span>
                         </div>
                     </div>
                 </div>
 
-                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="p-3.5 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-0 sm:gap-3.5">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <CheckCircle2 className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0 w-full">
-                        <div className="text-lg sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 leading-tight">
+                    <div className="min-w-0 w-full flex flex-col-reverse sm:flex-col gap-1 sm:gap-0">
+                        <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 leading-none sm:leading-tight">
                             {stats.applying}
                         </div>
-                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
+                        <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
                             Đang áp dụng
                         </div>
                     </div>
                 </div>
 
-                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
-                        <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="p-3.5 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-0 sm:gap-3.5">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
+                        <Clock className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0 w-full">
-                        <div className="text-lg sm:text-2xl font-bold text-sky-600 dark:text-sky-400 leading-tight">
+                    <div className="min-w-0 w-full flex flex-col-reverse sm:flex-col gap-1 sm:gap-0">
+                        <div className="text-2xl font-bold text-primary sm:text-sky-600 dark:text-primary sm:dark:text-sky-400 leading-none sm:leading-tight">
                             {stats.upcoming}
                         </div>
-                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
+                        <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
                             Sắp diễn ra
                         </div>
                     </div>
                 </div>
 
-                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
-                        <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="p-3.5 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-0 sm:gap-3.5">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
+                        <AlertCircle className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0 w-full">
-                        <div className="text-lg sm:text-2xl font-bold text-rose-600 dark:text-rose-400 leading-tight">
+                    <div className="min-w-0 w-full flex flex-col-reverse sm:flex-col gap-1 sm:gap-0">
+                        <div className="text-2xl font-bold text-foreground sm:text-rose-600 dark:text-foreground sm:dark:text-rose-400 leading-none sm:leading-tight">
                             {stats.expiredOrInactive}
                         </div>
-                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Đã tắt / Hết hạn
+                        <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
+                            <span className="sm:hidden">Hết hạn / Tắt</span>
+                            <span className="hidden sm:inline">
+                                Đã tắt / Hết hạn
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -630,21 +664,24 @@ const VoucherPage = () => {
             <Tabs
                 value={activeTab}
                 onValueChange={setActiveTab}
-                className="w-full"
+                className="order-2 sm:order-3 w-full"
             >
-                <TabsList className="w-full sm:w-fit">
+                <TabsList className="grid grid-cols-2 w-full sm:inline-flex sm:w-fit bg-primary/5 dark:bg-muted border border-border/70">
                     <TabsTrigger
                         value="list"
-                        className="flex-1 sm:flex-initial text-xs sm:text-sm cursor-pointer"
+                        className="w-full sm:w-auto sm:flex-initial text-xs sm:text-sm cursor-pointer data-[state=active]:text-primary sm:data-[state=active]:text-foreground"
                     >
-                        <ListFilter className="w-4 h-4" />
-                        Danh sách ({stats.total})
+                        <ListFilter className="hidden sm:block w-4 h-4" />
+                        <span className="sm:hidden">Danh sách mã</span>
+                        <span className="hidden sm:inline">
+                            Danh sách ({stats.total})
+                        </span>
                     </TabsTrigger>
                     <TabsTrigger
                         value="analytics"
-                        className="flex-1 sm:flex-initial text-xs sm:text-sm cursor-pointer"
+                        className="w-full sm:w-auto sm:flex-initial text-xs sm:text-sm cursor-pointer data-[state=active]:text-primary sm:data-[state=active]:text-foreground"
                     >
-                        <BarChart3 className="w-4 h-4" />
+                        <BarChart3 className="hidden sm:block w-4 h-4" />
                         Thống kê hiệu quả
                     </TabsTrigger>
                 </TabsList>
@@ -652,34 +689,54 @@ const VoucherPage = () => {
 
             {/* Tab Content */}
             {activeTab === 'analytics' ? (
-                <VoucherAnalytics />
+                <div className="order-4">
+                    <VoucherAnalytics />
+                </div>
             ) : (
-                <div className="space-y-4">
+                <div className="order-4 space-y-3.5 sm:space-y-4">
                     {/* Search & Filters Toolbar */}
-                    <div className="p-4 bg-card rounded-xl border border-border/80 shadow-xs flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+                    <div className="flex flex-row sm:flex-col lg:flex-row gap-2 sm:gap-3 items-center sm:items-stretch lg:items-center justify-between sm:p-4 sm:bg-card sm:rounded-xl sm:border sm:border-border/80 sm:shadow-xs">
                         <div className="relative flex-1 min-w-0">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                            <Search className="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                             <Input
                                 type="text"
-                                placeholder="Tìm kiếm theo mã voucher, tên chương trình hoặc mô tả..."
+                                placeholder="Tìm mã voucher..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-10 h-10 text-xs sm:text-sm bg-background rounded-xl"
+                                className="pl-9 sm:pl-10 pr-8 h-10 text-xs sm:text-sm bg-card sm:bg-background rounded-xl border-border/80"
                             />
+                            {searchTerm && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchTerm('')}
+                                    aria-label="Xóa từ khóa tìm kiếm"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                >
+                                    <X size={14} />
+                                </button>
+                            )}
                         </div>
 
-                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
-                            <div className="w-full sm:w-48">
+                        <div className="flex items-center gap-2 sm:gap-3 shrink-0 sm:flex-wrap lg:flex-nowrap">
+                            <div className="w-[115px] sm:w-48 shrink-0">
                                 <Select
                                     value={statusFilter}
                                     onValueChange={setStatusFilter}
                                 >
-                                    <SelectTrigger className="w-full data-[size=default]:h-10 text-xs sm:text-sm rounded-xl bg-background">
-                                        <SelectValue placeholder="Tất cả trạng thái" />
+                                    <SelectTrigger className="w-full h-10 text-xs sm:text-sm rounded-xl bg-card sm:bg-background border-border/80">
+                                        <SelectValue placeholder="Tất cả" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="all">
-                                            Tất cả trạng thái
+                                        <SelectItem
+                                            value="all"
+                                            textValue="Tất cả trạng thái"
+                                        >
+                                            <span className="sm:hidden">
+                                                Tất cả
+                                            </span>
+                                            <span className="hidden sm:inline">
+                                                Tất cả trạng thái
+                                            </span>
                                         </SelectItem>
                                         <SelectItem value="applying">
                                             Đang áp dụng
@@ -700,12 +757,12 @@ const VoucherPage = () => {
                                 </Select>
                             </div>
 
-                            <div className="w-full sm:w-48">
+                            <div className="hidden sm:block sm:w-48">
                                 <Select
                                     value={typeFilter}
                                     onValueChange={setTypeFilter}
                                 >
-                                    <SelectTrigger className="w-full data-[size=default]:h-10 text-xs sm:text-sm rounded-xl bg-background">
+                                    <SelectTrigger className="w-full h-10 text-xs sm:text-sm rounded-xl bg-background">
                                         <SelectValue placeholder="Tất cả loại giảm" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -727,7 +784,7 @@ const VoucherPage = () => {
                                     variant="outline"
                                     size="sm"
                                     onClick={resetFilters}
-                                    className="h-10 px-3.5 text-xs rounded-xl shrink-0 cursor-pointer"
+                                    className="hidden sm:inline-flex h-10 px-3.5 text-xs rounded-xl shrink-0 cursor-pointer"
                                 >
                                     Đặt lại lọc
                                 </Button>
@@ -795,8 +852,267 @@ const VoucherPage = () => {
                         </div>
                     )}
 
-                    {/* Voucher Table Card */}
-                    <div className="bg-card rounded-xl border border-border/80 shadow-xs overflow-hidden">
+                    {/* Mobile Voucher Card List */}
+                    <div className="md:hidden space-y-3">
+                        {loading ? (
+                            <Card className="py-12 px-4 text-center text-muted-foreground rounded-xl bg-card border-border/80">
+                                <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
+                                <p className="text-xs">
+                                    Đang tải danh sách mã giảm giá...
+                                </p>
+                            </Card>
+                        ) : paginatedData.length === 0 ? (
+                            <Card className="py-12 px-4 text-center rounded-xl bg-card border-border/80">
+                                <div className="max-w-xs mx-auto flex flex-col items-center gap-2">
+                                    <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground">
+                                        <TicketPercent className="w-6 h-6" />
+                                    </div>
+                                    <p className="font-semibold text-sm text-foreground">
+                                        {hasActiveFilters
+                                            ? 'Không tìm thấy mã giảm giá phù hợp'
+                                            : 'Chưa có mã giảm giá nào'}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                        {hasActiveFilters
+                                            ? 'Hãy thử điều chỉnh từ khóa tìm kiếm hoặc đặt lại bộ lọc.'
+                                            : 'Tạo mã giảm giá đầu tiên để triển khai ưu đãi cho khách hàng.'}
+                                    </p>
+                                    <div className="pt-1">
+                                        {hasActiveFilters ? (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={resetFilters}
+                                                className="rounded-xl text-xs cursor-pointer"
+                                            >
+                                                Đặt lại bộ lọc
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                onClick={() =>
+                                                    setOpenUploadVoucher(true)
+                                                }
+                                                className="rounded-xl text-xs bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 cursor-pointer"
+                                            >
+                                                <Plus className="w-3.5 h-3.5" />
+                                                Tạo mã giảm giá
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+                            </Card>
+                        ) : (
+                            paginatedData.map((voucher) => {
+                                const now = new Date();
+                                const start = new Date(voucher.startDate);
+                                const end = new Date(voucher.endDate);
+                                const isUpcoming = now < start;
+                                const isExpired = now > end;
+                                const isRunning =
+                                    voucher.isActive &&
+                                    !isUpcoming &&
+                                    !isExpired;
+                                const canToggle =
+                                    !isExpired &&
+                                    (!isUpcoming || !voucher.isActive);
+
+                                const usageCount = voucher.usageCount || 0;
+                                const hasLimit =
+                                    voucher.usageLimit !== null &&
+                                    voucher.usageLimit !== undefined &&
+                                    Number(voucher.usageLimit) > 0;
+                                const usagePercent = hasLimit
+                                    ? Math.min(
+                                          100,
+                                          Math.round(
+                                              (usageCount /
+                                                  Number(voucher.usageLimit)) *
+                                                  100
+                                          )
+                                      )
+                                    : usageCount > 0
+                                      ? 100
+                                      : 0;
+
+                                const statusPill = isRunning
+                                    ? {
+                                          label: 'Đang chạy',
+                                          className:
+                                              'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+                                      }
+                                    : isUpcoming
+                                      ? {
+                                            label: 'Sắp diễn ra',
+                                            className:
+                                                'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                                        }
+                                      : isExpired
+                                        ? {
+                                              label: 'Hết hạn',
+                                              className:
+                                                  'bg-muted text-muted-foreground',
+                                          }
+                                        : {
+                                              label: 'Đã tắt',
+                                              className:
+                                                  'bg-muted text-muted-foreground',
+                                          };
+
+                                return (
+                                    <Card
+                                        key={voucher._id}
+                                        className="p-4 rounded-xl bg-card border border-border/80 shadow-xs space-y-3"
+                                    >
+                                        {/* Top Row: Code Pill + Status Pill + Copy Icon */}
+                                        <div className="flex items-center justify-between gap-2 min-w-0">
+                                            <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                                <span className="inline-flex items-center px-2.5 py-1 rounded-lg font-mono text-xs font-bold tracking-wider bg-primary/10 text-primary whitespace-nowrap">
+                                                    {voucher.code}
+                                                </span>
+                                                <span
+                                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${statusPill.className}`}
+                                                >
+                                                    {statusPill.label}
+                                                </span>
+                                                {voucher.isFirstTimeCustomer && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                                                        <Sparkles size={10} />
+                                                        Khách mới
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() =>
+                                                    copyVoucherCode(
+                                                        voucher.code
+                                                    )
+                                                }
+                                                aria-label={`Sao chép mã ${voucher.code}`}
+                                                title="Sao chép mã"
+                                                className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-border/80 text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
+                                            >
+                                                <Copy className="w-4 h-4" />
+                                            </Button>
+                                        </div>
+
+                                        {/* Summary / Description */}
+                                        <div className="space-y-0.5">
+                                            <p className="text-[13px] font-medium text-foreground leading-snug">
+                                                {formatVoucherSummary(voucher)}
+                                            </p>
+                                            {voucher.name && (
+                                                <p className="text-xs text-muted-foreground line-clamp-1">
+                                                    {voucher.name}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Usage & Expiry + Progress Bar */}
+                                        <div className="space-y-2">
+                                            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                                <span>
+                                                    Đã dùng{' '}
+                                                    <strong className="font-bold text-foreground">
+                                                        {hasLimit
+                                                            ? `${usageCount} / ${voucher.usageLimit}`
+                                                            : usageCount}
+                                                    </strong>{' '}
+                                                    {hasLimit
+                                                        ? 'lượt'
+                                                        : 'lượt (Vô hạn)'}
+                                                </span>
+                                                <span className="whitespace-nowrap shrink-0">
+                                                    {isUpcoming
+                                                        ? `Bắt đầu: ${format(start, 'dd/MM/yyyy')}`
+                                                        : `HSD: ${format(end, 'dd/MM/yyyy')}`}
+                                                </span>
+                                            </div>
+                                            <div className="h-1.5 w-full rounded-full bg-primary/15 overflow-hidden">
+                                                <div
+                                                    className="h-full rounded-full bg-primary transition-all"
+                                                    style={{
+                                                        width: `${usagePercent}%`,
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {/* Divider + Actions */}
+                                        <div className="pt-3 border-t border-border/60 flex items-center justify-end gap-2">
+                                            {canToggle && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        handleToggleStatus(
+                                                            voucher
+                                                        )
+                                                    }
+                                                    className={`h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold cursor-pointer ${
+                                                        voucher.isActive
+                                                            ? 'border-border/80 text-foreground hover:bg-muted'
+                                                            : 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
+                                                    }`}
+                                                >
+                                                    <Power className="w-3.5 h-3.5" />
+                                                    {voucher.isActive
+                                                        ? 'Tắt'
+                                                        : 'Bật'}
+                                                </Button>
+                                            )}
+
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    setEditFormData({
+                                                        ...voucher,
+                                                    });
+                                                    setOpenEditVoucher(true);
+                                                }}
+                                                className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold border-border/80 text-foreground cursor-pointer"
+                                            >
+                                                <Edit3 className="w-3.5 h-3.5" />
+                                                Sửa
+                                            </Button>
+
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    setDeleteVoucher({
+                                                        _id: voucher._id,
+                                                        code: voucher.code,
+                                                    });
+                                                    setOpenConfirmBoxDelete(
+                                                        true
+                                                    );
+                                                }}
+                                                aria-label={`Xóa mã giảm giá ${voucher.code}`}
+                                                title="Xóa mã giảm giá"
+                                                className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 shrink-0 cursor-pointer"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </Button>
+                                        </div>
+                                    </Card>
+                                );
+                            })
+                        )}
+                    </div>
+
+                    {/* Desktop Voucher Table Card */}
+                    <div className="hidden md:block bg-card rounded-xl border border-border/80 shadow-xs overflow-hidden">
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-xs sm:text-sm">
                                 <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[11px] font-bold">
@@ -994,6 +1310,7 @@ const VoucherPage = () => {
                                                                             voucher.code
                                                                         )
                                                                     }
+                                                                    aria-label={`Sao chép mã ${voucher.code}`}
                                                                     title="Sao chép mã"
                                                                     className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                                                                 >
@@ -1061,7 +1378,7 @@ const VoucherPage = () => {
                                                             </div>
                                                             <p className="text-xs text-muted-foreground whitespace-nowrap">
                                                                 Đơn tối thiểu:{' '}
-                                                                <span className="font-medium text-foreground/85">
+                                                                <span className="font-medium text-foreground/80">
                                                                     {voucher.minOrderValue >
                                                                     0
                                                                         ? `${Number(
@@ -1240,8 +1557,9 @@ const VoucherPage = () => {
                                                                         true
                                                                     );
                                                                 }}
+                                                                aria-label={`Xóa mã giảm giá ${voucher.code}`}
                                                                 title="Xóa mã giảm giá"
-                                                                className="h-8 w-8 p-0 rounded-lg border-rose-500/25 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+                                                                className="h-8 w-8 p-0 has-[>svg]:px-0 rounded-lg border-rose-500/25 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
                                                             >
                                                                 <Trash2
                                                                     size={14}
@@ -1256,64 +1574,64 @@ const VoucherPage = () => {
                                 </tbody>
                             </table>
                         </div>
-
-                        {/* Pagination Footer */}
-                        {!loading && filteredData.length > PAGE_SIZE && (
-                            <div className="px-4 sm:px-5 py-3 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
-                                <span>
-                                    Hiển thị{' '}
-                                    <strong className="text-foreground">
-                                        {(currentPage - 1) * PAGE_SIZE + 1}–
-                                        {Math.min(
-                                            currentPage * PAGE_SIZE,
-                                            filteredData.length
-                                        )}
-                                    </strong>{' '}
-                                    trong tổng số{' '}
-                                    <strong className="text-foreground">
-                                        {filteredData.length}
-                                    </strong>{' '}
-                                    mã giảm giá
-                                </span>
-
-                                <div className="flex items-center gap-1.5">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={currentPage <= 1}
-                                        onClick={() =>
-                                            setCurrentPage((p) =>
-                                                Math.max(1, p - 1)
-                                            )
-                                        }
-                                        className="h-8 px-2.5 rounded-lg text-xs cursor-pointer"
-                                    >
-                                        <ChevronLeft size={14} />
-                                        Trước
-                                    </Button>
-                                    <span className="px-2.5 font-semibold text-foreground">
-                                        Trang {currentPage} / {totalPages}
-                                    </span>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={currentPage >= totalPages}
-                                        onClick={() =>
-                                            setCurrentPage((p) =>
-                                                Math.min(totalPages, p + 1)
-                                            )
-                                        }
-                                        className="h-8 px-2.5 rounded-lg text-xs cursor-pointer"
-                                    >
-                                        Sau
-                                        <ChevronRight size={14} />
-                                    </Button>
-                                </div>
-                            </div>
-                        )}
                     </div>
+
+                    {/* Shared Pagination Footer (Mobile + Desktop) */}
+                    {!loading && filteredData.length > PAGE_SIZE && (
+                        <div className="px-4 sm:px-5 py-3 bg-card rounded-xl border border-border/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+                            <span>
+                                Hiển thị{' '}
+                                <strong className="text-foreground">
+                                    {(currentPage - 1) * PAGE_SIZE + 1}–
+                                    {Math.min(
+                                        currentPage * PAGE_SIZE,
+                                        filteredData.length
+                                    )}
+                                </strong>{' '}
+                                trong tổng số{' '}
+                                <strong className="text-foreground">
+                                    {filteredData.length}
+                                </strong>{' '}
+                                mã giảm giá
+                            </span>
+
+                            <div className="flex items-center gap-1.5">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={currentPage <= 1}
+                                    onClick={() =>
+                                        setCurrentPage((p) =>
+                                            Math.max(1, p - 1)
+                                        )
+                                    }
+                                    className="h-8 px-2.5 has-[>svg]:px-2.5 rounded-lg text-xs cursor-pointer"
+                                >
+                                    <ChevronLeft size={14} />
+                                    Trước
+                                </Button>
+                                <span className="px-2.5 font-semibold text-foreground">
+                                    Trang {currentPage} / {totalPages}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={currentPage >= totalPages}
+                                    onClick={() =>
+                                        setCurrentPage((p) =>
+                                            Math.min(totalPages, p + 1)
+                                        )
+                                    }
+                                    className="h-8 px-2.5 has-[>svg]:px-2.5 rounded-lg text-xs cursor-pointer"
+                                >
+                                    Sau
+                                    <ChevronRight size={14} />
+                                </Button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
 

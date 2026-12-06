@@ -1,30 +1,47 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { format } from 'date-fns';
 import SummaryApi from '../common/SummaryApi';
 import Axios from '../utils/Axios';
 import AxiosToastError from '../utils/AxiosToastError';
 import { LuEye, LuCheck, LuX } from 'react-icons/lu';
-import { CalendarCheck, RefreshCw } from 'lucide-react';
+import {
+    CalendarCheck,
+    RefreshCw,
+    Search,
+    Eye,
+    Check,
+    X,
+    ChevronLeft,
+    ChevronRight,
+} from 'lucide-react';
 import Loading from '../components/Loading';
 import ConfirmBox from '../components/ConfirmBox';
 import successAlert from '../utils/successAlert';
 import DynamicTable from '@/components/table/dynamic-table';
-import {
-    Card,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-    CardDescription,
-} from '@/components/ui/card';
-import GlareHover from '@/components/GlareHover';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import ViewBookingDetails from '@/components/ViewBookingDetails';
 import { getSocket } from '../utils/socket';
 import toast from 'react-hot-toast';
 
+const MOBILE_PAGE_SIZE = 10;
+
 const BookingManagementPage = () => {
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState([]);
+
+    const [searchTerm, setSearchTerm] = useState('');
+    const [selectedDate, setSelectedDate] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [mobilePage, setMobilePage] = useState(1);
 
     const [openViewDetails, setOpenViewDetails] = useState(false);
     const [selectedBooking, setSelectedBooking] = useState(null);
@@ -41,33 +58,46 @@ const BookingManagementPage = () => {
             });
 
             if (response.data.success) {
-                const formattedData = response.data.data.map((item, index) => ({
-                    id: index + 1,
-                    _id: item._id,
-                    customerName: item.customerName,
-                    phone: item.phone,
-                    email: item.email || 'N/A',
-                    tableNumber: item.tableId?.tableNumber || 'N/A',
-                    tableId: item.tableId?._id,
-                    numberOfGuests: item.numberOfGuests,
-                    bookingDate: format(
-                        new Date(item.bookingDate),
-                        'dd/MM/yyyy'
-                    ),
-                    bookingTime: item.bookingTime,
-                    status: item.status,
-                    depositAmount: item.depositAmount || 0,
-                    depositPaid: item.depositPaid,
-                    specialRequests: item.specialRequests || '',
-                    hasPreOrder: item.hasPreOrder,
-                    preOrderId: item.preOrderId,
-                    preOrderTotal: item.preOrderTotal,
-                    createdAt: format(
-                        new Date(item.createdAt),
-                        'dd/MM/yyyy HH:mm'
-                    ),
-                    rawData: item,
-                }));
+                const formattedData = response.data.data.map((item, index) => {
+                    const parsedBookingDate = item.bookingDate
+                        ? new Date(item.bookingDate)
+                        : null;
+                    const isValidBookingDate =
+                        parsedBookingDate &&
+                        !Number.isNaN(parsedBookingDate.getTime());
+
+                    return {
+                        id: index + 1,
+                        _id: item._id,
+                        customerName: item.customerName,
+                        phone: item.phone,
+                        email: item.email || 'N/A',
+                        tableNumber: item.tableId?.tableNumber || 'N/A',
+                        tableId: item.tableId?._id,
+                        numberOfGuests: item.numberOfGuests,
+                        bookingDate: isValidBookingDate
+                            ? format(parsedBookingDate, 'dd/MM/yyyy')
+                            : 'N/A',
+                        bookingDateISO: isValidBookingDate
+                            ? format(parsedBookingDate, 'yyyy-MM-dd')
+                            : '',
+                        bookingTime: item.bookingTime,
+                        status: item.status,
+                        depositAmount: item.depositAmount || 0,
+                        depositPaid: item.depositPaid,
+                        specialRequests: item.specialRequests || '',
+                        hasPreOrder: item.hasPreOrder,
+                        preOrderId: item.preOrderId,
+                        preOrderTotal: item.preOrderTotal,
+                        paymentIntentId: item.paymentIntentId || '',
+                        shareCode: item.shareCode || '',
+                        createdAt: format(
+                            new Date(item.createdAt),
+                            'dd/MM/yyyy HH:mm'
+                        ),
+                        rawData: item,
+                    };
+                });
                 setData(formattedData);
             }
         } catch (error) {
@@ -105,6 +135,81 @@ const BookingManagementPage = () => {
             socket.off('order:paid', handleBookingUpdated);
         };
     }, []);
+
+    const filteredData = useMemo(() => {
+        const query = searchTerm.trim().toLowerCase();
+        const compactQuery = query.replace(/\s+/g, '');
+
+        return data.filter((booking) => {
+            if (statusFilter !== 'all' && booking.status !== statusFilter) {
+                return false;
+            }
+            if (selectedDate && booking.bookingDateISO !== selectedDate) {
+                return false;
+            }
+            if (query) {
+                const derivedCode = booking._id
+                    ? `RSH${String(booking._id).slice(-6).toUpperCase()}`
+                    : '';
+                const fields = [
+                    booking.customerName,
+                    booking.phone,
+                    booking.tableNumber,
+                    `bàn ${booking.tableNumber}`,
+                    booking._id,
+                    booking.paymentIntentId,
+                    booking.shareCode,
+                    derivedCode,
+                ];
+                const matchesText = fields.some((field) =>
+                    String(field || '').toLowerCase().includes(query)
+                );
+                const matchesPhoneCompact =
+                    compactQuery &&
+                    String(booking.phone || '')
+                        .replace(/\s+/g, '')
+                        .toLowerCase()
+                        .includes(compactQuery);
+
+                if (!matchesText && !matchesPhoneCompact) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }, [data, searchTerm, selectedDate, statusFilter]);
+
+    const hasActiveFilters = Boolean(
+        searchTerm.trim() || selectedDate || statusFilter !== 'all'
+    );
+
+    const resetFilters = () => {
+        setSearchTerm('');
+        setSelectedDate('');
+        setStatusFilter('all');
+        setMobilePage(1);
+    };
+
+    const totalMobilePages = Math.max(
+        1,
+        Math.ceil(filteredData.length / MOBILE_PAGE_SIZE)
+    );
+    const safeMobilePage = Math.min(mobilePage, totalMobilePages);
+    const paginatedMobileData = useMemo(() => {
+        const startIdx = (safeMobilePage - 1) * MOBILE_PAGE_SIZE;
+        return filteredData.slice(startIdx, startIdx + MOBILE_PAGE_SIZE);
+    }, [filteredData, safeMobilePage]);
+
+    const openDetailsModal = (booking) => {
+        setSelectedBooking(booking.rawData);
+        setOpenViewDetails(true);
+    };
+
+    const openConfirmActionModal = (booking, action) => {
+        setActionBooking(booking);
+        setConfirmAction(action);
+        setOpenConfirmBox(true);
+    };
 
     const handleConfirmBooking = async () => {
         try {
@@ -147,19 +252,23 @@ const BookingManagementPage = () => {
         const statusConfig = {
             pending: {
                 text: 'Chờ xác nhận',
-                className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
+                className:
+                    'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30',
             },
             confirmed: {
                 text: 'Đã xác nhận',
-                className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20',
+                className:
+                    'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30',
             },
             cancelled: {
                 text: 'Đã hủy',
-                className: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20',
+                className:
+                    'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30',
             },
             completed: {
                 text: 'Hoàn thành',
-                className: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/20',
+                className:
+                    'bg-muted text-muted-foreground border border-border',
             },
         };
 
@@ -167,11 +276,45 @@ const BookingManagementPage = () => {
 
         return (
             <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${config.className}`}
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${config.className}`}
             >
                 {config.text}
             </span>
         );
+    };
+
+    const renderDepositStatus = (booking) => {
+        const amount = Number(booking.depositAmount) || 0;
+        if (booking.depositPaid) {
+            return (
+                <span className="font-bold text-emerald-700 dark:text-emerald-400 text-right tabular-nums">
+                    {amount > 0
+                        ? `Đã cọc ${amount.toLocaleString('vi-VN')}đ`
+                        : 'Đã thanh toán'}
+                </span>
+            );
+        }
+        if (amount > 0 || booking.hasPreOrder) {
+            return (
+                <span className="font-semibold text-amber-700 dark:text-amber-400 text-right tabular-nums">
+                    {amount > 0
+                        ? `Chưa cọc ${amount.toLocaleString('vi-VN')}đ`
+                        : 'Chưa cọc'}
+                </span>
+            );
+        }
+        return (
+            <span className="font-medium text-muted-foreground text-right">
+                Không yêu cầu cọc
+            </span>
+        );
+    };
+
+    const formatTableLabel = (tableNumber) => {
+        if (!tableNumber || tableNumber === 'N/A') return 'Chưa xếp bàn';
+        return String(tableNumber).toLowerCase().startsWith('bàn')
+            ? tableNumber
+            : `Bàn ${tableNumber}`;
     };
 
     const columns = [
@@ -257,8 +400,7 @@ const BookingManagementPage = () => {
                             className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl hover:bg-blue-200 transition-colors"
                             onClick={(e) => {
                                 e.stopPropagation();
-                                setSelectedBooking(row.rawData);
-                                setOpenViewDetails(true);
+                                openDetailsModal(row);
                             }}
                             title="Xem chi tiết"
                         >
@@ -269,9 +411,7 @@ const BookingManagementPage = () => {
                                 className="p-2 bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-xl hover:bg-green-200 transition-colors"
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    setActionBooking(row);
-                                    setConfirmAction('confirm');
-                                    setOpenConfirmBox(true);
+                                    openConfirmActionModal(row, 'confirm');
                                 }}
                                 title="Xác nhận"
                             >
@@ -284,9 +424,7 @@ const BookingManagementPage = () => {
                                 className="p-2 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-200 transition-colors"
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    setActionBooking(row);
-                                    setConfirmAction('cancel');
-                                    setOpenConfirmBox(true);
+                                    openConfirmActionModal(row, 'cancel');
                                 }}
                                 title="Hủy"
                             >
@@ -300,51 +438,358 @@ const BookingManagementPage = () => {
 
     return (
         <div className="w-full space-y-3.5 sm:space-y-4 pb-4 min-w-0">
-            {/* Header Card đồng bộ chuẩn CategoryPage */}
-            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between gap-4 border-border/80 rounded-xl shadow-xs items-start sm:items-center bg-card w-full min-w-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="p-3 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                        <CalendarCheck className="w-6 h-6" />
+            {/* Header Card */}
+            <Card className="p-4 sm:p-6 flex flex-row items-center justify-between gap-3 sm:gap-4 border-border/80 rounded-2xl sm:rounded-xl shadow-xs bg-card w-full min-w-0">
+                <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <CalendarCheck className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
-                            Quản lý đặt bàn
+                        <h1 className="text-lg sm:text-2xl font-bold text-foreground tracking-tight leading-tight">
+                            <span className="sm:hidden">Danh sách Đặt bàn</span>
+                            <span className="hidden sm:inline">
+                                Quản lý đặt bàn
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Quản lý danh sách đặt bàn, trạng thái giữ chỗ và đặt cọc của khách hàng
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                Xác nhận lịch đặt bàn &amp; tiền cọc khách hàng.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Quản lý danh sách đặt bàn, trạng thái giữ chỗ và
+                                đặt cọc của khách hàng
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end shrink-0">
-                    <Button
-                        variant="outline"
-                        onClick={fetchBookings}
-                        disabled={loading}
-                        className="h-10 px-3.5 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 rounded-xl cursor-pointer w-full sm:w-auto"
-                    >
-                        <RefreshCw
-                            className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`}
-                        />
-                        Làm mới
-                    </Button>
-                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={fetchBookings}
+                    disabled={loading}
+                    aria-label="Làm mới danh sách đặt bàn"
+                    className="w-10 h-10 p-0 has-[>svg]:px-0 sm:w-auto sm:h-10 sm:px-3.5 sm:has-[>svg]:px-3.5 flex items-center justify-center gap-2 rounded-xl text-xs sm:text-sm font-medium shrink-0 cursor-pointer"
+                >
+                    <RefreshCw
+                        className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${
+                            loading ? 'animate-spin text-primary' : ''
+                        }`}
+                    />
+                    <span className="hidden sm:inline">Làm mới</span>
+                </Button>
             </Card>
 
-            <div className="w-full overflow-hidden rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs">
+            {/* Filter Card */}
+            <div className="rounded-2xl sm:rounded-xl border border-border/80 bg-card p-3 sm:p-4 shadow-xs w-full min-w-0">
+                <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
+                    <div className="relative flex-1 min-w-0">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                            type="text"
+                            aria-label="Tìm kiếm đặt bàn"
+                            placeholder="Tìm tên khách, SĐT, số bàn..."
+                            value={searchTerm}
+                            onChange={(e) => {
+                                setSearchTerm(e.target.value);
+                                setMobilePage(1);
+                            }}
+                            className="w-full pl-10 pr-9 h-10 text-xs sm:text-sm rounded-xl bg-background border-border/80"
+                        />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                aria-label="Xóa từ khóa tìm kiếm"
+                                onClick={() => {
+                                    setSearchTerm('');
+                                    setMobilePage(1);
+                                }}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-2.5 shrink-0">
+                        <Input
+                            type="date"
+                            aria-label="Lọc theo ngày đặt bàn"
+                            value={selectedDate}
+                            onChange={(e) => {
+                                setSelectedDate(e.target.value);
+                                setMobilePage(1);
+                            }}
+                            className="h-10 w-full min-w-0 md:w-44 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-background border-border/80 dark:[color-scheme:dark] cursor-pointer"
+                        />
+
+                        <Select
+                            value={statusFilter}
+                            onValueChange={(value) => {
+                                setStatusFilter(value);
+                                setMobilePage(1);
+                            }}
+                        >
+                            <SelectTrigger
+                                aria-label="Lọc theo trạng thái đặt bàn"
+                                className="h-10 w-full min-w-0 md:w-48 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-background border-border/80"
+                            >
+                                <SelectValue placeholder="Tất cả trạng thái" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">
+                                    Tất cả trạng thái
+                                </SelectItem>
+                                <SelectItem value="pending">
+                                    Chờ xác nhận
+                                </SelectItem>
+                                <SelectItem value="confirmed">
+                                    Đã xác nhận
+                                </SelectItem>
+                                <SelectItem value="cancelled">
+                                    Đã hủy
+                                </SelectItem>
+                                <SelectItem value="completed">
+                                    Hoàn thành
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        {hasActiveFilters && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={resetFilters}
+                                className="col-span-2 md:col-span-1 h-9 md:h-10 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0"
+                            >
+                                Đặt lại
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* Mobile Booking Card List */}
+            <div className="md:hidden space-y-3">
+                {loading && data.length === 0 ? (
+                    <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-12 text-center text-xs text-muted-foreground">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
+                        <span>Đang tải danh sách đặt bàn...</span>
+                    </div>
+                ) : paginatedMobileData.length === 0 ? (
+                    <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-12 text-center">
+                        <div className="max-w-xs mx-auto flex flex-col items-center gap-2.5">
+                            <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground">
+                                <CalendarCheck className="w-6 h-6" />
+                            </div>
+                            <p className="font-semibold text-sm text-foreground">
+                                {hasActiveFilters
+                                    ? 'Không tìm thấy lịch đặt bàn phù hợp'
+                                    : 'Chưa có lịch đặt bàn nào'}
+                            </p>
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                                {hasActiveFilters
+                                    ? 'Thử thay đổi từ khóa tìm kiếm, ngày đặt hoặc trạng thái.'
+                                    : 'Các yêu cầu đặt bàn từ khách hàng sẽ tự động hiển thị tại đây.'}
+                            </p>
+                            {hasActiveFilters && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={resetFilters}
+                                    className="mt-1 rounded-xl text-xs cursor-pointer"
+                                >
+                                    Đặt lại bộ lọc
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        {paginatedMobileData.map((booking) => (
+                            <div
+                                key={booking._id}
+                                className="rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs"
+                            >
+                                {/* Top row */}
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="flex items-center flex-wrap gap-1.5 min-w-0 flex-1">
+                                        <h3 className="text-[15px] font-bold text-foreground leading-snug break-words">
+                                            {booking.customerName}
+                                        </h3>
+                                        {booking.hasPreOrder && (
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/15 text-primary border border-primary/20 whitespace-nowrap shrink-0">
+                                                + Đặt món
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="shrink-0">
+                                        {getStatusBadge(booking.status)}
+                                    </div>
+                                </div>
+
+                                {/* Sub-line */}
+                                <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                                    {booking.phone} ·{' '}
+                                    {formatTableLabel(booking.tableNumber)} ·{' '}
+                                    {booking.numberOfGuests} khách
+                                </p>
+
+                                {/* Warm tinted date/time & deposit strip */}
+                                <div className="bg-primary/5 border border-primary/10 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs mt-2.5">
+                                    <span className="font-semibold text-foreground tabular-nums whitespace-nowrap">
+                                        {booking.bookingDate} ·{' '}
+                                        {booking.bookingTime}
+                                    </span>
+                                    {renderDepositStatus(booking)}
+                                </div>
+
+                                {/* Action footer */}
+                                <div className="border-t border-border/60 pt-2.5 mt-2.5">
+                                    {booking.status === 'pending' ? (
+                                        <div className="grid grid-cols-3 gap-2">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() =>
+                                                    openDetailsModal(booking)
+                                                }
+                                                className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
+                                            >
+                                                <Eye className="w-3.5 h-3.5" />
+                                                <span>Chi tiết</span>
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                onClick={() =>
+                                                    openConfirmActionModal(
+                                                        booking,
+                                                        'confirm'
+                                                    )
+                                                }
+                                                className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs cursor-pointer"
+                                            >
+                                                <Check className="w-3.5 h-3.5" />
+                                                <span>Duyệt</span>
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() =>
+                                                    openConfirmActionModal(
+                                                        booking,
+                                                        'cancel'
+                                                    )
+                                                }
+                                                className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 border-rose-500/30 bg-background hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                            >
+                                                <X className="w-3.5 h-3.5" />
+                                                <span>Hủy</span>
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center justify-end gap-2">
+                                            {booking.status === 'confirmed' && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        openConfirmActionModal(
+                                                            booking,
+                                                            'cancel'
+                                                        )
+                                                    }
+                                                    className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold gap-1.5 border-rose-500/30 bg-background hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                                >
+                                                    <X className="w-3.5 h-3.5" />
+                                                    <span>Hủy</span>
+                                                </Button>
+                                            )}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() =>
+                                                    openDetailsModal(booking)
+                                                }
+                                                className="h-9 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs font-semibold gap-1.5 border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
+                                            >
+                                                <Eye className="w-3.5 h-3.5" />
+                                                <span>Xem chi tiết</span>
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+
+                        {totalMobilePages > 1 && (
+                            <div className="flex items-center justify-between gap-2 pt-1">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={safeMobilePage <= 1}
+                                    onClick={() =>
+                                        setMobilePage((prev) =>
+                                            Math.max(1, prev - 1)
+                                        )
+                                    }
+                                    className="h-9 px-3 has-[>svg]:px-2.5 rounded-xl text-xs font-medium gap-1 cursor-pointer"
+                                >
+                                    <ChevronLeft className="w-4 h-4" />
+                                    <span>Trước</span>
+                                </Button>
+                                <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                                    Trang {safeMobilePage} / {totalMobilePages}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={
+                                        safeMobilePage >= totalMobilePages
+                                    }
+                                    onClick={() =>
+                                        setMobilePage((prev) =>
+                                            Math.min(totalMobilePages, prev + 1)
+                                        )
+                                    }
+                                    className="h-9 px-3 has-[>svg]:px-2.5 rounded-xl text-xs font-medium gap-1 cursor-pointer"
+                                >
+                                    <span>Sau</span>
+                                    <ChevronRight className="w-4 h-4" />
+                                </Button>
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+
+            {/* Desktop Booking Table */}
+            <div className="hidden md:block w-full overflow-hidden rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs">
                 <DynamicTable
-                    data={data}
+                    data={filteredData}
                     columns={columns}
                     pageSize={10}
                     sortable={true}
-                    searchable={true}
+                    searchable={false}
                     searchPlaceholder="Tìm kiếm tên khách, SĐT, số bàn..."
                     filterable={false}
                     groupable={false}
                 />
             </div>
 
-            {loading && <Loading />}
+            {loading && (
+                <div className="hidden md:block">
+                    <Loading />
+                </div>
+            )}
 
             {openViewDetails && selectedBooking && (
                 <ViewBookingDetails

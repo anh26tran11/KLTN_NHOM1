@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import {
     Users,
     UserPlus,
+    IdCard,
     Search,
     RefreshCw,
     Mail,
@@ -10,6 +11,7 @@ import {
     Calendar,
     Edit3,
     UserMinus,
+    UserX,
     CheckCircle,
     Clock,
     PauseCircle,
@@ -139,6 +141,18 @@ const EmployeeManagementPage = () => {
 
     // Created Credentials Confirmation Modal
     const [createdCredentials, setCreatedCredentials] = useState(null);
+
+    // Mobile Quick Status Toggle Confirmation & Avatar Fallback
+    const [statusToggleTarget, setStatusToggleTarget] = useState(null);
+    const [togglingStatus, setTogglingStatus] = useState(false);
+    const [failedAvatars, setFailedAvatars] = useState({});
+
+    const getInitials = (name = '') => {
+        const parts = String(name).trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) return 'NV';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    };
 
     const validateEmail = (email) => {
         if (!email || typeof email !== 'string') return false;
@@ -368,6 +382,48 @@ const EmployeeManagementPage = () => {
         }
     };
 
+    const handleConfirmQuickStatusToggle = async () => {
+        if (!statusToggleTarget) return;
+        const isInactiveOrSuspended = ['inactive', 'suspended'].includes(
+            statusToggleTarget.employeeStatus
+        );
+        const nextEmployeeStatus = isInactiveOrSuspended
+            ? 'active'
+            : 'suspended';
+        const nextAccountStatus = isInactiveOrSuspended
+            ? 'Active'
+            : 'Suspended';
+
+        try {
+            setTogglingStatus(true);
+            const response = await Axios({
+                ...SummaryApi.update_employee,
+                url: SummaryApi.update_employee.url.replace(
+                    ':id',
+                    statusToggleTarget._id
+                ),
+                data: {
+                    employeeStatus: nextEmployeeStatus,
+                    status: nextAccountStatus,
+                },
+            });
+
+            if (response.data.success) {
+                toast.success(
+                    isInactiveOrSuspended
+                        ? `Đã kích hoạt lại hồ sơ nhân viên ${statusToggleTarget.name}`
+                        : `Đã chuyển nhân viên ${statusToggleTarget.name} sang trạng thái tạm ngưng`
+                );
+                setStatusToggleTarget(null);
+                fetchEmployees();
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        } finally {
+            setTogglingStatus(false);
+        }
+    };
+
     const stats = useMemo(() => {
         const total = employees.length;
         const active = employees.filter(
@@ -468,6 +524,65 @@ const EmployeeManagementPage = () => {
         }
     };
 
+    const getMobileRolePill = (role) => {
+        switch (role) {
+            case 'WAITER':
+                return (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary">
+                        Phục vụ
+                    </span>
+                );
+            case 'CHEF':
+                return (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                        Đầu bếp
+                    </span>
+                );
+            case 'CASHIER':
+                return (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-500/15 text-orange-700 dark:text-orange-300">
+                        Thu ngân
+                    </span>
+                );
+            default:
+                return (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                        Quản lý
+                    </span>
+                );
+        }
+    };
+
+    const getMobileStatusPill = (statusValue) => {
+        switch (statusValue) {
+            case 'suspended':
+                return (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300">
+                        Tạm nghỉ
+                    </span>
+                );
+            case 'on_leave':
+                return (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/15 text-blue-700 dark:text-blue-300">
+                        Nghỉ phép
+                    </span>
+                );
+            case 'inactive':
+                return (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                        Nghỉ việc
+                    </span>
+                );
+            case 'active':
+            default:
+                return (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        Đang làm
+                    </span>
+                );
+        }
+    };
+
     const resetFilters = () => {
         setFilterRole('ALL');
         setFilterStatus('ALL');
@@ -497,29 +612,37 @@ const EmployeeManagementPage = () => {
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
             {/* Header */}
-            <Card className="p-4 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-card rounded-xl border border-border/80 shadow-xs">
-                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                    <div className="p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
-                        <Users className="w-6 h-6" />
+            <Card className="p-4 sm:p-6 flex flex-row sm:flex-col lg:flex-row justify-between items-center sm:items-start lg:items-center gap-3 sm:gap-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs">
+                <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
+                        <IdCard className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Quản lý hồ sơ nhân viên
+                        <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
+                            <span className="sm:hidden">Quản lý nhân viên</span>
+                            <span className="hidden sm:inline">
+                                Quản lý hồ sơ nhân viên
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Nắm bắt hồ sơ nhân sự nhà hàng, phân công vai trò
-                            nhiệm vụ (Phục vụ, Đầu bếp, Thu ngân) và quản lý
-                            trạng thái làm việc
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                Phân quyền phục vụ, đầu bếp và thu ngân.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Nắm bắt hồ sơ nhân sự nhà hàng, phân công vai
+                                trò nhiệm vụ (Phục vụ, Đầu bếp, Thu ngân) và
+                                quản lý trạng thái làm việc
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
+                <div className="flex items-center gap-2.5 shrink-0 sm:w-full lg:w-auto">
                     <Button
                         variant="outline"
                         onClick={fetchEmployees}
                         disabled={loading}
-                        className="h-10 px-3.5 flex items-center gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
+                        className="hidden sm:inline-flex h-10 px-3.5 items-center gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
                     >
                         <RefreshCw
                             className={`w-3.5 h-3.5 ${
@@ -530,16 +653,17 @@ const EmployeeManagementPage = () => {
                     </Button>
                     <Button
                         onClick={openAddModal}
-                        className="h-10 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 flex-1 sm:flex-initial cursor-pointer"
+                        className="h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer"
                     >
                         <UserPlus className="w-4 h-4" />
-                        Thêm nhân viên mới
+                        <span className="sm:hidden">Thêm</span>
+                        <span className="hidden sm:inline">Thêm nhân viên</span>
                     </Button>
                 </div>
             </Card>
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            {/* Quick Stats (Desktop / Tablet) */}
+            <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                 <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
                     <div className="p-2 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
                         <Users className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -606,51 +730,62 @@ const EmployeeManagementPage = () => {
                 }}
                 className="w-full"
             >
-                <TabsList className="w-full sm:w-fit grid grid-cols-3 sm:inline-flex h-auto gap-1 p-1">
+                <TabsList className="w-full sm:w-fit grid grid-cols-3 sm:inline-flex h-auto gap-1 p-1 rounded-2xl sm:rounded-xl bg-primary/5 dark:bg-muted border border-border/80">
                     <TabsTrigger
                         value="all"
-                        className="px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-sm cursor-pointer whitespace-nowrap justify-center"
+                        className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-nowrap justify-center"
                     >
                         Tất cả ({stats.total})
                     </TabsTrigger>
                     <TabsTrigger
                         value="working"
-                        className="px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-sm cursor-pointer whitespace-nowrap justify-center"
+                        className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-nowrap justify-center"
                     >
-                        <span className="sm:hidden">Đang làm ({stats.active})</span>
-                        <span className="hidden sm:inline">Đang làm việc ({stats.active})</span>
+                        <span className="sm:hidden">
+                            Đang làm ({stats.active})
+                        </span>
+                        <span className="hidden sm:inline">
+                            Đang làm việc ({stats.active})
+                        </span>
                     </TabsTrigger>
                     <TabsTrigger
                         value="inactive_group"
-                        className="px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-sm cursor-pointer whitespace-nowrap justify-center"
+                        className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-nowrap justify-center"
                     >
-                        <span className="sm:hidden">Đã nghỉ ({stats.resigned + stats.paused})</span>
-                        <span className="hidden sm:inline">Nghỉ việc / Tạm ngưng ({stats.resigned + stats.paused})</span>
+                        <span className="sm:hidden">
+                            Nghỉ việc ({stats.resigned + stats.paused})
+                        </span>
+                        <span className="hidden sm:inline">
+                            Nghỉ việc / Tạm ngưng ({stats.resigned + stats.paused})
+                        </span>
                     </TabsTrigger>
                 </TabsList>
             </Tabs>
 
             {/* Search & Filters */}
-            <div className="p-4 bg-card rounded-xl border border-border/80 shadow-xs flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-                <div className="relative flex-1 min-w-0">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input
-                        type="text"
-                        placeholder="Tìm kiếm theo Họ tên, Email, Số điện thoại hoặc Mã NV..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-10 h-10 text-xs sm:text-sm bg-background rounded-xl"
-                    />
-                </div>
+            <div className="flex flex-col md:flex-row gap-2 md:gap-3 md:p-4 md:bg-card md:rounded-xl md:border md:border-border/80 md:shadow-xs md:items-center md:justify-between">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <div className="relative flex-1 min-w-0">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                            type="text"
+                            placeholder="Tìm tên, SĐT, chức vụ..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="pl-9 sm:pl-10 h-10 text-xs sm:text-sm bg-card md:bg-background border-border/80 rounded-xl shadow-xs md:shadow-none"
+                        />
+                    </div>
 
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
-                    <div className="w-full sm:w-48">
+                    <div className="w-[125px] sm:w-44 shrink-0">
                         <Select
                             value={filterRole}
                             onValueChange={setFilterRole}
                         >
-                            <SelectTrigger className="w-full data-[size=default]:h-10 text-xs sm:text-sm rounded-xl bg-background">
-                                <SelectValue placeholder="Vai trò công việc" />
+                            <SelectTrigger
+                                aria-label="Lọc theo vai trò"
+                                className="w-full data-[size=default]:h-10 px-2.5 sm:px-3 gap-1 sm:gap-2 text-xs sm:text-sm rounded-xl bg-card md:bg-background border-border/80 shadow-xs md:shadow-none"
+                            >
+                                <SelectValue placeholder="Tất cả vai trò" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="ALL">
@@ -658,14 +793,16 @@ const EmployeeManagementPage = () => {
                                 </SelectItem>
                                 {STAFF_ROLES.map((r) => (
                                     <SelectItem key={r.value} value={r.value}>
-                                        {r.icon} {r.shortLabel}
+                                        {r.shortLabel}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
                     </div>
+                </div>
 
-                    <div className="w-full sm:w-48">
+                <div className="hidden md:flex items-center gap-3 shrink-0">
+                    <div className="w-48">
                         <Select
                             value={filterStatus}
                             onValueChange={setFilterStatus}
@@ -706,10 +843,191 @@ const EmployeeManagementPage = () => {
                         </Button>
                     )}
                 </div>
+
+                {(searchTerm ||
+                    filterRole !== 'ALL' ||
+                    filterStatus !== 'ALL') && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={resetFilters}
+                        className="md:hidden h-9 px-3 text-xs rounded-xl self-end cursor-pointer"
+                    >
+                        Đặt lại lọc
+                    </Button>
+                )}
             </div>
 
-            {/* Employee Profiles Table */}
-            <div className="bg-card rounded-xl border border-border/80 shadow-xs overflow-hidden">
+            {/* Mobile Employee Cards */}
+            <div className="md:hidden space-y-3">
+                {loading ? (
+                    <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-10 text-center text-muted-foreground">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
+                        <span className="text-xs">
+                            Đang tải danh sách hồ sơ nhân viên...
+                        </span>
+                    </div>
+                ) : filteredEmployees.length === 0 ? (
+                    <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-10 text-center text-muted-foreground">
+                        <Users className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
+                        <p className="text-sm font-semibold text-foreground">
+                            Không tìm thấy hồ sơ nhân viên nào
+                        </p>
+                        <p className="text-xs mt-1">
+                            Thử thay đổi bộ lọc hoặc bấm &ldquo;Thêm&rdquo; để
+                            tạo hồ sơ mới
+                        </p>
+                    </div>
+                ) : (
+                    filteredEmployees.map((emp) => {
+                        const showImage =
+                            Boolean(emp.avatar) && !failedAvatars[emp._id];
+                        const isInactiveOrSuspended = [
+                            'inactive',
+                            'suspended',
+                        ].includes(emp.employeeStatus);
+                        const isSelf =
+                            Boolean(user?._id) &&
+                            String(user._id) === String(emp._id);
+
+                        return (
+                            <div
+                                key={emp._id}
+                                className="bg-card rounded-2xl border border-border/80 shadow-xs p-3.5"
+                            >
+                                {/* Top row */}
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                                        {showImage ? (
+                                            <img
+                                                src={emp.avatar}
+                                                alt={emp.name}
+                                                className="w-10 h-10 rounded-full object-cover border border-border/80 shrink-0 mt-0.5"
+                                                onError={() =>
+                                                    setFailedAvatars(
+                                                        (prev) => ({
+                                                            ...prev,
+                                                            [emp._id]: true,
+                                                        })
+                                                    )
+                                                }
+                                            />
+                                        ) : (
+                                            <div className="w-10 h-10 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+                                                {getInitials(emp.name)}
+                                            </div>
+                                        )}
+
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                <span className="font-bold text-sm text-foreground leading-snug">
+                                                    {emp.name}
+                                                </span>
+                                                {getMobileRolePill(emp.role)}
+                                            </div>
+                                            <div className="text-xs text-muted-foreground truncate mt-0.5">
+                                                {emp.position ||
+                                                    emp.employeeId ||
+                                                    'Nhân viên'}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="shrink-0">
+                                        {getMobileStatusPill(
+                                            emp.employeeStatus
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Info row: Phone & Hire date */}
+                                <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground mt-3">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                        <Phone className="w-3.5 h-3.5 shrink-0 text-muted-foreground/80" />
+                                        <span
+                                            className={`truncate ${
+                                                emp.mobile
+                                                    ? 'font-medium text-foreground/80'
+                                                    : 'italic text-amber-600 dark:text-amber-400'
+                                            }`}
+                                        >
+                                            {emp.mobile || 'Chưa có SĐT'}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                        <Calendar className="w-3.5 h-3.5 shrink-0 text-muted-foreground/80" />
+                                        <span className="truncate">
+                                            {emp.hireDate
+                                                ? format(
+                                                      new Date(emp.hireDate),
+                                                      'dd/MM/yyyy'
+                                                  )
+                                                : '—'}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {/* Divider + bottom row */}
+                                <div className="border-t border-border/60 pt-2.5 mt-2.5 flex items-center justify-between gap-2">
+                                    <span
+                                        className="text-xs text-muted-foreground truncate min-w-0 flex-1"
+                                        title={emp.email}
+                                    >
+                                        {emp.email}
+                                    </span>
+
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => openEditModal(emp)}
+                                            className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                                        >
+                                            <Edit3 className="w-3.5 h-3.5" />
+                                            <span>Sửa</span>
+                                        </Button>
+
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={isSelf}
+                                            onClick={() =>
+                                                setStatusToggleTarget(emp)
+                                            }
+                                            aria-label={
+                                                isInactiveOrSuspended
+                                                    ? `Kích hoạt lại nhân viên ${emp.name}`
+                                                    : `Tạm ngưng nhân viên ${emp.name}`
+                                            }
+                                            title={
+                                                isSelf
+                                                    ? 'Không thể tự thay đổi trạng thái của chính mình'
+                                                    : isInactiveOrSuspended
+                                                    ? 'Kích hoạt lại'
+                                                    : 'Tạm ngưng'
+                                            }
+                                            className={`w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl flex items-center justify-center shrink-0 cursor-pointer ${
+                                                isInactiveOrSuspended
+                                                    ? 'border-emerald-500/50 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-300'
+                                                    : 'border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-300'
+                                            }`}
+                                        >
+                                            {isInactiveOrSuspended ? (
+                                                <CheckCircle className="w-4 h-4" />
+                                            ) : (
+                                                <UserX className="w-4 h-4" />
+                                            )}
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* Employee Profiles Table (Desktop) */}
+            <div className="hidden md:block bg-card rounded-xl border border-border/80 shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm">
                         <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[11px] font-bold">
@@ -898,7 +1216,7 @@ const EmployeeManagementPage = () => {
 
             {/* Add Employee Modal */}
             <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-                <DialogContent className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6">
+                <DialogContent className="w-full sm:max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg sm:text-xl font-bold text-foreground">
                             Thêm hồ sơ nhân viên mới
@@ -1091,20 +1409,20 @@ const EmployeeManagementPage = () => {
                             </span>
                         </div>
 
-                        <DialogFooter className="gap-3 pt-2 sm:gap-3">
+                        <DialogFooter className="gap-2.5 pt-2 sm:gap-3">
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => setIsAddModalOpen(false)}
                                 disabled={submitting}
-                                className="h-10 px-5 rounded-xl cursor-pointer"
+                                className="h-10 px-5 w-full sm:w-auto rounded-xl cursor-pointer"
                             >
                                 Hủy bỏ
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={submitting}
-                                className="h-10 px-5 rounded-xl bg-primary text-primary-foreground font-semibold cursor-pointer"
+                                className="h-10 px-5 w-full sm:w-auto rounded-xl bg-primary text-primary-foreground font-semibold cursor-pointer"
                             >
                                 {submitting
                                     ? 'Đang khởi tạo...'
@@ -1117,7 +1435,7 @@ const EmployeeManagementPage = () => {
 
             {/* Edit Employee Profile Modal */}
             <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
-                <DialogContent className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto p-6">
+                <DialogContent className="w-full sm:max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg sm:text-xl font-bold text-foreground">
                             Chỉnh sửa hồ sơ nhân viên
@@ -1333,20 +1651,20 @@ const EmployeeManagementPage = () => {
                             </div>
                         )}
 
-                        <DialogFooter className="gap-3 pt-2 sm:gap-3">
+                        <DialogFooter className="gap-2.5 pt-2 sm:gap-3">
                             <Button
                                 type="button"
                                 variant="outline"
                                 onClick={() => setIsEditModalOpen(false)}
                                 disabled={submitting}
-                                className="h-10 px-5 rounded-xl cursor-pointer"
+                                className="h-10 px-5 w-full sm:w-auto rounded-xl cursor-pointer"
                             >
                                 Hủy bỏ
                             </Button>
                             <Button
                                 type="submit"
                                 disabled={submitting}
-                                className="h-10 px-5 rounded-xl bg-primary text-primary-foreground font-semibold cursor-pointer"
+                                className="h-10 px-5 w-full sm:w-auto rounded-xl bg-primary text-primary-foreground font-semibold cursor-pointer"
                             >
                                 {submitting
                                     ? 'Đang lưu...'
@@ -1357,6 +1675,104 @@ const EmployeeManagementPage = () => {
                 </DialogContent>
             </Dialog>
 
+            {/* Quick Status Toggle Confirmation Dialog */}
+            <Dialog
+                open={Boolean(statusToggleTarget)}
+                onOpenChange={(open) => {
+                    if (!open && !togglingStatus) setStatusToggleTarget(null);
+                }}
+            >
+                <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
+                    {(() => {
+                        const isInactiveOrSuspended = [
+                            'inactive',
+                            'suspended',
+                        ].includes(statusToggleTarget?.employeeStatus);
+                        return (
+                            <>
+                                <DialogHeader>
+                                    <DialogTitle>
+                                        {isInactiveOrSuspended
+                                            ? 'Kích hoạt lại hồ sơ nhân viên'
+                                            : 'Tạm ngưng hồ sơ nhân viên'}
+                                    </DialogTitle>
+                                    <DialogDescription>
+                                        {isInactiveOrSuspended ? (
+                                            <>
+                                                Khôi phục trạng thái{' '}
+                                                <span className="font-semibold text-foreground">
+                                                    Đang làm việc
+                                                </span>{' '}
+                                                cho nhân viên{' '}
+                                                <span className="font-bold text-foreground">
+                                                    {statusToggleTarget?.name}
+                                                </span>{' '}
+                                                ({statusToggleTarget?.email})?
+                                            </>
+                                        ) : (
+                                            <>
+                                                Chuyển nhân viên{' '}
+                                                <span className="font-bold text-foreground">
+                                                    {statusToggleTarget?.name}
+                                                </span>{' '}
+                                                ({statusToggleTarget?.email})
+                                                sang trạng thái{' '}
+                                                <span className="font-semibold text-foreground">
+                                                    Tạm ngưng
+                                                </span>
+                                                ?
+                                                <span className="block mt-2 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium">
+                                                    Hệ thống vẫn bảo toàn toàn
+                                                    bộ lịch sử hóa đơn và hoạt
+                                                    động, đồng thời thu hồi
+                                                    phiên đăng nhập hiện tại của
+                                                    nhân viên.
+                                                </span>
+                                            </>
+                                        )}
+                                    </DialogDescription>
+                                </DialogHeader>
+
+                                <DialogFooter className="gap-2.5 pt-2 sm:gap-3">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() =>
+                                            setStatusToggleTarget(null)
+                                        }
+                                        disabled={togglingStatus}
+                                        className="h-10 px-5 w-full sm:w-auto rounded-xl cursor-pointer"
+                                    >
+                                        Hủy bỏ
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant={
+                                            isInactiveOrSuspended
+                                                ? 'default'
+                                                : 'destructive'
+                                        }
+                                        onClick={handleConfirmQuickStatusToggle}
+                                        disabled={togglingStatus}
+                                        className={
+                                            isInactiveOrSuspended
+                                                ? 'h-10 px-5 w-full sm:w-auto rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer'
+                                                : 'h-10 px-5 w-full sm:w-auto rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer'
+                                        }
+                                    >
+                                        {togglingStatus
+                                            ? 'Đang xử lý...'
+                                            : isInactiveOrSuspended
+                                            ? 'Kích hoạt lại'
+                                            : 'Xác nhận tạm ngưng'}
+                                    </Button>
+                                </DialogFooter>
+                            </>
+                        );
+                    })()}
+                </DialogContent>
+            </Dialog>
+
             {/* Initial Credentials Summary Dialog after Adding Employee */}
             <Dialog
                 open={Boolean(createdCredentials)}
@@ -1364,7 +1780,7 @@ const EmployeeManagementPage = () => {
                     if (!open) setCreatedCredentials(null);
                 }}
             >
-                <DialogContent className="sm:max-w-md p-6">
+                <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                             <CheckCircle className="w-5 h-5" />

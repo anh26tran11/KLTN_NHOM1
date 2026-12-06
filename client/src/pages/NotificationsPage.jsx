@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
     Bell,
@@ -204,148 +204,273 @@ export default function NotificationsPage() {
 
     const isManager = user?.role === 'MANAGER';
 
+    const formatRelativeTime = (value) => {
+        if (!value) return '—';
+        const diffMs = Date.now() - new Date(value).getTime();
+        if (Number.isNaN(diffMs) || diffMs < 0) return formatTime(value);
+        const mins = Math.floor(diffMs / 60000);
+        if (mins < 1) return 'Vừa xong';
+        if (mins < 60) return `${mins} phút trước`;
+        const hours = Math.floor(mins / 60);
+        if (hours < 24) return `${hours} giờ trước`;
+        const days = Math.floor(hours / 24);
+        if (days < 7) return `${days} ngày trước`;
+        return formatTime(value);
+    };
+
+    const getMobileFooterHint = (item) => {
+        const isDishDone =
+            item.type === 'DISH_DONE' ||
+            item.title?.toLowerCase().includes('món ăn đã xong') ||
+            item.title?.toLowerCase().includes('hoàn tất') ||
+            item.message?.toLowerCase().includes('đã hoàn tất') ||
+            item.message?.toLowerCase().includes('phục vụ cho khách');
+
+        if (isDishDone) {
+            if (user?.role === 'USER') {
+                return { text: 'Xem đơn hàng của bạn', className: 'text-primary font-semibold' };
+            }
+            let tableNumber = item.metadata?.tableNumber;
+            if (!tableNumber) {
+                const match = (item.title + ' ' + item.message).match(/Bàn\s+([A-Za-z0-9_-]+)/i);
+                if (match) tableNumber = match[1];
+            }
+            return {
+                text: tableNumber
+                    ? `Nhấn để mở POS Bàn ${tableNumber.toUpperCase().trim()}`
+                    : 'Nhấn để mở POS phục vụ',
+                className: 'text-primary font-semibold',
+            };
+        }
+
+        if (
+            ['PAYMENT', 'PAYMENT_REQUEST'].includes(item.type) ||
+            item.title?.toLowerCase().includes('sepay') ||
+            item.title?.toLowerCase().includes('thanh toán')
+        ) {
+            const combined = `${item.title || ''} ${item.message || ''}`.toLowerCase();
+            if (
+                combined.includes('thành công') ||
+                combined.includes('đã nhận') ||
+                combined.includes('xác nhận')
+            ) {
+                return {
+                    text: 'Đã xác nhận',
+                    className: 'text-emerald-600 dark:text-emerald-400 font-semibold',
+                };
+            }
+            return {
+                text: user?.role === 'USER' ? 'Xem hóa đơn' : 'Nhấn để mở hóa đơn',
+                className: 'text-primary font-semibold',
+            };
+        }
+
+        if (item.type === 'NEW_ORDER') {
+            return {
+                text: ['CHEF', 'MANAGER'].includes(user?.role)
+                    ? 'Nhấn để mở màn hình Bếp'
+                    : 'Nhấn để xem đơn hàng',
+                className: 'text-primary font-semibold',
+            };
+        }
+
+        if (item.type === 'BOOKING' || item.title?.toLowerCase().includes('đặt bàn')) {
+            return { text: 'Nhấn để xem đặt bàn', className: 'text-primary font-semibold' };
+        }
+
+        return {
+            text: item.sender?.name || 'Quản lý nhà hàng',
+            className: 'text-muted-foreground font-medium',
+        };
+    };
+
+    const getTypeIconStyle = (type) => {
+        switch (type) {
+            case 'DISH_DONE':
+                return 'bg-amber-500/15 text-amber-700 dark:text-amber-400';
+            case 'NEW_ORDER':
+                return 'bg-orange-500/15 text-orange-700 dark:text-orange-400';
+            case 'PAYMENT':
+            case 'PAYMENT_REQUEST':
+                return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400';
+            default:
+                return 'bg-primary/15 text-primary';
+        }
+    };
+
     const getTypeIcon = (type) => {
         switch (type) {
             case 'DISH_DONE':
-                return <Utensils size={18} className="text-green-600" />;
+                return <Utensils size={18} />;
             case 'NEW_ORDER':
-                return <ChefHat size={18} className="text-amber-600" />;
+                return <ChefHat size={18} />;
             case 'PAYMENT':
             case 'PAYMENT_REQUEST':
-                return <CreditCard size={18} className="text-blue-600" />;
+                return <CreditCard size={18} />;
             default:
-                return <Megaphone size={18} className="text-orange-600" />;
+                return <Megaphone size={18} />;
         }
     };
 
     return (
         <section className="w-full flex flex-col gap-3.5 sm:gap-4 pb-4 min-w-0">
             {/* Header Card đồng bộ chuẩn CategoryPage */}
-            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-border/80 rounded-xl shadow-xs bg-card w-full min-w-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="p-3 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                        <Bell className="w-6 h-6" />
+            <Card className="p-3.5 sm:p-6 flex flex-row justify-between items-center gap-2.5 sm:gap-4 border-border/80 rounded-2xl sm:rounded-xl shadow-xs bg-card w-full min-w-0">
+                <div className="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-primary/15 sm:bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <Bell className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                                Hộp thông báo
+                            <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
+                                <span className="sm:hidden">Thông báo</span>
+                                <span className="hidden sm:inline">Hộp thông báo</span>
                             </h1>
                             {unreadCount > 0 && (
-                                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/25">
-                                    {unreadCount} chưa đọc
+                                <span className="text-[11px] sm:text-xs font-bold sm:font-semibold px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground sm:bg-primary/15 sm:text-primary sm:border sm:border-primary/25 whitespace-nowrap">
+                                    <span className="sm:hidden">{unreadCount} mới</span>
+                                    <span className="hidden sm:inline">{unreadCount} chưa đọc</span>
                                 </span>
                             )}
                         </div>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            {user?.role === 'USER'
-                                ? 'Theo dõi trạng thái đơn hàng, hóa đơn thanh toán và các chương trình từ nhà hàng'
-                                : user?.role === 'CHEF'
-                                  ? 'Món mới cần chế biến vào bếp và các thông báo nội bộ'
-                                  : ['WAITER', 'CASHIER'].includes(user?.role)
-                                    ? 'Món ăn hoàn tất cần bưng ra bàn và hóa đơn thanh toán'
-                                    : 'Toàn bộ thông báo hệ thống, món ăn, thanh toán và thông báo nhân sự'}
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                {user?.role === 'USER'
+                                    ? 'Đơn hàng, hóa đơn và ưu đãi.'
+                                    : user?.role === 'CHEF'
+                                      ? 'Món mới vào bếp và thông báo.'
+                                      : ['WAITER', 'CASHIER'].includes(user?.role)
+                                        ? 'Món hoàn tất và hóa đơn.'
+                                        : 'Cập nhật bếp, thanh toán và quản lý.'}
+                            </span>
+                            <span className="hidden sm:inline">
+                                {user?.role === 'USER'
+                                    ? 'Theo dõi trạng thái đơn hàng, hóa đơn thanh toán và các chương trình từ nhà hàng'
+                                    : user?.role === 'CHEF'
+                                      ? 'Món mới cần chế biến vào bếp và các thông báo nội bộ'
+                                      : ['WAITER', 'CASHIER'].includes(user?.role)
+                                        ? 'Món ăn hoàn tất cần bưng ra bàn và hóa đơn thanh toán'
+                                        : 'Toàn bộ thông báo hệ thống, món ăn, thanh toán và thông báo nhân sự'}
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end shrink-0">
+                <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
                     <Button
+                        type="button"
                         variant="outline"
                         onClick={fetchNotifications}
                         disabled={loading}
-                        className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 flex-1 sm:flex-initial cursor-pointer"
+                        aria-label="Làm mới thông báo"
+                        className={`${
+                            unreadCount > 0
+                                ? 'hidden sm:inline-flex'
+                                : 'inline-flex w-10 h-10 has-[>svg]:px-0'
+                        } sm:w-auto sm:h-10 sm:px-3.5 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium items-center justify-center gap-2 cursor-pointer border-border/80`}
                     >
-                        <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
-                        Làm mới
+                        <RefreshCw className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
+                        <span className="hidden sm:inline">Làm mới</span>
                     </Button>
                     {unreadCount > 0 && (
                         <Button
+                            type="button"
                             variant="outline"
                             onClick={markAllRead}
-                            className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 flex items-center justify-center gap-2 border-emerald-500/30 flex-1 sm:flex-initial cursor-pointer"
+                            className="h-9 sm:h-10 px-3 sm:px-3.5 has-[>svg]:px-3 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-semibold sm:font-medium text-primary sm:text-emerald-600 sm:dark:text-emerald-400 hover:bg-primary/10 sm:hover:bg-emerald-500/10 flex items-center justify-center gap-1.5 sm:gap-2 border-border/80 sm:border-emerald-500/30 cursor-pointer shrink-0"
                         >
-                            <CheckCheck className="w-4 h-4" /> Đã đọc hết
+                            <CheckCheck className="w-4 h-4 shrink-0" />
+                            <span className="sm:hidden">Đọc tất cả</span>
+                            <span className="hidden sm:inline">Đã đọc hết</span>
                         </Button>
                     )}
                 </div>
             </Card>
 
-            {/* Filter Tabs strictly by role (CategoryPage toolbar standard) */}
-            <div className="p-2.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center">
-                <div
-                    className={`grid ${
-                        roleTabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'
-                    } sm:inline-flex sm:flex-nowrap items-center gap-1 bg-muted p-1 rounded-xl border border-border/60 w-full sm:w-auto sm:max-w-full min-h-11`}
-                >
-                    {roleTabs.map((tab) => (
-                        <button
-                            key={tab.key}
-                            type="button"
-                            onClick={() => setFilter(tab.key)}
-                            className={`h-9 px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-semibold border transition-all inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer min-w-0 ${
-                                filter === tab.key
-                                    ? 'bg-card text-foreground border-border/70 shadow-xs'
-                                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                            }`}
-                        >
-                            {tab.icon && <tab.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />}
-                            <span className="truncate sm:hidden">{tab.shortLabel || tab.label}</span>
-                            <span className="hidden sm:inline">{tab.label}</span>
-                        </button>
-                    ))}
+            {/* Category Filter Pills (horizontal scroll on mobile, toolbar on sm+) */}
+            <div className="sm:p-4 sm:bg-card sm:rounded-xl sm:border sm:border-border/80 sm:shadow-xs flex items-center min-w-0">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide w-full sm:w-auto sm:pb-0 sm:overflow-visible sm:inline-flex sm:flex-nowrap sm:gap-1 sm:bg-muted sm:p-1 sm:rounded-xl sm:border sm:border-border/60 sm:min-h-11">
+                    {roleTabs.map((tab) => {
+                        const isActive = filter === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setFilter(tab.key)}
+                                className={`h-9 px-3.5 sm:px-4 rounded-full sm:rounded-lg text-xs sm:text-sm font-semibold border transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                                    isActive
+                                        ? 'bg-primary text-primary-foreground border-primary shadow-xs sm:bg-card sm:text-foreground sm:border-border/70'
+                                        : 'bg-card text-foreground/80 border-border/80 hover:border-primary/40 hover:text-foreground sm:bg-transparent sm:border-transparent sm:text-muted-foreground'
+                                }`}
+                            >
+                                {tab.icon && <tab.icon className="hidden sm:block h-4 w-4 shrink-0" />}
+                                <span className="sm:hidden">
+                                    {tab.key === 'ALL'
+                                        ? `${tab.label} (${notifications.length})`
+                                        : tab.shortLabel || tab.label}
+                                </span>
+                                <span className="hidden sm:inline">{tab.label}</span>
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
 
-            {/* Notifications List */}
-            <Card className="border border-border/80 rounded-xl shadow-xs overflow-hidden bg-card">
-                <CardContent className="p-0 divide-y divide-border/60">
-                    {filteredList.length === 0 ? (
-                        <div className="py-16 text-center text-muted-foreground space-y-2">
-                            <Inbox className="mx-auto h-12 w-12 text-muted-foreground/30 mb-1" />
-                            <p className="text-sm font-bold text-foreground">Không có thông báo nào trong danh mục này</p>
-                            <p className="text-xs text-muted-foreground">
-                                Các thông báo mới sẽ xuất hiện tại đây ngay khi có hoạt động phát sinh.
-                            </p>
-                        </div>
-                    ) : (
-                        filteredList.map((item) => {
-                            const isRead = Boolean(item.isRead);
-                            return (
-                                <div
-                                    key={item._id}
-                                    onClick={() => handleNotificationClick(item)}
-                                    className={`p-4 sm:p-5 transition-all flex items-start justify-between gap-4 cursor-pointer hover:bg-muted/30 ${
-                                        !isRead
-                                            ? 'bg-orange-500/5 font-medium border-l-4 border-l-orange-500'
-                                            : 'opacity-85'
-                                    }`}
-                                >
-                                    <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                                        <div className="w-10 h-10 rounded-2xl bg-muted flex items-center justify-center shrink-0 mt-0.5">
+            {/* Notifications List (stacked cards on mobile, divided Card on sm+) */}
+            <div className="space-y-2.5 sm:space-y-0 sm:border sm:border-border/80 sm:rounded-xl sm:shadow-xs sm:overflow-hidden sm:bg-card sm:divide-y sm:divide-border/60">
+                {filteredList.length === 0 ? (
+                    <div className="py-14 sm:py-16 px-4 text-center text-muted-foreground space-y-2 bg-card border border-border/80 rounded-2xl shadow-xs sm:border-0 sm:rounded-none sm:shadow-none">
+                        <Inbox className="mx-auto h-12 w-12 text-muted-foreground/30 mb-1" />
+                        <p className="text-sm font-bold text-foreground">Không có thông báo nào trong danh mục này</p>
+                        <p className="text-xs text-muted-foreground">
+                            Các thông báo mới sẽ xuất hiện tại đây ngay khi có hoạt động phát sinh.
+                        </p>
+                    </div>
+                ) : (
+                    filteredList.map((item) => {
+                        const isRead = Boolean(item.isRead);
+                        const mobileHint = getMobileFooterHint(item);
+                        return (
+                            <div
+                                key={item._id}
+                                onClick={() => handleNotificationClick(item)}
+                                className={`p-3.5 sm:p-5 rounded-2xl sm:rounded-none border sm:border-0 shadow-xs sm:shadow-none bg-card transition-all cursor-pointer hover:bg-muted/30 ${
+                                    !isRead
+                                        ? 'border-border/80 border-l-4 border-l-primary sm:bg-primary/5'
+                                        : 'border-border/80 opacity-90 sm:opacity-85'
+                                }`}
+                            >
+                                <div className="flex items-start justify-between gap-2.5 sm:gap-4">
+                                    <div className="flex items-start gap-3 sm:gap-3.5 flex-1 min-w-0">
+                                        <div
+                                            className={`w-10 h-10 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 mt-0.5 ${getTypeIconStyle(
+                                                item.type
+                                            )}`}
+                                        >
                                             {getTypeIcon(item.type)}
                                         </div>
 
                                         <div className="space-y-1 flex-1 min-w-0">
-                                            <div className="flex items-center gap-2 flex-wrap">
+                                            {/* Desktop metadata pills */}
+                                            <div className="hidden sm:flex items-center gap-2 flex-wrap">
                                                 <span
                                                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                                                         item.type === 'DISH_DONE'
-                                                            ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300'
+                                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                                                             : item.type === 'NEW_ORDER'
-                                                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                                                            : ['PAYMENT', 'PAYMENT_REQUEST'].includes(item.type)
-                                                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
-                                                            : 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300'
+                                                              ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                                              : ['PAYMENT', 'PAYMENT_REQUEST'].includes(item.type)
+                                                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                                                : 'bg-primary/15 text-primary'
                                                     }`}
                                                 >
                                                     {item.type === 'DISH_DONE'
                                                         ? '🍽️ Món hoàn tất'
                                                         : item.type === 'NEW_ORDER'
-                                                        ? '👨‍🍳 Đơn mới'
-                                                        : ['PAYMENT', 'PAYMENT_REQUEST'].includes(item.type)
-                                                        ? '💳 Thanh toán'
-                                                        : '📢 Quản lý'}
+                                                          ? '👨‍🍳 Đơn mới'
+                                                          : ['PAYMENT', 'PAYMENT_REQUEST'].includes(item.type)
+                                                            ? '💳 Thanh toán'
+                                                            : '📢 Quản lý'}
                                                 </span>
 
                                                 {item.sender?.name && (
@@ -359,26 +484,37 @@ export default function NotificationsPage() {
                                                 </span>
                                             </div>
 
-                                            <h3 className="text-sm sm:text-base font-bold text-foreground">
-                                                {item.title}
-                                            </h3>
+                                            {/* Title + mobile unread dot */}
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                {!isRead && (
+                                                    <span
+                                                        className="sm:hidden w-2 h-2 rounded-full bg-primary shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
+                                                <h3 className="text-sm sm:text-base font-bold text-foreground truncate sm:whitespace-normal">
+                                                    {item.title}
+                                                </h3>
+                                            </div>
 
-                                            <p className="text-xs sm:text-sm text-muted-foreground whitespace-pre-line leading-relaxed">
+                                            <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 sm:line-clamp-none sm:whitespace-pre-line leading-relaxed">
                                                 {item.message}
                                             </p>
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                                    <div className="flex items-center gap-1 shrink-0">
                                         {!isRead && (
                                             <Button
+                                                type="button"
                                                 variant="ghost"
                                                 size="icon"
+                                                aria-label="Đánh dấu đã đọc"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     markOneRead(item._id);
                                                 }}
-                                                className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-500/10 rounded-lg"
+                                                className="hidden sm:inline-flex h-8 w-8 has-[>svg]:px-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 rounded-lg cursor-pointer"
                                                 title="Đánh dấu đã đọc"
                                             >
                                                 <Check className="h-4 w-4" />
@@ -386,13 +522,15 @@ export default function NotificationsPage() {
                                         )}
                                         {isManager && (
                                             <Button
+                                                type="button"
                                                 variant="ghost"
                                                 size="icon"
+                                                aria-label="Xóa thông báo"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     deleteNotif(item._id);
                                                 }}
-                                                className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg"
+                                                className="h-8 w-8 has-[>svg]:px-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg cursor-pointer"
                                                 title="Xóa thông báo"
                                             >
                                                 <Trash2 className="h-4 w-4" />
@@ -400,11 +538,21 @@ export default function NotificationsPage() {
                                         )}
                                     </div>
                                 </div>
-                            );
-                        })
-                    )}
-                </CardContent>
-            </Card>
+
+                                {/* Mobile footer divider & action hint + relative time */}
+                                <div className="sm:hidden mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between gap-2 text-xs">
+                                    <span className={`truncate ${mobileHint.className}`}>
+                                        {mobileHint.text}
+                                    </span>
+                                    <span className="text-muted-foreground shrink-0">
+                                        {formatRelativeTime(item.createdAt)}
+                                    </span>
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
         </section>
     );
 }

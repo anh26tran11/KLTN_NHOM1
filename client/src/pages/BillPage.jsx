@@ -468,51 +468,65 @@ const BillPage = () => {
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
             {/* Header Card */}
-            <Card className="p-4 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-border/80 rounded-xl bg-card shadow-xs w-full min-w-0">
+            <Card className="p-4 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 sm:gap-4 border-border/80 rounded-2xl sm:rounded-xl bg-card shadow-xs w-full min-w-0">
                 <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                    <div className="p-3 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                        <Receipt className="w-6 h-6" />
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                        <Receipt className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Quản lý hóa đơn & In Bill K80
+                            <span className="sm:hidden">
+                                Hóa đơn &amp; Thanh toán
+                            </span>
+                            <span className="hidden sm:inline">
+                                Quản lý hóa đơn &amp; In Bill K80
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Tự động gộp các món chung phiên thanh toán, đối soát
-                            VietQR SePay, xuất bảng kê Excel và in phiếu nhiệt
-                            K80
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                Tra cứu hóa đơn đã thanh toán, in bill K80 và
+                                xuất Excel.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Tự động gộp các món chung phiên thanh toán, đối
+                                soát VietQR SePay, xuất bảng kê Excel và in
+                                phiếu nhiệt K80
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:w-auto shrink-0">
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
                     <Button
+                        type="button"
                         variant="outline"
                         onClick={() => dispatch(fetchAllOrders(filterParams))}
                         disabled={loading}
-                        className="h-10 px-3.5 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 rounded-xl cursor-pointer flex-1 sm:flex-initial"
+                        className="h-10 px-3.5 has-[>svg]:px-3.5 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 rounded-xl cursor-pointer w-full sm:w-auto"
                     >
                         <RefreshCw
                             className={`w-3.5 h-3.5 ${
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
-                        Làm mới
+                        <span>Làm mới</span>
                     </Button>
 
                     <Button
+                        type="button"
                         onClick={exportToExcel}
                         disabled={loading || filteredOrders.length === 0}
-                        className="h-10 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 rounded-xl shadow-xs cursor-pointer flex-1 sm:flex-initial whitespace-nowrap disabled:opacity-50"
+                        className="h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 rounded-xl shadow-xs cursor-pointer w-full sm:w-auto whitespace-nowrap disabled:opacity-50"
                     >
                         <FileSpreadsheet className="w-4 h-4" />
-                        Xuất Excel K80
+                        <span className="sm:hidden">Xuất Excel</span>
+                        <span className="hidden sm:inline">Xuất Excel K80</span>
                     </Button>
                 </div>
             </Card>
 
-            {/* KPI Stat Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            {/* KPI Stat Cards (Desktop / Tablet) */}
+            <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                 <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
                     <div className="p-2 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
                         <Receipt className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -570,18 +584,19 @@ const BillPage = () => {
                 </div>
             </div>
 
-            {/* Compact Single-Row Search & Date Filter Bar */}
-            <div className="p-3.5 sm:p-4 rounded-xl border border-border/80 bg-card shadow-xs space-y-2">
-                <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-3">
+            {/* Search & Date Filter Card */}
+            <div className="p-3 sm:p-4 rounded-2xl sm:rounded-xl border border-border/80 bg-card shadow-xs space-y-2.5 sm:space-y-2">
+                <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-2.5 sm:gap-3">
                     <div className="flex-1 min-w-0 space-y-1">
-                        <label className="block text-xs font-semibold text-muted-foreground">
+                        <label className="hidden sm:block text-xs font-semibold text-muted-foreground">
                             Tìm kiếm hóa đơn
                         </label>
                         <div className="relative">
                             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4 pointer-events-none" />
                             <Input
                                 type="text"
-                                placeholder="Tìm theo mã hóa đơn, số bàn, tên khách, SĐT hoặc tên món..."
+                                aria-label="Tìm kiếm hóa đơn"
+                                placeholder="Tìm mã hóa đơn, tên khách, bàn..."
                                 className="w-full pl-10 pr-8 h-10 text-xs sm:text-sm rounded-xl bg-background"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -589,6 +604,7 @@ const BillPage = () => {
                             {searchTerm && (
                                 <button
                                     type="button"
+                                    aria-label="Xóa từ khóa tìm kiếm"
                                     onClick={() => setSearchTerm('')}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                                 >
@@ -598,29 +614,31 @@ const BillPage = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex items-end gap-3">
-                        <div className="space-y-1 w-full lg:w-44">
-                            <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                    <div className="grid grid-cols-2 lg:flex items-end gap-2 sm:gap-3">
+                        <div className="space-y-1 w-full min-w-0 lg:w-44">
+                            <label className="hidden sm:flex text-xs font-semibold text-muted-foreground items-center gap-1">
                                 <Calendar size={12} /> Từ ngày
                             </label>
                             <Input
                                 type="date"
                                 name="startDate"
-                                className="h-10 w-full text-xs sm:text-sm rounded-xl bg-background dark:[color-scheme:dark] cursor-pointer"
+                                aria-label="Từ ngày"
+                                className="h-10 w-full min-w-0 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-background dark:[color-scheme:dark] cursor-pointer"
                                 value={filterParams.startDate}
                                 onChange={handleFilterChange}
                             />
                         </div>
 
-                        <div className="space-y-1 w-full lg:w-44">
-                            <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                        <div className="space-y-1 w-full min-w-0 lg:w-44">
+                            <label className="hidden sm:flex text-xs font-semibold text-muted-foreground items-center gap-1">
                                 <Calendar size={12} /> Đến ngày
                             </label>
                             <Input
                                 type="date"
                                 name="endDate"
+                                aria-label="Đến ngày"
                                 min={filterParams.startDate || undefined}
-                                className={`h-10 w-full text-xs sm:text-sm rounded-xl bg-background dark:[color-scheme:dark] cursor-pointer ${
+                                className={`h-10 w-full min-w-0 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-background dark:[color-scheme:dark] cursor-pointer ${
                                     dateError ? 'border-destructive' : ''
                                 }`}
                                 value={filterParams.endDate}
@@ -633,10 +651,14 @@ const BillPage = () => {
                             variant="outline"
                             disabled={!hasActiveFilters && !dateError}
                             onClick={resetFilters}
-                            className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer shrink-0"
+                            className={`col-span-2 lg:col-span-1 h-9 sm:h-10 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium items-center justify-center gap-1.5 cursor-pointer shrink-0 ${
+                                hasActiveFilters || dateError
+                                    ? 'flex'
+                                    : 'hidden sm:flex'
+                            }`}
                         >
                             <FilterX className="w-4 h-4" />
-                            Đặt lại
+                            <span>Đặt lại</span>
                         </Button>
                     </div>
                 </div>
@@ -648,8 +670,124 @@ const BillPage = () => {
                 )}
             </div>
 
-            {/* Invoices Table Card (Single clean empty state, zero duplicate boxes) */}
-            <div className="bg-card rounded-xl border border-border/80 shadow-xs overflow-hidden">
+            {/* Mobile Bill Card List */}
+            <div className="md:hidden space-y-3">
+                {loading ? (
+                    <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-12 text-center text-xs text-muted-foreground">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
+                        <span>Đang tải danh sách hóa đơn...</span>
+                    </div>
+                ) : paginatedOrders.length === 0 ? (
+                    <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-12 text-center">
+                        <div className="max-w-xs mx-auto flex flex-col items-center gap-2.5">
+                            <div className="w-12 h-12 rounded-2xl bg-muted flex items-center justify-center text-muted-foreground">
+                                <Receipt className="w-6 h-6" />
+                            </div>
+                            <p className="font-semibold text-sm text-foreground">
+                                {hasActiveFilters
+                                    ? 'Không tìm thấy hóa đơn phù hợp'
+                                    : 'Chưa có hóa đơn hoàn tất nào'}
+                            </p>
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                                {hasActiveFilters
+                                    ? 'Hãy điều chỉnh từ khóa hoặc khoảng ngày để xem toàn bộ lịch sử hóa đơn.'
+                                    : 'Các đơn gọi món tại bàn hoặc đặt trước sau khi thanh toán thành công sẽ tự động hiển thị tại đây.'}
+                            </p>
+                            {hasActiveFilters && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={resetFilters}
+                                    className="mt-1 rounded-xl text-xs cursor-pointer"
+                                >
+                                    Đặt lại bộ lọc
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    paginatedOrders.map((order) => {
+                        const items = order.items || [];
+                        const formattedCode = `#${String(
+                            order.orderId || ''
+                        ).replace(/^#/, '')}`;
+                        const sourceLabel = order.tableNumber
+                            ? `Bàn ${order.tableNumber}`
+                            : 'Khách mang về';
+                        const customerLabel =
+                            order.customer?.name || 'Khách vãng lai';
+
+                        return (
+                            <div
+                                key={order.id}
+                                className="bg-card rounded-2xl border border-border/80 shadow-xs p-4"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span
+                                        title={order.orderId}
+                                        className="font-mono font-bold text-xs text-primary truncate min-w-0"
+                                    >
+                                        {formattedCode}
+                                    </span>
+                                    <span className="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
+                                        {order.payment_status || 'Đã thanh toán'}
+                                    </span>
+                                </div>
+
+                                <h3 className="mt-1.5 font-bold text-[15px] text-foreground leading-snug">
+                                    {sourceLabel} · {customerLabel}
+                                </h3>
+
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                    {format(
+                                        new Date(order.createdAt),
+                                        'dd/MM/yyyy HH:mm',
+                                        { locale: vi }
+                                    )}{' '}
+                                    · {items.length} món
+                                </p>
+
+                                <div className="border-t border-border/60 pt-2.5 mt-2.5 flex items-center justify-between gap-2">
+                                    <div className="font-extrabold text-base text-foreground tabular-nums">
+                                        {DisplayPriceInVND(order.totalAmt || 0)}
+                                    </div>
+
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                setViewingItemsOrder(order)
+                                            }
+                                            className="h-8 px-2.5 has-[>svg]:px-2.5 rounded-xl text-xs font-semibold gap-1.5 border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
+                                        >
+                                            <Eye className="w-3.5 h-3.5" />
+                                            <span>Món</span>
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                handleOpenThermalReceipt(order)
+                                            }
+                                            className="h-8 px-2.5 has-[>svg]:px-2.5 rounded-xl text-xs font-semibold gap-1.5 border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
+                                        >
+                                            <Printer className="w-3.5 h-3.5" />
+                                            <span>In bill</span>
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* Desktop Invoices Table Card */}
+            <div className="hidden md:block bg-card rounded-xl border border-border/80 shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm">
                         <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[11px] font-bold">
@@ -987,62 +1125,62 @@ const BillPage = () => {
                         </tbody>
                     </table>
                 </div>
-
-                {/* Pagination Footer */}
-                {!loading && filteredOrders.length > PAGE_SIZE && (
-                    <div className="px-4 sm:px-5 py-3 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
-                        <span>
-                            Hiển thị{' '}
-                            <strong className="text-foreground">
-                                {(currentPage - 1) * PAGE_SIZE + 1}–
-                                {Math.min(
-                                    currentPage * PAGE_SIZE,
-                                    filteredOrders.length
-                                )}
-                            </strong>{' '}
-                            trong tổng số{' '}
-                            <strong className="text-foreground">
-                                {filteredOrders.length}
-                            </strong>{' '}
-                            hóa đơn
-                        </span>
-
-                        <div className="flex items-center gap-1.5">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={currentPage <= 1}
-                                onClick={() =>
-                                    setCurrentPage((p) => Math.max(1, p - 1))
-                                }
-                                className="h-8 px-2.5 rounded-lg text-xs cursor-pointer"
-                            >
-                                <ChevronLeft size={14} />
-                                Trước
-                            </Button>
-                            <span className="px-2.5 font-semibold text-foreground">
-                                Trang {currentPage} / {totalPages}
-                            </span>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={currentPage >= totalPages}
-                                onClick={() =>
-                                    setCurrentPage((p) =>
-                                        Math.min(totalPages, p + 1)
-                                    )
-                                }
-                                className="h-8 px-2.5 rounded-lg text-xs cursor-pointer"
-                            >
-                                Sau
-                                <ChevronRight size={14} />
-                            </Button>
-                        </div>
-                    </div>
-                )}
             </div>
+
+            {/* Pagination Footer (Shared Mobile & Desktop) */}
+            {!loading && filteredOrders.length > PAGE_SIZE && (
+                <div className="px-4 sm:px-5 py-3 bg-card rounded-2xl md:rounded-xl border border-border/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 text-xs text-muted-foreground">
+                    <span>
+                        Hiển thị{' '}
+                        <strong className="text-foreground">
+                            {(currentPage - 1) * PAGE_SIZE + 1}–
+                            {Math.min(
+                                currentPage * PAGE_SIZE,
+                                filteredOrders.length
+                            )}
+                        </strong>{' '}
+                        trong tổng số{' '}
+                        <strong className="text-foreground">
+                            {filteredOrders.length}
+                        </strong>{' '}
+                        hóa đơn
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={currentPage <= 1}
+                            onClick={() =>
+                                setCurrentPage((p) => Math.max(1, p - 1))
+                            }
+                            className="h-8 px-2.5 has-[>svg]:px-2.5 rounded-lg text-xs cursor-pointer"
+                        >
+                            <ChevronLeft size={14} />
+                            <span>Trước</span>
+                        </Button>
+                        <span className="px-2.5 font-semibold text-foreground">
+                            Trang {currentPage} / {totalPages}
+                        </span>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={currentPage >= totalPages}
+                            onClick={() =>
+                                setCurrentPage((p) =>
+                                    Math.min(totalPages, p + 1)
+                                )
+                            }
+                            className="h-8 px-2.5 has-[>svg]:px-2.5 rounded-lg text-xs cursor-pointer"
+                        >
+                            <span>Sau</span>
+                            <ChevronRight size={14} />
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             {/* Thermal Receipt K80 Modal */}
             <ThermalReceiptModal

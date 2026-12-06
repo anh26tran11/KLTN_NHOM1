@@ -6,6 +6,7 @@ import Axios from '../utils/Axios';
 import AxiosToastError from '../utils/AxiosToastError';
 import successAlert from '../utils/successAlert';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
+import { pricewithDiscount } from '../utils/PriceWithDiscount';
 import ViewImage from './ViewImage';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
@@ -40,21 +41,27 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
         }
     };
 
+    const hasDiscount = Number(data?.discount) > 0;
+    const finalPrice = hasDiscount
+        ? pricewithDiscount(data?.price, data?.discount)
+        : Number(data?.price) || 0;
+    const hasSubCategory = (data?.subCategory || []).filter(Boolean).length > 0;
+
     return (
         <Card
             key={data._id}
             className="group rounded-2xl border border-border/80 bg-card hover:border-primary/50 shadow-xs hover:shadow-md transition-all duration-300 overflow-hidden relative flex flex-col gap-0 p-0"
         >
-            <div className="relative overflow-hidden cursor-pointer">
+            <div className="relative w-full aspect-[4/3] sm:aspect-auto sm:h-44 overflow-hidden cursor-pointer bg-muted/30">
                 <img
-                    src={data?.image[0]}
+                    src={data?.image?.[0]}
                     alt={data?.name}
-                    className="w-full h-36 sm:h-44 object-cover rounded-t-2xl transition-transform duration-500 group-hover:scale-105"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     onError={(e) => {
                         e.target.onerror = null;
                         e.target.src = '/logoPage.png';
                     }}
-                    onClick={() => setImageURL(data?.image[0])}
+                    onClick={() => data?.image?.[0] && setImageURL(data.image[0])}
                 />
                 {!data.stock && (
                     <div className="absolute inset-0 bg-background/70 backdrop-blur-xs flex items-center justify-center">
@@ -63,22 +70,44 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                         </span>
                     </div>
                 )}
-                {data.discount > 0 && (
-                    <Badge className="absolute top-2 right-2 bg-primary text-primary-foreground font-semibold shadow-xs">
+                {hasDiscount && (
+                    <Badge className="absolute top-2 left-2 bg-destructive hover:bg-destructive text-destructive-foreground rounded-full px-2 py-0.5 text-[11px] sm:text-xs font-bold shadow-xs border-0">
                         -{data.discount}%
                     </Badge>
                 )}
             </div>
 
             <CardContent className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 sm:gap-2.5">
-                <div className="space-y-1.5">
+                <div className="space-y-1 sm:space-y-1.5">
                     <h3
                         title={data?.name}
-                        className="text-foreground font-semibold sm:text-base text-sm line-clamp-2 h-10 sm:h-12"
+                        className="text-foreground font-semibold text-[13px] sm:text-base leading-snug line-clamp-1 sm:line-clamp-2 sm:min-h-[3rem]"
                     >
                         {data?.name}
                     </h3>
-                    <div className="flex flex-wrap gap-1">
+
+                    <div className="flex sm:hidden flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                        <p className="text-primary font-bold text-[13px] leading-tight">
+                            {DisplayPriceInVND(finalPrice)}
+                        </p>
+                        {hasDiscount && (
+                            <p className="text-muted-foreground text-[11px] line-through leading-tight">
+                                {DisplayPriceInVND(data?.price)}
+                            </p>
+                        )}
+                    </div>
+
+                    {!hasSubCategory && (
+                        <Badge
+                            variant="outline"
+                            className="sm:hidden w-fit bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40 text-[10px] py-0 px-1.5"
+                            title="Sản phẩm chưa thuộc loại sản phẩm nào nên đang ẩn khỏi thực đơn khách hàng"
+                        >
+                            Chưa có loại (ẩn)
+                        </Badge>
+                    )}
+
+                    <div className="hidden sm:flex flex-wrap gap-1">
                         {(data.category || []).filter(Boolean).map((cate) => (
                             <Badge
                                 key={cate._id || cate.name}
@@ -88,7 +117,7 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                                 {cate.name}
                             </Badge>
                         ))}
-                        {(data.subCategory || []).filter(Boolean).length > 0 ? (
+                        {hasSubCategory ? (
                             data.subCategory.filter(Boolean).map((sub) => (
                                 <Badge
                                     key={sub._id || sub.name}
@@ -109,68 +138,78 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                         )}
                     </div>
                 </div>
-                <div className="flex py-1 gap-2 text-sm justify-between items-baseline pt-2 border-t border-border/50">
-                    <p
-                        title={data?.unit}
-                        className="text-muted-foreground text-xs line-clamp-1"
-                    >
-                        {data?.unit}
-                    </p>
-                    <p className="text-primary font-bold text-sm sm:text-base">
-                        {DisplayPriceInVND(data?.price)}
-                    </p>
+
+                <div className="space-y-2">
+                    <div className="hidden sm:flex py-1 gap-2 text-sm justify-between items-baseline pt-2 border-t border-border/50">
+                        <p
+                            title={data?.unit}
+                            className="text-muted-foreground text-xs line-clamp-1"
+                        >
+                            {data?.unit}
+                        </p>
+                        <div className="flex flex-wrap items-baseline justify-end gap-x-1.5">
+                            {hasDiscount && (
+                                <p className="text-muted-foreground text-xs line-through">
+                                    {DisplayPriceInVND(data?.price)}
+                                </p>
+                            )}
+                            <p className="text-primary font-bold text-base">
+                                {DisplayPriceInVND(finalPrice)}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 w-full gap-1.5 sm:gap-2 pt-2 sm:pt-1 border-t border-border/60 sm:border-t-0">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                                setOpenEdit(true);
+                            }}
+                            className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
+                        >
+                            <Edit3 className="hidden sm:block h-3.5 w-3.5 shrink-0" />
+                            <span>Sửa</span>
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                                setOpenConfirmBoxDelete(true);
+                            }}
+                            className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                            <Trash2 className="hidden sm:block h-3.5 w-3.5 shrink-0" />
+                            <span>Xóa</span>
+                        </Button>
+                    </div>
                 </div>
+            </CardContent>
 
-                <div className="grid grid-cols-2 w-full gap-1.5 sm:gap-2 pt-1">
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                            setOpenEdit(true);
-                        }}
-                        className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
-                    >
-                        <Edit3 className="h-3.5 w-3.5 shrink-0" />
-                        <span>Sửa</span>
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                            setOpenConfirmBoxDelete(true);
-                        }}
-                        className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                    >
-                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                        <span>Xóa</span>
-                    </Button>
-                </div>
-                    </CardContent>
+            {openEdit && (
+                <EditProductAdmin
+                    close={() => setOpenEdit(false)}
+                    fetchProduct={fetchProduct}
+                    data={data}
+                />
+            )}
 
-                    {openEdit && (
-                        <EditProductAdmin
-                            close={() => setOpenEdit(false)}
-                            fetchProduct={fetchProduct}
-                            data={data}
-                        />
-                    )}
+            {openConfirmBoxDelete && (
+                <ConfirmBox
+                    close={() => setOpenConfirmBoxDelete(false)}
+                    cancel={() => setOpenConfirmBoxDelete(false)}
+                    confirm={handleDeleteProduct}
+                    title="Xác nhận xóa sản phẩm"
+                    message="Bạn có chắc chắn muốn xóa sản phẩm này?"
+                    cancelText="Hủy"
+                    confirmText="Xóa"
+                />
+            )}
 
-                    {openConfirmBoxDelete && (
-                        <ConfirmBox
-                            close={() => setOpenConfirmBoxDelete(false)}
-                            cancel={() => setOpenConfirmBoxDelete(false)}
-                            confirm={handleDeleteProduct}
-                            title="Xác nhận xóa sản phẩm"
-                            message="Bạn có chắc chắn muốn xóa sản phẩm này?"
-                            cancelText="Hủy"
-                            confirmText="Xóa"
-                        />
-                    )}
-
-                    {imageURL && (
-                        <ViewImage url={imageURL} close={() => setImageURL('')} />
-                    )}
-                </Card>
+            {imageURL && (
+                <ViewImage url={imageURL} close={() => setImageURL('')} />
+            )}
+        </Card>
     );
 };
 

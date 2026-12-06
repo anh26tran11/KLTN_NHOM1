@@ -25,6 +25,7 @@ import {
     Trash2,
     Clock,
     RefreshCw,
+    CheckCircle2,
 } from 'lucide-react';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
@@ -188,31 +189,41 @@ export default function NotificationManagementPage() {
         {
             key: 'ALL_STAFF',
             label: 'Toàn bộ nhân viên (Nội bộ)',
+            shortLabel: 'Toàn bộ nhân viên',
             desc: 'Nhân viên phục vụ, Thu ngân & Đầu bếp',
+            shortDesc: 'Phục vụ, Thu ngân, Bếp',
             icon: Users,
         },
         {
             key: 'USER',
             label: 'Gửi riêng từng nhân viên',
+            shortLabel: 'Gửi riêng từng người',
             desc: 'Chọn đích danh 1 nhân sự cụ thể',
+            shortDesc: 'Chọn 1 nhân sự cụ thể',
             icon: UserCheck,
         },
         {
             key: 'CHEF',
             label: 'Chỉ bộ phận Bếp (Chef)',
+            shortLabel: 'Bộ phận Bếp',
             desc: 'Đầu bếp chính & Phụ bếp',
+            shortDesc: 'Bếp trưởng & Phụ bếp',
             icon: ChefHat,
         },
         {
             key: 'STAFF',
             label: 'Chỉ Phục vụ & Thu ngân',
+            shortLabel: 'Phục vụ & Thu ngân',
             desc: 'Nhân viên chạy bàn & Thu ngân',
+            shortDesc: 'Chạy bàn & Thu ngân',
             icon: Utensils,
         },
         {
             key: 'ALL',
             label: 'Toàn hệ thống (Công khai)',
+            shortLabel: 'Toàn hệ thống',
             desc: 'Cả Khách hàng & Nhân viên',
+            shortDesc: 'Nhân viên & Khách hàng',
             icon: Globe,
         },
     ];
@@ -242,18 +253,27 @@ export default function NotificationManagementPage() {
     return (
         <section className="w-full flex-1 flex flex-col gap-3.5 sm:gap-4 pb-4 min-w-0">
             {/* Header Card đồng bộ chuẩn CategoryPage */}
-            <Card className="p-4 sm:p-6 border-border/80 shadow-xs bg-card rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 w-full min-w-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="p-3 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                        <Megaphone className="w-6 h-6" />
+            <Card className="p-3.5 sm:p-6 border-border/80 shadow-xs bg-card rounded-2xl sm:rounded-xl flex flex-row items-center justify-between gap-3 sm:gap-4 w-full min-w-0">
+                <div className="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-primary/15 sm:bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <Megaphone className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Quản lý & Phát thông báo nhân sự
+                        <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
+                            <span className="sm:hidden">Phát thông báo</span>
+                            <span className="hidden sm:inline">
+                                Quản lý & Phát thông báo nhân sự
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Phát thông báo tức thời tới toàn bộ nhân sự nhà hàng
-                            hoặc gửi riêng cho từng bộ phận / cá nhân
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                Gửi thông báo nội bộ tới nhân viên hoặc toàn hệ
+                                thống.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Phát thông báo tức thời tới toàn bộ nhân sự nhà
+                                hàng hoặc gửi riêng cho từng bộ phận / cá nhân
+                            </span>
                         </p>
                     </div>
                 </div>
@@ -266,190 +286,226 @@ export default function NotificationManagementPage() {
                         fetchHistory();
                     }}
                     disabled={loadingHistory}
-                    className="h-10 px-3.5 w-full sm:w-auto rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                    aria-label="Làm mới dữ liệu thông báo"
+                    className="w-10 h-10 sm:w-auto sm:h-10 has-[>svg]:px-0 sm:has-[>svg]:px-3.5 sm:px-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 cursor-pointer shrink-0 border-border/80"
                 >
                     <RefreshCw
-                        className={`w-3.5 h-3.5 ${loadingHistory ? 'animate-spin text-primary' : ''}`}
+                        className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${loadingHistory ? 'animate-spin text-primary' : ''}`}
                     />
-                    Làm mới
+                    <span className="hidden sm:inline">Làm mới</span>
                 </Button>
             </Card>
 
             {/* Full-Width 2-Column Workspace */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 flex-1 items-stretch">
-                {/* Left: Compose Form */}
-                <Card className="lg:col-span-7 p-4 sm:p-5 border-border/80 shadow-xs bg-card rounded-xl flex flex-col justify-between">
-                    <form
-                        onSubmit={handleSend}
-                        className="flex flex-col gap-3.5 h-full justify-between"
-                    >
-                        <div className="space-y-3.5">
-                            {/* Target selector */}
-                            <div>
-                                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-2.5 flex-1 items-stretch min-w-0">
+                {/* Left: Compose Form (segmented cards on mobile, unified Card on lg+) */}
+                <form
+                    onSubmit={handleSend}
+                    className="lg:col-span-7 flex flex-col gap-3.5 lg:justify-between lg:p-5 lg:border lg:border-border/80 lg:shadow-xs lg:bg-card lg:rounded-xl min-w-0"
+                >
+                    {/* Section 1: Target selector */}
+                    <div className="bg-card border border-border/80 shadow-xs rounded-2xl p-4 space-y-3 lg:bg-transparent lg:border-0 lg:shadow-none lg:rounded-none lg:p-0">
+                        <div>
+                            <label className="block text-sm font-bold text-foreground mb-2.5 lg:text-xs lg:uppercase lg:tracking-wider lg:text-muted-foreground lg:mb-2">
+                                <span className="lg:hidden">
+                                    1. Chọn đối tượng nhận
+                                </span>
+                                <span className="hidden lg:inline">
                                     1. Chọn đối tượng nhận thông báo
-                                </label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
-                                    {targetOptions.map((opt) => {
-                                        const Icon = opt.icon;
-                                        const isSelected =
-                                            targetType === opt.key;
-                                        return (
-                                            <div
-                                                key={opt.key}
-                                                onClick={() =>
-                                                    setTargetType(opt.key)
-                                                }
-                                                className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center gap-2.5 ${
-                                                    isSelected
-                                                        ? 'border-orange-500 bg-orange-500/10 shadow-xs ring-1 ring-orange-500/30'
-                                                        : 'border-border bg-background/40 hover:bg-muted/40'
-                                                }`}
-                                            >
+                                </span>
+                            </label>
+                            <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-2">
+                                {targetOptions.map((opt, idx) => {
+                                    const Icon = opt.icon;
+                                    const isSelected = targetType === opt.key;
+                                    const isLastOddMobile =
+                                        idx === targetOptions.length - 1 &&
+                                        targetOptions.length % 2 === 1;
+                                    return (
+                                        <button
+                                            key={opt.key}
+                                            type="button"
+                                            onClick={() =>
+                                                setTargetType(opt.key)
+                                            }
+                                            className={`text-left p-3 sm:p-2.5 rounded-xl border cursor-pointer transition-all flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-2.5 ${
+                                                isLastOddMobile
+                                                    ? 'col-span-2 sm:col-span-1'
+                                                    : ''
+                                            } ${
+                                                isSelected
+                                                    ? 'border-primary bg-primary/10 shadow-xs ring-1 ring-primary/30'
+                                                    : 'border-border/80 bg-card sm:bg-background/40 hover:bg-muted/40'
+                                            }`}
+                                        >
+                                            <div className="w-full sm:w-auto flex items-center justify-between gap-2">
                                                 <div
-                                                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                                                         isSelected
-                                                            ? 'bg-orange-600 text-white'
-                                                            : 'bg-muted text-muted-foreground'
+                                                            ? 'bg-primary/15 text-primary sm:bg-primary sm:text-primary-foreground'
+                                                            : 'bg-muted/80 text-muted-foreground'
                                                     }`}
                                                 >
                                                     <Icon size={16} />
                                                 </div>
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="font-bold text-xs text-foreground truncate">
+                                                {isSelected && (
+                                                    <CheckCircle2
+                                                        size={16}
+                                                        className="text-primary shrink-0 sm:hidden"
+                                                    />
+                                                )}
+                                            </div>
+                                            <div className="min-w-0 flex-1 w-full">
+                                                <div className="font-bold text-xs text-foreground leading-snug sm:truncate">
+                                                    <span className="sm:hidden">
+                                                        {opt.shortLabel}
+                                                    </span>
+                                                    <span className="hidden sm:inline">
                                                         {opt.label}
-                                                    </div>
-                                                    <div className="text-[10px] text-muted-foreground truncate">
+                                                    </span>
+                                                </div>
+                                                <div className="text-[11px] sm:text-[10px] text-muted-foreground leading-tight mt-0.5 sm:truncate">
+                                                    <span className="sm:hidden">
+                                                        {opt.shortDesc}
+                                                    </span>
+                                                    <span className="hidden sm:inline">
                                                         {opt.desc}
-                                                    </div>
+                                                    </span>
                                                 </div>
                                             </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            {/* Specific Employee Selector */}
-                            {targetType === 'USER' && (
-                                <div className="p-3.5 bg-muted/30 rounded-xl border border-orange-500/30 space-y-2.5 animate-in fade-in duration-150">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <label className="text-xs font-bold text-foreground">
-                                            2. Chọn nhân viên cụ thể{' '}
-                                            <span className="text-red-500">
-                                                *
-                                            </span>
-                                        </label>
-                                        <div className="flex items-center gap-1">
-                                            {[
-                                                {
-                                                    role: 'ALL',
-                                                    label: 'Tất cả',
-                                                },
-                                                {
-                                                    role: 'WAITER',
-                                                    label: 'Phục vụ',
-                                                },
-                                                {
-                                                    role: 'CHEF',
-                                                    label: 'Đầu bếp',
-                                                },
-                                                {
-                                                    role: 'CASHIER',
-                                                    label: 'Thu ngân',
-                                                },
-                                            ].map((btn) => (
-                                                <button
-                                                    key={btn.role}
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setEmployeeFilterRole(
-                                                            btn.role
-                                                        )
-                                                    }
-                                                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
-                                                        employeeFilterRole ===
-                                                        btn.role
-                                                            ? 'bg-orange-600 text-white'
-                                                            : 'bg-muted text-muted-foreground hover:text-foreground'
-                                                    }`}
-                                                >
-                                                    {btn.label}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    {loadingEmployees ? (
-                                        <div className="text-xs text-muted-foreground py-2 text-center">
-                                            Đang tải danh sách nhân viên…
-                                        </div>
-                                    ) : (
-                                        <Select
-                                            value={recipientId}
-                                            onValueChange={setRecipientId}
-                                        >
-                                            <SelectTrigger className="w-full h-10 rounded-xl bg-background text-xs sm:text-sm">
-                                                <SelectValue
-                                                    placeholder={`Chọn nhân viên nhận thông báo (${filteredEmployees.length} nhân sự)`}
-                                                />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {filteredEmployees.map(
-                                                    (emp) => (
-                                                        <SelectItem
-                                                            key={emp._id}
-                                                            value={emp._id}
-                                                        >
-                                                            {emp.role === 'CHEF'
-                                                                ? '👨‍🍳 '
-                                                                : emp.role ===
-                                                                    'CASHIER'
-                                                                  ? '💳 '
-                                                                  : '🍽️ '}
-                                                            {emp.name} (
-                                                            {getRoleNameInVietnamese(
-                                                                emp.role
-                                                            )}{' '}
-                                                            • {emp.email})
-                                                        </SelectItem>
-                                                    )
-                                                )}
-                                            </SelectContent>
-                                        </Select>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Quick Template Buttons */}
-                            <div>
-                                <label className="text-xs font-bold text-muted-foreground mb-1.5 flex items-center gap-1">
-                                    <Sparkles
-                                        size={13}
-                                        className="text-orange-500"
-                                    />{' '}
-                                    Mẫu thông báo gợi ý nhanh:
-                                </label>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {templates.map((t, idx) => (
-                                        <button
-                                            key={idx}
-                                            type="button"
-                                            onClick={() =>
-                                                handleApplyTemplate(t)
-                                            }
-                                            className="text-[11px] bg-muted/50 hover:bg-muted text-foreground px-2.5 py-1 rounded-lg border border-border font-medium transition-colors cursor-pointer"
-                                        >
-                                            {t.title}
                                         </button>
-                                    ))}
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Specific Employee Selector */}
+                        {targetType === 'USER' && (
+                            <div className="p-3 sm:p-3.5 bg-muted/40 rounded-xl border border-primary/30 space-y-2.5 animate-in fade-in duration-150">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <label className="text-xs font-bold text-foreground">
+                                        Chọn nhân viên cụ thể{' '}
+                                        <span className="text-destructive">
+                                            *
+                                        </span>
+                                    </label>
+                                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5 sm:pb-0">
+                                        {[
+                                            {
+                                                role: 'ALL',
+                                                label: 'Tất cả',
+                                            },
+                                            {
+                                                role: 'WAITER',
+                                                label: 'Phục vụ',
+                                            },
+                                            {
+                                                role: 'CHEF',
+                                                label: 'Đầu bếp',
+                                            },
+                                            {
+                                                role: 'CASHIER',
+                                                label: 'Thu ngân',
+                                            },
+                                        ].map((btn) => (
+                                            <button
+                                                key={btn.role}
+                                                type="button"
+                                                onClick={() =>
+                                                    setEmployeeFilterRole(
+                                                        btn.role
+                                                    )
+                                                }
+                                                className={`text-[11px] sm:text-[10px] font-semibold px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full sm:rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                                                    employeeFilterRole ===
+                                                    btn.role
+                                                        ? 'bg-primary text-primary-foreground'
+                                                        : 'bg-background sm:bg-muted text-muted-foreground hover:text-foreground border border-border/60 sm:border-0'
+                                                }`}
+                                            >
+                                                {btn.label}
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
+
+                                {loadingEmployees ? (
+                                    <div className="text-xs text-muted-foreground py-2 text-center">
+                                        Đang tải danh sách nhân viên…
+                                    </div>
+                                ) : (
+                                    <Select
+                                        value={recipientId}
+                                        onValueChange={setRecipientId}
+                                    >
+                                        <SelectTrigger className="w-full h-10 rounded-xl bg-background text-xs sm:text-sm">
+                                            <SelectValue
+                                                placeholder={`Chọn nhân viên nhận thông báo (${filteredEmployees.length} nhân sự)`}
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {filteredEmployees.map((emp) => (
+                                                <SelectItem
+                                                    key={emp._id}
+                                                    value={emp._id}
+                                                >
+                                                    {emp.role === 'CHEF'
+                                                        ? '👨‍🍳 '
+                                                        : emp.role === 'CASHIER'
+                                                          ? '💳 '
+                                                          : '🍽️ '}
+                                                    {emp.name} (
+                                                    {getRoleNameInVietnamese(
+                                                        emp.role
+                                                    )}{' '}
+                                                    • {emp.email})
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Quick Template Pills */}
+                    <div className="min-w-0">
+                        <label className="text-sm lg:text-xs font-bold text-foreground lg:text-muted-foreground mb-2 lg:mb-1.5 flex items-center gap-1.5">
+                            <Sparkles
+                                size={14}
+                                className="text-primary shrink-0"
+                            />
+                            <span className="lg:hidden">Mẫu soạn nhanh</span>
+                            <span className="hidden lg:inline">
+                                Mẫu thông báo gợi ý nhanh:
+                            </span>
+                        </label>
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide lg:flex-wrap lg:overflow-visible lg:pb-0 lg:gap-1.5">
+                            {templates.map((t, idx) => (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => handleApplyTemplate(t)}
+                                    className="whitespace-nowrap shrink-0 rounded-full lg:rounded-lg text-xs lg:text-[11px] bg-card lg:bg-muted/50 hover:bg-primary/10 hover:border-primary/40 text-foreground px-3.5 py-1.5 lg:px-2.5 lg:py-1 border border-border/80 font-medium transition-colors cursor-pointer shadow-2xs lg:shadow-none"
+                                >
+                                    {t.title}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Section 2: Compose Content + CTA */}
+                    <div className="bg-card border border-border/80 shadow-xs rounded-2xl p-4 flex flex-col gap-3.5 lg:bg-transparent lg:border-0 lg:shadow-none lg:rounded-none lg:p-0 lg:flex-1 lg:justify-between">
+                        <div className="space-y-3.5">
+                            <div className="text-sm font-bold text-foreground lg:hidden">
+                                2. Soạn nội dung
                             </div>
 
                             {/* Title Input */}
                             <div>
                                 <label className="block text-xs font-bold text-foreground mb-1.5">
                                     Tiêu đề thông báo{' '}
-                                    <span className="text-red-500">*</span>
+                                    <span className="text-destructive">*</span>
                                 </label>
                                 <Input
                                     value={title}
@@ -464,21 +520,21 @@ export default function NotificationManagementPage() {
                             <div>
                                 <label className="block text-xs font-bold text-foreground mb-1.5">
                                     Nội dung chi tiết{' '}
-                                    <span className="text-red-500">*</span>
+                                    <span className="text-destructive">*</span>
                                 </label>
                                 <Textarea
                                     value={message}
                                     onChange={(e) => setMessage(e.target.value)}
                                     placeholder="Nhập nội dung thông điệp gửi tới các bộ phận hoặc nhân viên..."
-                                    rows={5}
-                                    className="text-xs sm:text-sm rounded-xl bg-background min-h-[120px]"
+                                    rows={4}
+                                    className="text-xs sm:text-sm rounded-xl bg-background min-h-[110px] sm:min-h-[120px]"
                                     required
                                 />
                             </div>
                         </div>
 
                         {/* Submit Button */}
-                        <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-3">
+                        <div className="pt-1 lg:pt-2.5 lg:border-t lg:border-border/60 flex items-center justify-between gap-3">
                             <span className="text-[11px] text-muted-foreground hidden sm:inline">
                                 Phát âm thanh chuông tức thời tới thiết bị nhân
                                 sự đang trực tuyến
@@ -486,34 +542,34 @@ export default function NotificationManagementPage() {
                             <Button
                                 type="submit"
                                 disabled={submitting}
-                                className="h-10 w-full sm:w-auto justify-center bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs sm:text-sm px-6 shadow-md shadow-orange-600/20 flex items-center gap-2 rounded-xl sm:ml-auto cursor-pointer"
+                                className="h-11 sm:h-10 w-full sm:w-auto justify-center bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm sm:text-sm px-6 shadow-sm flex items-center gap-2 rounded-xl sm:ml-auto cursor-pointer"
                             >
                                 <Send size={15} />
                                 {submitting
                                     ? 'Đang phát thông báo…'
-                                    : 'Gửi thông báo ngay'}
+                                    : 'Phát thông báo ngay'}
                             </Button>
                         </div>
-                    </form>
-                </Card>
+                    </div>
+                </form>
 
-                {/* Right: Live Preview & Sent History */}
-                <div className="lg:col-span-5 flex flex-col gap-2.5">
-                    {/* Live Preview */}
-                    <Card className="p-4 border-border/80 shadow-xs bg-card rounded-xl space-y-2.5">
+                {/* Right: Live Preview (desktop) & Sent History */}
+                <div className="lg:col-span-5 flex flex-col gap-3 lg:gap-2.5 min-w-0">
+                    {/* Live Preview (desktop sidebar) */}
+                    <Card className="hidden lg:block p-4 border-border/80 shadow-xs bg-card rounded-xl space-y-2.5">
                         <div className="flex items-center justify-between pb-2 border-b border-border/60">
                             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                                <Bell size={14} className="text-orange-500" />{' '}
-                                Xem trước trên máy nhân viên
+                                <Bell size={14} className="text-primary" /> Xem
+                                trước trên máy nhân viên
                             </span>
                             <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full font-semibold">
                                 Realtime
                             </span>
                         </div>
 
-                        <div className="p-3.5 rounded-xl border border-orange-500/30 bg-orange-500/5 space-y-1.5">
+                        <div className="p-3.5 rounded-xl border border-primary/30 bg-primary/5 space-y-1.5">
                             <div className="flex items-center justify-between">
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-orange-500/15 text-orange-600">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-primary/15 text-primary">
                                     📢 Quản lý
                                 </span>
                                 <span className="text-[10px] text-muted-foreground">
@@ -544,94 +600,115 @@ export default function NotificationManagementPage() {
                                               )?.label}
                                     </strong>
                                 </span>
-                                <span className="text-orange-600 font-semibold shrink-0">
+                                <span className="text-primary font-semibold shrink-0">
                                     Chưa đọc
                                 </span>
                             </div>
                         </div>
                     </Card>
 
-                    {/* History Card */}
-                    <Card className="p-4 border-border/80 shadow-xs bg-card rounded-xl flex-1 flex flex-col gap-2.5 min-h-[260px]">
-                        <div className="flex items-center justify-between pb-2 border-b border-border/60 shrink-0">
-                            <span className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                                <Clock size={14} className="text-orange-500" />{' '}
-                                Đã phát gần đây ({history.length})
+                    {/* History Section (stacked cards on mobile, Card on lg+) */}
+                    <div className="flex-1 flex flex-col gap-2.5 lg:p-4 lg:border lg:border-border/80 lg:shadow-xs lg:bg-card lg:rounded-xl lg:min-h-[260px]">
+                        <div className="flex items-center justify-between lg:pb-2 lg:border-b lg:border-border/60 shrink-0">
+                            <h2 className="text-sm font-bold text-foreground lg:hidden">
+                                Lịch sử đã gửi
+                                {history.length > 0 && (
+                                    <span className="text-muted-foreground font-semibold ml-1">
+                                        ({history.length})
+                                    </span>
+                                )}
+                            </h2>
+                            <span className="hidden lg:flex text-xs font-bold uppercase tracking-wider text-foreground items-center gap-1.5">
+                                <Clock size={14} className="text-primary" /> Đã
+                                phát gần đây ({history.length})
                             </span>
                             <button
                                 type="button"
                                 onClick={fetchHistory}
-                                className="p-1 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                aria-label="Làm mới lịch sử"
+                                className="p-1.5 lg:p-1 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                                 title="Làm mới lịch sử"
                             >
                                 <RefreshCw
-                                    size={13}
+                                    size={14}
                                     className={
-                                        loadingHistory ? 'animate-spin' : ''
+                                        loadingHistory
+                                            ? 'animate-spin text-primary'
+                                            : ''
                                     }
                                 />
                             </button>
                         </div>
 
-                        <div className="space-y-2 flex-1 max-h-[380px] overflow-y-auto pr-1 scrollbarCustom">
+                        <div className="space-y-2.5 lg:space-y-2 flex-1 lg:max-h-[380px] lg:overflow-y-auto lg:pr-1 lg:scrollbarCustom">
                             {loadingHistory ? (
-                                <div className="text-xs text-muted-foreground py-6 text-center">
+                                <div className="text-xs text-muted-foreground py-8 text-center bg-card rounded-2xl border border-border/80 lg:bg-transparent lg:border-0">
                                     Đang tải lịch sử…
                                 </div>
                             ) : history.length === 0 ? (
-                                <div className="text-xs text-muted-foreground py-8 text-center">
+                                <div className="text-xs text-muted-foreground py-8 text-center bg-card rounded-2xl border border-border/80 lg:bg-transparent lg:border-0">
                                     Chưa có thông báo nào được phát.
                                 </div>
                             ) : (
-                                history.map((item) => (
-                                    <div
-                                        key={item._id}
-                                        className="p-3 rounded-xl border border-border bg-background/40 hover:border-orange-500/30 transition-all space-y-1.5 text-xs"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="font-bold text-foreground truncate">
-                                                {item.title}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    setDeletingId(item._id)
-                                                }
-                                                className="text-muted-foreground hover:text-rose-500 p-1 rounded transition-colors cursor-pointer shrink-0"
-                                                title="Xóa thông báo"
-                                            >
-                                                <Trash2 size={13} />
-                                            </button>
-                                        </div>
+                                history.map((item) => {
+                                    const targetBadgeClass = item.recipient
+                                        ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                        : item.targetRole === 'CHEF'
+                                          ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                          : 'bg-primary/10 text-primary';
+                                    return (
+                                        <div
+                                            key={item._id}
+                                            className="p-3.5 lg:p-3 rounded-2xl lg:rounded-xl border border-border/80 bg-card lg:bg-background/40 shadow-xs lg:shadow-none hover:border-primary/40 transition-all space-y-2 lg:space-y-1.5 text-xs"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <span className="font-bold text-sm lg:text-xs text-foreground leading-snug line-clamp-2 lg:truncate">
+                                                    {item.title}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setDeletingId(item._id)
+                                                    }
+                                                    aria-label="Xóa thông báo"
+                                                    className="text-rose-500 lg:text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 p-1.5 lg:p-1 -mr-1 -mt-0.5 rounded-lg transition-colors cursor-pointer shrink-0"
+                                                    title="Xóa thông báo"
+                                                >
+                                                    <Trash2 size={15} />
+                                                </button>
+                                            </div>
 
-                                        <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
-                                            {item.message}
-                                        </p>
+                                            <p className="text-xs lg:text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
+                                                {item.message}
+                                            </p>
 
-                                        <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[10px] text-muted-foreground">
-                                            <span className="px-2 py-0.5 rounded-md bg-orange-500/10 text-orange-600 font-semibold">
-                                                {item.recipient
-                                                    ? `Gửi riêng: ${item.recipient.name || 'Nhân viên'}`
-                                                    : item.targetRole ===
-                                                        'ALL_STAFF'
-                                                      ? 'Toàn bộ nhân viên'
-                                                      : item.targetRole ===
-                                                          'CHEF'
-                                                        ? 'Bộ phận Bếp'
+                                            <div className="flex items-center justify-between gap-2 pt-2 lg:pt-1.5 border-t border-border/60 text-[11px] lg:text-[10px] text-muted-foreground">
+                                                <span
+                                                    className={`px-2.5 py-0.5 rounded-full lg:rounded-md font-semibold truncate max-w-[65%] ${targetBadgeClass}`}
+                                                >
+                                                    {item.recipient
+                                                        ? `Gửi riêng: ${item.recipient.name || 'Nhân viên'}`
                                                         : item.targetRole ===
-                                                            'STAFF'
-                                                          ? 'Phục vụ & Thu ngân'
-                                                          : 'Toàn hệ thống'}
-                                            </span>
-                                            <span>
-                                                {formatTime(item.createdAt)}
-                                            </span>
+                                                            'ALL_STAFF'
+                                                          ? 'Toàn bộ nhân viên'
+                                                          : item.targetRole ===
+                                                              'CHEF'
+                                                            ? 'Bộ phận Bếp'
+                                                            : item.targetRole ===
+                                                                'STAFF'
+                                                              ? 'Phục vụ & Thu ngân'
+                                                              : 'Toàn hệ thống'}
+                                                </span>
+                                                <span className="shrink-0">
+                                                    {formatTime(item.createdAt)}
+                                                </span>
+                                            </div>
                                         </div>
-                                    </div>
-                                ))
+                                    );
+                                })
                             )}
                         </div>
-                    </Card>
+                    </div>
                 </div>
             </div>
 

@@ -2,6 +2,14 @@ import React, { useState, useMemo, useEffect } from 'react';
 import Loading from '../components/Loading';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import {
     Plus,
     Check,
@@ -12,13 +20,90 @@ import {
     Crown,
     PlusCircle,
     LayoutGrid,
-    Wrench
+    Wrench,
+    Search,
+    X,
+    QrCode,
+    ChevronDown,
 } from 'lucide-react';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import ThermalReceiptModal from './ThermalReceiptModal';
 import StaffAddOrderModal from './StaffAddOrderModal';
 import toast from 'react-hot-toast';
+
+// Kiểm tra nhận diện bàn VIP (Bàn VIP màu tím, Bàn thường màu cam)
+const isVipTable = (tableNumber = '', type = '', location = '') => {
+    const num = String(tableNumber || '').toUpperCase().trim();
+    return (
+        num.startsWith('VIP') ||
+        String(type || '').toUpperCase() === 'VIP' ||
+        String(location || '').toLowerCase().includes('vip')
+    );
+};
+
+const isMaintenanceTable = (table) =>
+    table?.status === 'maintenance' || table?.isActive === false;
+
+const normalizeSearchText = (value = '') =>
+    String(value)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase()
+        .trim();
+
+const findOrderForTable = (orders, table) => {
+    const normalizedNum = table.tableNumber?.toUpperCase().trim();
+    return orders.find(
+        (o) =>
+            (o.tableNumber &&
+                o.tableNumber.toUpperCase().trim() === normalizedNum) ||
+            (o.tableId && String(o.tableId) === String(table._id))
+    );
+};
+
+const getMobileBadgeCode = (tableNumber = '') => {
+    const clean = String(tableNumber || '').toUpperCase().trim();
+    const vipMatch = clean.match(/^VIP[-_\s]?(\d+)$/);
+    if (vipMatch) return `V${vipMatch[1].padStart(2, '0')}`;
+    return clean;
+};
+
+const getMobileTableTitle = (table, isVip) => {
+    const num = String(table.tableNumber || '').trim();
+    if (isVip) {
+        const vipMatch = num.match(/^V(?:IP)?[-_\s]?0*(\d+)$/i);
+        if (vipMatch) return `Phòng VIP ${vipMatch[1]}`;
+    }
+    if (/^(bàn|phòng)\s/i.test(num)) return num;
+    return `Bàn ${num}`;
+};
+
+const formatOrderTime = (order) => {
+    const raw = order?.createdAt || order?.items?.[0]?.addedAt;
+    if (!raw) return '';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+};
+
+const getCustomerDisplayName = (order, table) => {
+    const name =
+        order?.customerName ||
+        order?.userId?.name ||
+        order?.customer?.name ||
+        order?.customerContact?.name ||
+        '';
+    if (String(name).trim()) return String(name).trim();
+    return table?.location?.trim() || 'Khách tại bàn';
+};
+
+const ITEM_STATUS_PRIORITY = { done: 0, cooking: 1, pending: 2, served: 3 };
 
 const ActiveTableOrders = ({
     tables = [],
@@ -34,33 +119,35 @@ const ActiveTableOrders = ({
     const [addModalTableNumber, setAddModalTableNumber] = useState('');
     const [endingOrderId, setEndingOrderId] = useState(null);
 
-    // 3 Tab lọc: Tất cả ('ALL'), Bàn đang sử dụng ('IN_USE'), Bàn trống ('AVAILABLE')
+    // Bộ lọc trạng thái: ALL | IN_USE | READY | COOKING | AVAILABLE | MAINTENANCE
     const [filterTab, setFilterTab] = useState('ALL');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [expandedTables, setExpandedTables] = useState({});
+
+    const toggleExpandTable = (tableKey) => {
+        setExpandedTables((prev) => ({ ...prev, [tableKey]: !prev[tableKey] }));
+    };
 
     // Tự động cuộn đến bàn cần phục vụ khi chuyển từ thông báo sang
     useEffect(() => {
         if (targetTable) {
+            const key = targetTable.toUpperCase().trim();
+            setExpandedTables((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
             const timer = setTimeout(() => {
-                const el = document.getElementById(
-                    `table-card-${targetTable.toUpperCase().trim()}`
-                );
-                if (el) {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const candidates = document.querySelectorAll('[data-table-card]');
+                const visibleEl =
+                    Array.from(candidates).find(
+                        (el) =>
+                            el.getAttribute('data-table-card') === key &&
+                            el.offsetParent !== null
+                    ) || document.getElementById(`table-card-${key}`);
+                if (visibleEl) {
+                    visibleEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 }
             }, 150);
             return () => clearTimeout(timer);
         }
     }, [targetTable, tables, orders]);
-
-    // Kiểm tra nhận diện bàn VIP (Bàn VIP màu tím, Bàn thường màu cam)
-    const isVipTable = (tableNumber = '', type = '', location = '') => {
-        const num = String(tableNumber || '').toUpperCase().trim();
-        return (
-            num.startsWith('VIP') ||
-            String(type || '').toUpperCase() === 'VIP' ||
-            String(location || '').toLowerCase().includes('vip')
-        );
-    };
 
     // Danh sách toàn bộ bàn trong nhà hàng (hợp nhất từ bảng tables và các đơn đang có)
     const allTables = useMemo(() => {
@@ -87,21 +174,11 @@ const ActiveTableOrders = ({
         });
     }, [tables, orders]);
 
-    const isMaintenanceTable = (table) =>
-        table?.status === 'maintenance' || table?.isActive === false;
-
-    const hasTableOrder = (t) =>
-        orders.some(
-            (o) =>
-                o.tableNumber?.toUpperCase().trim() === t.tableNumber?.toUpperCase().trim() ||
-                (o.tableId && String(o.tableId) === String(t._id))
-        );
-
     // Thống kê nhanh
     const totalTablesCount = allTables.length;
-    const occupiedTablesCount = allTables.filter((t) => hasTableOrder(t)).length;
+    const occupiedTablesCount = allTables.filter((t) => Boolean(findOrderForTable(orders, t))).length;
     const maintenanceTablesCount = allTables.filter(
-        (t) => !hasTableOrder(t) && isMaintenanceTable(t)
+        (t) => !findOrderForTable(orders, t) && isMaintenanceTable(t)
     ).length;
     const availableTablesCount = Math.max(
         0,
@@ -120,16 +197,78 @@ const ActiveTableOrders = ({
         }
 
         if (filterTab === 'IN_USE') {
-            return allTables.filter((t) => hasTableOrder(t));
+            return allTables.filter((t) => Boolean(findOrderForTable(orders, t)));
+        }
+        if (filterTab === 'READY') {
+            return allTables.filter((t) => {
+                const ord = findOrderForTable(orders, t);
+                return ord?.items?.some((i) => i.status === 'done');
+            });
+        }
+        if (filterTab === 'COOKING') {
+            return allTables.filter((t) => {
+                const ord = findOrderForTable(orders, t);
+                return ord?.items?.some(
+                    (i) => (i.status || 'pending') === 'pending' || i.status === 'cooking'
+                );
+            });
         }
         if (filterTab === 'AVAILABLE') {
-            return allTables.filter((t) => !hasTableOrder(t) && !isMaintenanceTable(t));
+            return allTables.filter((t) => !findOrderForTable(orders, t) && !isMaintenanceTable(t));
         }
         if (filterTab === 'MAINTENANCE') {
             return allTables.filter((t) => isMaintenanceTable(t));
         }
         return allTables;
     }, [allTables, orders, filterTab, targetTable]);
+
+    // Danh sách tối ưu cho mobile: hỗ trợ tìm kiếm số bàn / tên khách / tên món & ưu tiên bàn có đơn lên đầu
+    const mobileFilteredTables = useMemo(() => {
+        const keyword = normalizeSearchText(searchQuery);
+        const searched = keyword
+            ? filteredTables.filter((table) => {
+                  const ord = findOrderForTable(orders, table);
+                  const isVip = isVipTable(table.tableNumber, table.type, table.location);
+                  const haystack = normalizeSearchText(
+                      [
+                          table.tableNumber,
+                          getMobileBadgeCode(table.tableNumber),
+                          getMobileTableTitle(table, isVip),
+                          table.location,
+                          ord?.customerName,
+                          ord?.customerPhone,
+                          ord?.userId?.name,
+                          ord?.customer?.name,
+                          ord?.customerContact?.name,
+                          ...(ord?.items || []).map((it) => it.name),
+                      ]
+                          .filter(Boolean)
+                          .join(' ')
+                  );
+                  return haystack.includes(keyword);
+              })
+            : filteredTables;
+
+        const targetKey = targetTable?.toUpperCase().trim();
+        const getPriority = (table) => {
+            const key = table.tableNumber?.toUpperCase().trim();
+            if (targetKey && key === targetKey) return 0;
+            const ord = findOrderForTable(orders, table);
+            if (!ord) return isMaintenanceTable(table) ? 6 : 5;
+            if (ord.paymentRequest?.requested) return 1;
+            if (ord.items?.some((i) => i.status === 'done')) return 2;
+            if (
+                ord.items?.some(
+                    (i) => (i.status || 'pending') === 'pending' || i.status === 'cooking'
+                )
+            ) {
+                return 3;
+            }
+            return 4;
+        };
+
+        return [...searched].sort((a, b) => getPriority(a) - getPriority(b));
+    }, [filteredTables, orders, searchQuery, targetTable]);
 
     if (loading && allTables.length === 0) {
         return <Loading />;
@@ -250,6 +389,7 @@ const ActiveTableOrders = ({
                         onClick={() => {
                             if (onClearTargetTable) onClearTargetTable();
                             setFilterTab('ALL');
+                            setSearchQuery('');
                         }}
                         className="text-xs font-bold h-9 px-3.5 rounded-xl border-border hover:bg-muted cursor-pointer shrink-0"
                     >
@@ -258,8 +398,528 @@ const ActiveTableOrders = ({
                 </div>
             )}
 
-            {/* Thanh Tab lọc duy nhất gồm 3 tab đồng bộ chuẩn CategoryPage */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border/80 p-3.5 sm:p-4 rounded-xl shadow-xs">
+            {/* Mobile POS Search, Status Filter & Order Cards (< md) */}
+            <div className="md:hidden space-y-3">
+                <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Tìm số bàn, tên khách..."
+                            aria-label="Tìm số bàn, tên khách"
+                            className="h-10 w-full pl-9 pr-8 text-xs sm:text-sm bg-card border-border/80 rounded-xl shadow-xs"
+                        />
+                        {searchQuery && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchQuery('')}
+                                aria-label="Xóa từ khóa tìm kiếm"
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                    </div>
+
+                    <Select
+                        value={filterTab}
+                        onValueChange={(val) => {
+                            if (targetTable && onClearTargetTable) onClearTargetTable();
+                            setFilterTab(val);
+                        }}
+                    >
+                        <SelectTrigger
+                            aria-label="Lọc theo trạng thái đơn bàn"
+                            className="w-[115px] sm:w-44 h-10 text-xs sm:text-sm font-medium bg-card border-border/80 rounded-xl shadow-xs shrink-0"
+                        >
+                            <SelectValue placeholder="Tất cả" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="ALL" className="text-xs sm:text-sm">
+                                Tất cả
+                            </SelectItem>
+                            <SelectItem value="READY" className="text-xs sm:text-sm">
+                                Món xong
+                            </SelectItem>
+                            <SelectItem value="COOKING" className="text-xs sm:text-sm">
+                                Đang nấu
+                            </SelectItem>
+                            <SelectItem value="IN_USE" className="text-xs sm:text-sm">
+                                Đang phục vụ
+                            </SelectItem>
+                            <SelectItem value="AVAILABLE" className="text-xs sm:text-sm">
+                                Bàn trống
+                            </SelectItem>
+                            {maintenanceTablesCount > 0 && (
+                                <SelectItem value="MAINTENANCE" className="text-xs sm:text-sm">
+                                    Bảo trì
+                                </SelectItem>
+                            )}
+                        </SelectContent>
+                    </Select>
+                </div>
+
+                {mobileFilteredTables.length === 0 ? (
+                    <div className="rounded-2xl border border-border/80 bg-card p-6 text-center shadow-xs">
+                        <Utensils className="mx-auto h-9 w-9 text-muted-foreground/30 mb-2" />
+                        <p className="text-sm font-bold text-foreground">
+                            {searchQuery
+                                ? 'Không tìm thấy bàn hoặc khách hàng phù hợp'
+                                : filterTab === 'READY'
+                                ? 'Chưa có bàn nào có món nấu xong'
+                                : filterTab === 'COOKING'
+                                ? 'Hiện không có bàn nào đang chờ nấu'
+                                : filterTab === 'IN_USE'
+                                ? 'Hiện tại không có bàn nào đang phục vụ'
+                                : filterTab === 'AVAILABLE'
+                                ? 'Hiện tại tất cả các bàn đều đang có khách'
+                                : 'Chưa có dữ liệu bàn ăn trong hệ thống'}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
+                            {searchQuery || filterTab !== 'ALL'
+                                ? 'Thử xóa từ khóa hoặc chuyển bộ lọc sang Tất cả.'
+                                : 'Vui lòng kiểm tra lại cấu hình sơ đồ bàn.'}
+                        </p>
+                        {(searchQuery || filterTab !== 'ALL' || targetTable) && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                    if (targetTable && onClearTargetTable) onClearTargetTable();
+                                    setFilterTab('ALL');
+                                    setSearchQuery('');
+                                }}
+                                className="mt-3 h-9 px-3.5 text-xs font-semibold rounded-xl cursor-pointer"
+                            >
+                                Xem tất cả các bàn
+                            </Button>
+                        )}
+                    </div>
+                ) : (
+                    <div className="space-y-3">
+                        {mobileFilteredTables.map((table) => {
+                            const tableKey = table.tableNumber?.toUpperCase().trim() || '';
+                            const isVip = isVipTable(table.tableNumber, table.type, table.location);
+                            const isTarget = Boolean(
+                                targetTable && tableKey === targetTable.toUpperCase().trim()
+                            );
+                            const activeOrder = findOrderForTable(orders, table);
+                            const hasOrder = Boolean(activeOrder);
+                            const isMaintenance = isMaintenanceTable(table);
+                            const badgeCode = getMobileBadgeCode(table.tableNumber);
+                            const badgeSizeClass =
+                                badgeCode.length <= 3
+                                    ? 'text-sm'
+                                    : badgeCode.length <= 5
+                                    ? 'text-xs'
+                                    : 'text-[11px]';
+                            const displayName = getMobileTableTitle(table, isVip);
+
+                            if (!hasOrder) {
+                                return (
+                                    <div
+                                        key={table._id || table.tableNumber}
+                                        data-table-card={tableKey}
+                                        className={`rounded-2xl border border-border/80 bg-card p-3.5 sm:p-5 shadow-xs flex items-center justify-between gap-2.5 ${
+                                            isMaintenance ? 'opacity-75' : ''
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                            <div
+                                                className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold shrink-0 tracking-tight bg-muted text-muted-foreground ${badgeSizeClass}`}
+                                            >
+                                                {badgeCode}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="font-bold text-[15px] text-foreground truncate leading-snug">
+                                                    {displayName}
+                                                </div>
+                                                <p className="text-xs text-muted-foreground truncate mt-0.5 leading-snug">
+                                                    {table.capacity || 4} chỗ ·{' '}
+                                                    {table.location || (isVip ? 'Phòng VIP' : 'Tầng 1')}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {isMaintenance ? (
+                                            <span className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-muted text-muted-foreground border border-border whitespace-nowrap">
+                                                <Wrench className="w-3 h-3 shrink-0" />
+                                                Bảo trì
+                                            </span>
+                                        ) : (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => handleOpenAddFood(table)}
+                                                className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold border-primary/35 text-primary hover:bg-primary/10 shrink-0 gap-1.5 cursor-pointer"
+                                            >
+                                                <Plus className="w-3.5 h-3.5 shrink-0" />
+                                                <span>Đặt món</span>
+                                            </Button>
+                                        )}
+                                    </div>
+                                );
+                            }
+
+                            const isEndingBusy = endingOrderId === activeOrder._id;
+                            const items = activeOrder.items || [];
+                            const itemsCount = items.length;
+                            const readyDishesCount = items.filter((i) => i.status === 'done').length;
+                            const allDishesServed =
+                                itemsCount > 0 && items.every((i) => i.status === 'served');
+                            const isWaitingPayment =
+                                activeOrder.status === 'ending' && allDishesServed;
+                            const isCustomerRequestedPayment = Boolean(
+                                activeOrder.paymentRequest?.requested
+                            );
+                            const isExpanded = Boolean(expandedTables[tableKey]);
+                            const orderTime = formatOrderTime(activeOrder);
+                            const customerLabel = getCustomerDisplayName(activeOrder, table);
+
+                            const activeKitchenItems = items
+                                .filter((i) => (i.status || 'pending') !== 'served')
+                                .sort(
+                                    (a, b) =>
+                                        (ITEM_STATUS_PRIORITY[a.status || 'pending'] ?? 9) -
+                                        (ITEM_STATUS_PRIORITY[b.status || 'pending'] ?? 9)
+                                );
+                            const previewItems = activeKitchenItems.slice(0, 3);
+                            const extraPreviewCount = Math.max(
+                                0,
+                                activeKitchenItems.length - previewItems.length
+                            );
+
+                            const rawSubTotal = activeOrder.subTotal || activeOrder.total || 0;
+                            const voucherDisc = activeOrder.voucherDiscount || 0;
+                            const depositDisc = activeOrder.depositAmount || 0;
+                            const netPayable = Math.max(
+                                0,
+                                rawSubTotal - voucherDisc - depositDisc
+                            );
+
+                            const statusPill = isCustomerRequestedPayment
+                                ? {
+                                      label: 'Yêu cầu TT',
+                                      className:
+                                          'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 animate-pulse',
+                                  }
+                                : readyDishesCount > 0
+                                ? {
+                                      label: `${readyDishesCount} món xong`,
+                                      className:
+                                          'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+                                  }
+                                : isWaitingPayment
+                                ? {
+                                      label: 'Chờ thanh toán',
+                                      className:
+                                          'bg-primary/15 text-primary border-primary/30',
+                                  }
+                                : {
+                                      label: 'Đang phục vụ',
+                                      className:
+                                          'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
+                                  };
+
+                            return (
+                                <div
+                                    key={table._id || table.tableNumber}
+                                    data-table-card={tableKey}
+                                    className={`rounded-2xl border bg-card p-3.5 sm:p-5 shadow-xs transition-all ${
+                                        isTarget
+                                            ? 'border-primary ring-2 ring-primary/40 shadow-md'
+                                            : isCustomerRequestedPayment
+                                            ? 'border-rose-500/70 ring-1 ring-rose-500/30 shadow-sm'
+                                            : 'border-border/80'
+                                    }`}
+                                >
+                                    {/* Top Header Row */}
+                                    <div className="flex items-start justify-between gap-2.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleExpandTable(tableKey)}
+                                            aria-expanded={isExpanded}
+                                            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                                        >
+                                            <span
+                                                className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold shrink-0 tracking-tight ${badgeSizeClass} ${
+                                                    readyDishesCount > 0 ||
+                                                    isCustomerRequestedPayment
+                                                        ? 'bg-primary text-primary-foreground shadow-xs'
+                                                        : 'bg-primary/10 text-primary'
+                                                }`}
+                                            >
+                                                {badgeCode}
+                                            </span>
+                                            <span className="min-w-0 flex-1 block">
+                                                <span className="flex items-center gap-1 min-w-0">
+                                                    <span className="font-bold text-[15px] text-foreground truncate leading-snug">
+                                                        {displayName}
+                                                    </span>
+                                                    <span className="text-foreground/60 font-bold shrink-0">
+                                                        ·
+                                                    </span>
+                                                    <span className="font-bold text-[15px] text-foreground shrink-0 whitespace-nowrap">
+                                                        {itemsCount} món
+                                                    </span>
+                                                    <ChevronDown
+                                                        className={`w-3.5 h-3.5 text-muted-foreground/70 shrink-0 transition-transform ${
+                                                            isExpanded ? 'rotate-180' : ''
+                                                        }`}
+                                                    />
+                                                </span>
+                                                <span className="block text-xs text-muted-foreground truncate mt-0.5 leading-snug">
+                                                    {orderTime ? `${orderTime} · ` : ''}
+                                                    {customerLabel}
+                                                </span>
+                                            </span>
+                                        </button>
+
+                                        <span
+                                            className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border whitespace-nowrap mt-0.5 ${statusPill.className}`}
+                                        >
+                                            {statusPill.label}
+                                        </span>
+                                    </div>
+
+                                    {/* Customer payment request strip */}
+                                    {isCustomerRequestedPayment && (
+                                        <div className="mt-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+                                            <span className="truncate">
+                                                Khách yêu cầu thanh toán
+                                                {activeOrder.paymentRequest?.preference === 'cash'
+                                                    ? ' (Tiền mặt)'
+                                                    : activeOrder.paymentRequest?.preference ===
+                                                      'qr'
+                                                    ? ' (VietQR)'
+                                                    : ''}
+                                            </span>
+                                            <span className="shrink-0 font-bold">Mang bill</span>
+                                        </div>
+                                    )}
+
+                                    {/* Collapsed Highlighted Dish Preview Strip */}
+                                    {!isExpanded && previewItems.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleExpandTable(tableKey)}
+                                            className="w-full text-left mt-2.5 bg-primary/5 hover:bg-primary/10 transition-colors rounded-xl px-3 py-2 space-y-1.5 cursor-pointer"
+                                        >
+                                            {previewItems.map((item, idx) => {
+                                                const itemStatus = item.status || 'pending';
+                                                return (
+                                                    <span
+                                                        key={item._id || idx}
+                                                        className="flex items-center justify-between gap-2 text-xs"
+                                                    >
+                                                        <span className="min-w-0 flex-1 truncate text-foreground">
+                                                            <span className="font-bold tabular-nums">
+                                                                {item.quantity}x
+                                                            </span>{' '}
+                                                            <span className="font-medium">
+                                                                {item.name}
+                                                            </span>
+                                                        </span>
+                                                        <span
+                                                            className={`shrink-0 inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${
+                                                                itemStatus === 'done'
+                                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                                    : itemStatus === 'cooking'
+                                                                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                                                    : 'bg-muted text-muted-foreground'
+                                                            }`}
+                                                        >
+                                                            {itemStatus === 'done'
+                                                                ? 'Sẵn sàng'
+                                                                : itemStatus === 'cooking'
+                                                                ? 'Đang nấu'
+                                                                : 'Chờ nấu'}
+                                                        </span>
+                                                    </span>
+                                                );
+                                            })}
+                                            {extraPreviewCount > 0 && (
+                                                <span className="block pt-0.5 text-[11px] font-medium text-primary">
+                                                    +{extraPreviewCount} món khác · Chạm để xem chi tiết
+                                                </span>
+                                            )}
+                                        </button>
+                                    )}
+
+                                    {/* Expanded Full Dish List & Waiter Controls */}
+                                    {isExpanded && (
+                                        <div className="mt-2.5 bg-primary/5 rounded-xl p-3 space-y-2.5">
+                                            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/60">
+                                                <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                                                    Chi tiết món ({itemsCount})
+                                                </span>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    disabled={isMaintenance}
+                                                    onClick={() => handleOpenAddFood(table)}
+                                                    className="h-7 px-2.5 has-[>svg]:px-2.5 rounded-lg text-[11px] font-semibold border-primary/35 text-primary hover:bg-primary/10 bg-card gap-1 cursor-pointer"
+                                                >
+                                                    <Plus className="w-3 h-3 shrink-0" />
+                                                    <span>
+                                                        {isMaintenance ? 'Bảo trì' : 'Thêm món'}
+                                                    </span>
+                                                </Button>
+                                            </div>
+
+                                            <ul className="divide-y divide-border/50">
+                                                {items.map((item, idx) => {
+                                                    const itemStatus = item.status || 'pending';
+                                                    return (
+                                                        <li
+                                                            key={item._id || idx}
+                                                            className="py-2 first:pt-0 last:pb-0 space-y-1"
+                                                        >
+                                                            <div className="flex items-start justify-between gap-2 text-xs">
+                                                                <div className="min-w-0 flex-1 text-foreground">
+                                                                    <span className="font-bold tabular-nums">
+                                                                        {item.quantity}x
+                                                                    </span>{' '}
+                                                                    <span className="font-semibold">
+                                                                        {item.name}
+                                                                    </span>
+                                                                    {item.notes && (
+                                                                        <p className="text-[11px] text-amber-700 dark:text-amber-400 italic mt-0.5">
+                                                                            Ghi chú: {item.notes}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                                <span className="font-bold text-foreground tabular-nums whitespace-nowrap shrink-0">
+                                                                    {(
+                                                                        item.price * item.quantity
+                                                                    ).toLocaleString('vi-VN')}
+                                                                    đ
+                                                                </span>
+                                                            </div>
+
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span
+                                                                    className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                                                                        itemStatus === 'done'
+                                                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                                            : itemStatus ===
+                                                                              'cooking'
+                                                                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                                                            : itemStatus ===
+                                                                              'pending'
+                                                                            ? 'bg-muted text-muted-foreground'
+                                                                            : 'bg-muted/70 text-muted-foreground font-medium'
+                                                                    }`}
+                                                                >
+                                                                    {itemStatus === 'done'
+                                                                        ? 'Sẵn sàng'
+                                                                        : itemStatus === 'cooking'
+                                                                        ? 'Đang nấu'
+                                                                        : itemStatus === 'pending'
+                                                                        ? 'Chờ nấu'
+                                                                        : 'Đã phục vụ'}
+                                                                </span>
+
+                                                                {itemStatus === 'done' && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            handleMarkServed(
+                                                                                activeOrder._id,
+                                                                                item._id
+                                                                            )
+                                                                        }
+                                                                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer"
+                                                                    >
+                                                                        <Check className="w-3 h-3 shrink-0" />
+                                                                        Bưng món
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </li>
+                                                    );
+                                                })}
+                                            </ul>
+
+                                            {(voucherDisc > 0 || depositDisc > 0) && (
+                                                <div className="border-t border-border/60 pt-2 space-y-0.5 text-[11px] text-muted-foreground">
+                                                    {voucherDisc > 0 && (
+                                                        <div className="flex items-center justify-between">
+                                                            <span>Voucher giảm giá</span>
+                                                            <span className="font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+                                                                -{voucherDisc.toLocaleString('vi-VN')}đ
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    {depositDisc > 0 && (
+                                                        <div className="flex items-center justify-between">
+                                                            <span>Trừ cọc đặt bàn</span>
+                                                            <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                                                                -{depositDisc.toLocaleString('vi-VN')}đ
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Bottom Total & Actions Row */}
+                                    <div className="border-t border-border/60 pt-2.5 mt-2.5 flex items-center justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="text-[11px] text-muted-foreground leading-tight">
+                                                Tạm tính
+                                            </div>
+                                            <div className="text-base font-extrabold text-primary tabular-nums leading-tight mt-0.5 truncate">
+                                                {netPayable.toLocaleString('vi-VN')}đ
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={isEndingBusy}
+                                                onClick={() => handlePrintBill(activeOrder)}
+                                                className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold gap-1.5 bg-card cursor-pointer"
+                                            >
+                                                <Printer className="w-3.5 h-3.5 shrink-0" />
+                                                <span>In bill</span>
+                                            </Button>
+
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                disabled={isEndingBusy}
+                                                onClick={() => handlePrintBill(activeOrder)}
+                                                className={`h-9 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs font-bold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer ${
+                                                    isCustomerRequestedPayment
+                                                        ? 'ring-2 ring-rose-500/60'
+                                                        : ''
+                                                }`}
+                                            >
+                                                <QrCode className="w-3.5 h-3.5 shrink-0" />
+                                                <span>
+                                                    {isEndingBusy ? 'Đang mở…' : 'Thu tiền'}
+                                                </span>
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+
+            {/* Thanh Tab lọc duy nhất gồm 3 tab đồng bộ chuẩn CategoryPage (Desktop >= md) */}
+            <div className="hidden md:flex md:items-center justify-between gap-3 bg-card border border-border/80 p-3.5 sm:p-4 rounded-xl shadow-xs">
                 <div className="inline-flex items-center gap-1 bg-muted p-1 rounded-xl border border-border/60 overflow-x-auto max-w-full touch-scroll scrollbar-hide min-h-11">
                     {/* Tab 1: Tất cả */}
                     <button
@@ -337,8 +997,8 @@ const ActiveTableOrders = ({
                 </div>
             </div>
 
-            {/* Grid hiển thị danh sách bàn theo Tab đang chọn */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
+            {/* Grid hiển thị danh sách bàn theo Tab đang chọn (Desktop >= md) */}
+            <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
                 {filteredTables.length === 0 ? (
                     <div className="col-span-full text-center py-12 px-4 bg-card border border-border/80 rounded-xl">
                         <Utensils className="mx-auto h-10 w-10 text-muted-foreground/30 mb-2" />
@@ -372,13 +1032,7 @@ const ActiveTableOrders = ({
                     filteredTables.map((table) => {
                         const isVip = isVipTable(table.tableNumber, table.type, table.location);
                         const isTarget = targetTable && table.tableNumber?.toUpperCase().trim() === targetTable.toUpperCase().trim();
-                        const activeOrder = orders.find(
-                            (o) =>
-                                (o.tableNumber &&
-                                    o.tableNumber.toUpperCase().trim() ===
-                                        table.tableNumber.toUpperCase().trim()) ||
-                                (o.tableId && String(o.tableId) === String(table._id))
-                        );
+                        const activeOrder = findOrderForTable(orders, table);
 
                         const hasOrder = Boolean(activeOrder);
                         const isMaintenance = isMaintenanceTable(table);
@@ -397,6 +1051,7 @@ const ActiveTableOrders = ({
                             <div
                                 key={table._id || table.tableNumber}
                                 id={`table-card-${table.tableNumber?.toUpperCase().trim()}`}
+                                data-table-card={table.tableNumber?.toUpperCase().trim()}
                                 className={`bg-card rounded-2xl shadow-sm overflow-hidden border transition-all flex flex-col justify-between ${
                                         isTarget
                                             ? 'ring-4 ring-orange-500 shadow-2xl scale-[1.01]'

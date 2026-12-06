@@ -60,6 +60,14 @@ export default function UserManagementPage() {
     const [statusModalOpen, setStatusModalOpen] = useState(false);
     const [selectedUserForStatus, setSelectedUserForStatus] = useState(null);
     const [updatingStatus, setUpdatingStatus] = useState(false);
+    const [failedAvatars, setFailedAvatars] = useState({});
+
+    const getInitials = (name = '') => {
+        const parts = String(name).trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) return 'KH';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    };
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -159,18 +167,28 @@ export default function UserManagementPage() {
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
             {/* Header */}
-            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card rounded-xl border border-border/80 shadow-xs">
-                <div className="flex items-center gap-3">
-                    <div className="p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
-                        <Users className="w-6 h-6" />
+            <Card className="p-4 sm:p-6 flex flex-row justify-between items-center gap-3 sm:gap-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs">
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
+                        <Users className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Quản lý tài khoản khách hàng
+                    <div className="min-w-0">
+                        <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
+                            <span className="sm:hidden">
+                                Tài khoản khách hàng
+                            </span>
+                            <span className="hidden sm:inline">
+                                Quản lý tài khoản khách hàng
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Xem danh sách, tìm kiếm và kiểm soát khóa/mở khóa
-                            tài khoản khách hàng trên hệ thống
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                Tìm kiếm và kiểm soát khóa/mở khóa tài khoản.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Xem danh sách, tìm kiếm và kiểm soát khóa/mở
+                                khóa tài khoản khách hàng trên hệ thống
+                            </span>
                         </p>
                     </div>
                 </div>
@@ -179,70 +197,71 @@ export default function UserManagementPage() {
                     variant="outline"
                     onClick={fetchUsers}
                     disabled={loading}
-                    className="h-10 px-3.5 w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
+                    aria-label="Làm mới danh sách tài khoản khách hàng"
+                    className="w-10 h-10 p-0 has-[>svg]:px-0 sm:w-auto sm:h-10 sm:px-3.5 sm:has-[>svg]:px-3.5 flex items-center justify-center gap-2 rounded-xl text-xs sm:text-sm font-medium shrink-0 cursor-pointer"
                 >
                     <RefreshCw
-                        className={`w-3.5 h-3.5 ${
+                        className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${
                             loading ? 'animate-spin text-primary' : ''
                         }`}
                     />
-                    Làm mới
+                    <span className="hidden sm:inline">Làm mới</span>
                 </Button>
             </Card>
 
             {/* Quick Stats Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-                        <Users className="w-4 h-4 sm:w-5 sm:h-5" />
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="p-3.5 sm:p-4 rounded-2xl sm:rounded-xl bg-card border border-border/80 shadow-xs flex sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                        <Users className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0 w-full">
-                        <div className="text-lg sm:text-2xl font-bold text-foreground leading-tight">
+                    <div className="min-w-0 w-full flex flex-col-reverse sm:flex-col gap-1 sm:gap-0.5">
+                        <div className="text-2xl font-bold text-foreground leading-tight">
                             {stats.totalAll}
                         </div>
-                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
+                        <div className="text-xs text-muted-foreground font-medium sm:font-normal leading-snug">
                             Tổng khách hàng
                         </div>
                     </div>
                 </div>
 
-                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
-                        <UserCheck className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="p-3.5 sm:p-4 rounded-2xl sm:rounded-xl bg-card border border-border/80 shadow-xs flex sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                        <UserCheck className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0 w-full">
-                        <div className="text-lg sm:text-2xl font-bold text-blue-600 dark:text-blue-400 leading-tight">
+                    <div className="min-w-0 w-full flex flex-col-reverse sm:flex-col gap-1 sm:gap-0.5">
+                        <div className="text-2xl font-bold text-primary leading-tight">
                             {stats.totalVerified ?? 0}
                         </div>
-                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
+                        <div className="text-xs text-muted-foreground font-medium sm:font-normal leading-snug">
                             Đã xác thực Email
                         </div>
                     </div>
                 </div>
 
-                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="p-3.5 sm:p-4 rounded-2xl sm:rounded-xl bg-card border border-border/80 shadow-xs flex sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <CheckCircle className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0 w-full">
-                        <div className="text-lg sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 leading-tight">
+                    <div className="min-w-0 w-full flex flex-col-reverse sm:flex-col gap-1 sm:gap-0.5">
+                        <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 leading-tight">
                             {stats.totalActive}
                         </div>
-                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
+                        <div className="text-xs text-muted-foreground font-medium sm:font-normal leading-snug">
                             Hoạt động
                         </div>
                     </div>
                 </div>
 
-                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
-                        <UserX className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="p-3.5 sm:p-4 rounded-2xl sm:rounded-xl bg-card border border-border/80 shadow-xs flex sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
+                        <UserX className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0 w-full">
-                        <div className="text-lg sm:text-2xl font-bold text-rose-600 dark:text-rose-400 leading-tight">
+                    <div className="min-w-0 w-full flex flex-col-reverse sm:flex-col gap-1 sm:gap-0.5">
+                        <div className="text-2xl font-bold text-rose-600 dark:text-rose-400 leading-tight">
                             {stats.totalSuspended}
                         </div>
-                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
+                        <div className="text-xs text-muted-foreground font-medium sm:font-normal leading-snug">
                             Bị khóa
                         </div>
                     </div>
@@ -250,20 +269,20 @@ export default function UserManagementPage() {
             </div>
 
             {/* Search and Status Filter Bar */}
-            <div className="p-3.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-                <div className="relative flex-1 min-w-0">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-                    <Input
-                        type="text"
-                        placeholder="Tìm kiếm nhanh theo Họ tên, Email hoặc Số điện thoại..."
-                        value={searchInput}
-                        onChange={(e) => setSearchInput(e.target.value)}
-                        className="pl-10 h-10 rounded-xl text-xs sm:text-sm bg-background"
-                    />
-                </div>
+            <div className="flex flex-col md:flex-row gap-2 md:gap-3 md:p-4 md:bg-card md:rounded-xl md:border md:border-border/80 md:shadow-xs md:items-center md:justify-between">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <div className="relative flex-1 min-w-0">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                        <Input
+                            type="text"
+                            placeholder="Tìm tên, email, SĐT..."
+                            value={searchInput}
+                            onChange={(e) => setSearchInput(e.target.value)}
+                            className="pl-9 sm:pl-10 h-10 rounded-xl text-xs sm:text-sm bg-card md:bg-background border-border/80 shadow-xs md:shadow-none"
+                        />
+                    </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                    <div className="w-full sm:w-48">
+                    <div className="w-[115px] sm:w-44 shrink-0">
                         <Select
                             value={statusFilter}
                             onValueChange={(val) => {
@@ -271,13 +290,14 @@ export default function UserManagementPage() {
                                 setPage(1);
                             }}
                         >
-                            <SelectTrigger className="w-full h-10 text-xs sm:text-sm rounded-xl bg-background">
-                                <SelectValue placeholder="Lọc trạng thái" />
+                            <SelectTrigger
+                                aria-label="Lọc trạng thái tài khoản"
+                                className="w-full h-10 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-card md:bg-background border-border/80 shadow-xs md:shadow-none"
+                            >
+                                <SelectValue placeholder="Tất cả" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="ALL">
-                                    Tất cả trạng thái
-                                </SelectItem>
+                                <SelectItem value="ALL">Tất cả</SelectItem>
                                 <SelectItem value="Active">
                                     Hoạt động
                                 </SelectItem>
@@ -287,26 +307,143 @@ export default function UserManagementPage() {
                             </SelectContent>
                         </Select>
                     </div>
-
-                    {hasActiveFilters && (
-                        <Button
-                            variant="outline"
-                            onClick={() => {
-                                setSearchInput('');
-                                setDebouncedSearch('');
-                                setStatusFilter('ALL');
-                                setPage(1);
-                            }}
-                            className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
-                        >
-                            Đặt lại
-                        </Button>
-                    )}
                 </div>
+
+                {hasActiveFilters && (
+                    <Button
+                        variant="outline"
+                        onClick={() => {
+                            setSearchInput('');
+                            setDebouncedSearch('');
+                            setStatusFilter('ALL');
+                            setPage(1);
+                        }}
+                        className="h-9 md:h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium self-end md:self-auto shrink-0 cursor-pointer"
+                    >
+                        Đặt lại
+                    </Button>
+                )}
             </div>
 
-            {/* Customer Accounts Table */}
-            <div className="bg-card rounded-xl border border-border/80 shadow-xs overflow-hidden">
+            {/* Mobile Customer Cards */}
+            <div className="md:hidden space-y-3">
+                {loading ? (
+                    <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-10 text-center text-muted-foreground">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
+                        <span className="text-xs">
+                            Đang tải danh sách tài khoản khách hàng...
+                        </span>
+                    </div>
+                ) : users.length === 0 ? (
+                    <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-10 text-center text-muted-foreground">
+                        <Users className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
+                        <p className="text-sm font-semibold text-foreground">
+                            Không tìm thấy tài khoản khách hàng phù hợp
+                        </p>
+                        <p className="text-xs mt-1">
+                            Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái
+                        </p>
+                    </div>
+                ) : (
+                    users.map((u) => {
+                        const isLocked = u.status !== 'Active';
+                        const showImage =
+                            Boolean(u.avatar) && !failedAvatars[u._id];
+
+                        return (
+                            <div
+                                key={u._id}
+                                className="bg-card rounded-2xl border border-border/80 shadow-xs p-3.5"
+                            >
+                                {/* Top row */}
+                                <div className="flex items-start justify-between gap-2.5">
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        {showImage ? (
+                                            <img
+                                                src={u.avatar}
+                                                alt={u.name}
+                                                className="w-10 h-10 rounded-full object-cover border border-border/80 shrink-0"
+                                                onError={() =>
+                                                    setFailedAvatars(
+                                                        (prev) => ({
+                                                            ...prev,
+                                                            [u._id]: true,
+                                                        })
+                                                    )
+                                                }
+                                            />
+                                        ) : (
+                                            <div className="w-10 h-10 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center text-xs font-bold shrink-0">
+                                                {getInitials(u.name)}
+                                            </div>
+                                        )}
+                                        <div className="min-w-0 flex-1">
+                                            <div className="font-bold text-sm text-foreground truncate">
+                                                {u.name}
+                                            </div>
+                                            <div
+                                                className="text-xs text-muted-foreground truncate mt-0.5"
+                                                title={u.email}
+                                            >
+                                                {u.email}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <span
+                                        className={`shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                                            isLocked
+                                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                        }`}
+                                    >
+                                        {isLocked ? 'Bị khóa' : 'Hoạt động'}
+                                    </span>
+                                </div>
+
+                                {/* Divider + bottom row */}
+                                <div className="border-t border-border/60 pt-2.5 mt-2.5 flex items-center justify-between gap-2">
+                                    <span
+                                        className={`text-xs truncate min-w-0 ${
+                                            u.mobile
+                                                ? 'font-medium text-foreground/80'
+                                                : 'text-muted-foreground italic'
+                                        }`}
+                                    >
+                                        {u.mobile || 'Chưa có SĐT'}
+                                    </span>
+
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => openStatusModal(u)}
+                                        className={`h-8 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                                            isLocked
+                                                ? 'border-emerald-500/50 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-300'
+                                                : 'border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-300'
+                                        }`}
+                                    >
+                                        {isLocked ? (
+                                            <>
+                                                <Unlock className="w-3.5 h-3.5" />
+                                                <span>Mở khóa</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Lock className="w-3.5 h-3.5" />
+                                                <span>Khóa</span>
+                                            </>
+                                        )}
+                                    </Button>
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* Customer Accounts Table (Desktop) */}
+            <div className="hidden md:block bg-card rounded-xl border border-border/80 shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs sm:text-sm">
                         <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[11px] font-bold">
@@ -499,46 +636,42 @@ export default function UserManagementPage() {
                         </tbody>
                     </table>
                 </div>
-
-                {/* Pagination */}
-                {totalPages > 1 && (
-                    <div className="p-4 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-                        <div>
-                            Trang {page} / {totalPages}
-                        </div>
-                        <div className="flex gap-2">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={page <= 1 || loading}
-                                onClick={() =>
-                                    setPage((p) => Math.max(1, p - 1))
-                                }
-                                className="h-8 text-xs"
-                            >
-                                Trước
-                            </Button>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={page >= totalPages || loading}
-                                onClick={() =>
-                                    setPage((p) =>
-                                        Math.min(totalPages, p + 1)
-                                    )
-                                }
-                                className="h-8 text-xs"
-                            >
-                                Sau
-                            </Button>
-                        </div>
-                    </div>
-                )}
             </div>
+
+            {/* Pagination (Mobile & Desktop) */}
+            {totalPages > 1 && (
+                <div className="p-3.5 sm:p-4 bg-card rounded-2xl md:rounded-xl border border-border/80 shadow-xs flex items-center justify-between text-xs text-muted-foreground">
+                    <div>
+                        Trang {page} / {totalPages}
+                    </div>
+                    <div className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={page <= 1 || loading}
+                            onClick={() => setPage((p) => Math.max(1, p - 1))}
+                            className="h-8 text-xs rounded-lg cursor-pointer"
+                        >
+                            Trước
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={page >= totalPages || loading}
+                            onClick={() =>
+                                setPage((p) => Math.min(totalPages, p + 1))
+                            }
+                            className="h-8 text-xs rounded-lg cursor-pointer"
+                        >
+                            Sau
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             {/* Lock / Unlock Confirmation Dialog */}
             <Dialog open={statusModalOpen} onOpenChange={setStatusModalOpen}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle>
                             {selectedUserForStatus?.status === 'Active'

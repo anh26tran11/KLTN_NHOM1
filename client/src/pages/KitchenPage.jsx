@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -36,7 +36,7 @@ function DishImage({ src, alt }) {
 
     if (!src || imgError) {
         return (
-            <div className="w-20 h-20 rounded-2xl bg-muted/60 border border-border flex items-center justify-center text-3xl shrink-0 select-none shadow-xs">
+            <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl bg-muted/60 border border-border flex items-center justify-center text-2xl sm:text-3xl shrink-0 select-none shadow-xs">
                 🍲
             </div>
         );
@@ -47,7 +47,7 @@ function DishImage({ src, alt }) {
             src={src}
             alt={alt}
             onError={() => setImgError(true)}
-            className="w-20 h-20 rounded-2xl object-cover border border-border shrink-0 shadow-xs"
+            className="w-14 h-14 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl object-cover border border-border shrink-0 shadow-xs"
         />
     );
 }
@@ -279,68 +279,63 @@ export default function KitchenPage() {
             label: 'Tất cả món',
             count: kitchenItems.length,
             icon: LayoutGrid,
-            activeClass:
-                'bg-primary text-primary-foreground border-primary shadow-sm',
-            badgeActiveClass:
-                'bg-primary-foreground/20 text-primary-foreground',
         },
         {
             key: 'pending',
             label: 'Chờ chế biến',
             count: pendingCount,
             icon: Clock,
-            activeClass:
-                'bg-amber-500 text-white border-amber-500 shadow-sm',
-            badgeActiveClass: 'bg-white/25 text-white',
         },
         {
             key: 'cooking',
             label: 'Đang chế biến',
             count: cookingCount,
             icon: Flame,
-            activeClass:
-                'bg-orange-600 text-white border-orange-600 shadow-sm',
-            badgeActiveClass: 'bg-white/25 text-white',
         },
         {
             key: 'done',
             label: 'Đã hoàn tất',
             count: doneCount,
             icon: CheckCircle2,
-            activeClass:
-                'bg-emerald-600 text-white border-emerald-600 shadow-sm',
-            badgeActiveClass: 'bg-white/25 text-white',
         },
     ];
 
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 pb-4 min-w-0">
             {/* Header */}
-            <Card className="p-4 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-border/80 shadow-xs bg-card rounded-xl w-full min-w-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="p-3 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                        <ChefHat className="w-6 h-6" />
+            <Card className="p-4 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 sm:gap-4 border-border/80 shadow-xs bg-card rounded-2xl sm:rounded-xl w-full min-w-0">
+                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                        <ChefHat className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Màn hình quản lý bếp (KDS)
+                            <span className="sm:hidden">Quản lý bếp (KDS)</span>
+                            <span className="hidden sm:inline">
+                                Màn hình quản lý bếp (KDS)
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Đầu bếp theo dõi danh sách món gọi theo thời gian thực và
-                            bấm hoàn tất để tự động gửi thông báo tới nhân viên phục vụ
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                Theo dõi món gọi theo thời gian thực và báo phục vụ.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Đầu bếp theo dõi danh sách món gọi theo thời gian thực và
+                                bấm hoàn tất để tự động gửi thông báo tới nhân viên phục vụ
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:w-auto shrink-0">
+                <div className="grid grid-cols-2 lg:flex lg:items-center gap-2.5 w-full lg:w-auto shrink-0">
                     <Button
                         type="button"
                         variant="outline"
                         onClick={() => setSoundEnabled(!soundEnabled)}
-                        className={`h-10 px-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 rounded-xl cursor-pointer flex-1 lg:flex-initial justify-center transition-colors ${
+                        className={`h-10 px-3 sm:px-3.5 has-[>svg]:px-3 sm:has-[>svg]:px-3.5 text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 rounded-xl cursor-pointer w-full lg:w-auto justify-center transition-colors ${
                             soundEnabled
-                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
-                                : 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20'
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20'
+                                : 'border-border/80 bg-muted/60 text-muted-foreground hover:bg-muted'
                         }`}
                         title={
                             soundEnabled
@@ -349,9 +344,9 @@ export default function KitchenPage() {
                         }
                     >
                         {soundEnabled ? (
-                            <Volume2 className="w-4 h-4" />
+                            <Volume2 className="w-4 h-4 shrink-0" />
                         ) : (
-                            <VolumeX className="w-4 h-4" />
+                            <VolumeX className="w-4 h-4 shrink-0" />
                         )}
                         <span>
                             {soundEnabled ? 'Âm báo: BẬT' : 'Âm báo: TẮT'}
@@ -363,10 +358,10 @@ export default function KitchenPage() {
                         variant="outline"
                         onClick={fetchKitchenItems}
                         disabled={loading}
-                        className="h-10 px-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 rounded-xl cursor-pointer flex-1 lg:flex-initial justify-center"
+                        className="h-10 px-3 sm:px-3.5 has-[>svg]:px-3 sm:has-[>svg]:px-3.5 text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 rounded-xl cursor-pointer w-full lg:w-auto justify-center"
                     >
                         <RefreshCw
-                            className={`w-3.5 h-3.5 ${
+                            className={`w-3.5 h-3.5 shrink-0 ${
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
@@ -376,7 +371,7 @@ export default function KitchenPage() {
             </Card>
 
             {/* Interactive Metric Counters */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
                 <button
                     type="button"
                     onClick={() =>
@@ -384,18 +379,18 @@ export default function KitchenPage() {
                             statusFilter === 'pending' ? 'ALL' : 'pending'
                         )
                     }
-                    className={`text-left rounded-xl p-2.5 sm:p-4 border transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3.5 shadow-xs ${
+                    className={`text-left rounded-2xl sm:rounded-xl p-3 sm:p-4 border transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs ${
                         statusFilter === 'pending'
                             ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500/30'
                             : 'bg-card border-border/80 hover:border-amber-500/50 hover:bg-amber-500/5'
                     }`}
                 >
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full sm:rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                         <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
                     <div className="min-w-0 flex-1 w-full">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-base sm:text-2xl font-bold text-amber-500 tracking-tight leading-tight">
+                            <span className="text-base sm:text-2xl font-extrabold sm:font-bold text-amber-600 dark:text-amber-400 tracking-tight leading-tight">
                                 {pendingCount} món
                             </span>
                             {statusFilter === 'pending' && (
@@ -418,18 +413,18 @@ export default function KitchenPage() {
                             statusFilter === 'cooking' ? 'ALL' : 'cooking'
                         )
                     }
-                    className={`text-left rounded-xl p-2.5 sm:p-4 border transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3.5 shadow-xs ${
+                    className={`text-left rounded-2xl sm:rounded-xl p-3 sm:p-4 border transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs ${
                         statusFilter === 'cooking'
                             ? 'bg-orange-500/15 border-orange-500 ring-1 ring-orange-500/30'
                             : 'bg-card border-border/80 hover:border-orange-500/50 hover:bg-orange-500/5'
                     }`}
                 >
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full sm:rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
                         <Flame className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
                     <div className="min-w-0 flex-1 w-full">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-base sm:text-2xl font-bold text-orange-500 tracking-tight leading-tight">
+                            <span className="text-base sm:text-2xl font-extrabold sm:font-bold text-orange-600 dark:text-orange-400 tracking-tight leading-tight">
                                 {cookingCount} món
                             </span>
                             {statusFilter === 'cooking' && (
@@ -452,18 +447,18 @@ export default function KitchenPage() {
                             statusFilter === 'done' ? 'ALL' : 'done'
                         )
                     }
-                    className={`text-left rounded-xl p-2.5 sm:p-4 border transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3.5 shadow-xs ${
+                    className={`text-left rounded-2xl sm:rounded-xl p-3 sm:p-4 border transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5 shadow-xs ${
                         statusFilter === 'done'
                             ? 'bg-emerald-500/15 border-emerald-500 ring-1 ring-emerald-500/30'
                             : 'bg-card border-border/80 hover:border-emerald-500/50 hover:bg-emerald-500/5'
                     }`}
                 >
-                    <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full sm:rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                         <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
                     <div className="min-w-0 flex-1 w-full">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-base sm:text-2xl font-bold text-emerald-500 tracking-tight leading-tight">
+                            <span className="text-base sm:text-2xl font-extrabold sm:font-bold text-emerald-600 dark:text-emerald-400 tracking-tight leading-tight">
                                 {doneCount} món
                             </span>
                             {statusFilter === 'done' && (
@@ -480,10 +475,10 @@ export default function KitchenPage() {
                 </button>
             </div>
 
-            {/* Large Touch-Friendly Filter Bar */}
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 bg-card p-3 sm:p-3.5 rounded-xl border border-border/80 shadow-xs">
+            {/* Filter Bar: Status Pills + Table Filter Row */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 sm:bg-card sm:p-3.5 sm:rounded-xl sm:border sm:border-border/80 sm:shadow-xs">
                 {/* Status Filter Buttons */}
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap items-center">
                     {filterTabs.map((tab) => {
                         const isActive = statusFilter === tab.key;
                         const TabIcon = tab.icon;
@@ -492,21 +487,21 @@ export default function KitchenPage() {
                                 key={tab.key}
                                 type="button"
                                 onClick={() => setStatusFilter(tab.key)}
-                                className={`h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-semibold inline-flex items-center justify-between sm:justify-start gap-1.5 border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                                className={`h-10 px-3 rounded-xl text-xs sm:text-[13px] font-semibold inline-flex items-center justify-between sm:justify-start gap-2 border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                                     isActive
-                                        ? tab.activeClass
-                                        : 'bg-background hover:bg-muted/70 text-foreground/85 hover:text-foreground border-border/80'
+                                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                                        : 'bg-card sm:bg-background hover:bg-muted/70 text-foreground/85 hover:text-foreground border-border/80 shadow-xs sm:shadow-none'
                                 }`}
                             >
                                 <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                                    <TabIcon className="size-3.5 shrink-0" />
+                                    <TabIcon className="hidden sm:block size-3.5 shrink-0" />
                                     <span className="truncate">{tab.label}</span>
                                 </span>
                                 <span
-                                    className={`text-[11px] px-1.5 py-0.5 rounded-md font-bold min-w-[20px] text-center shrink-0 ${
+                                    className={`text-xs sm:text-[11px] sm:px-1.5 sm:py-0.5 sm:rounded-md font-bold sm:min-w-[20px] text-center tabular-nums shrink-0 ${
                                         isActive
-                                            ? tab.badgeActiveClass
-                                            : 'bg-muted text-foreground'
+                                            ? 'text-primary-foreground sm:bg-primary-foreground/20'
+                                            : 'text-foreground sm:bg-muted'
                                     }`}
                                 >
                                     {tab.count}
@@ -516,15 +511,15 @@ export default function KitchenPage() {
                     })}
                 </div>
 
-                {/* Table Select + Always-Mounted Reset Button */}
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full xl:w-auto shrink-0">
+                {/* Table Select + Compact Reset Button on ONE Row */}
+                <div className="flex items-center gap-2 w-full xl:w-auto shrink-0">
                     <Select
                         value={selectedTable}
                         onValueChange={(val) => setSelectedTable(val)}
                     >
-                        <SelectTrigger className="w-full sm:w-52 h-9 sm:h-10 rounded-xl bg-background text-xs sm:text-[13px] font-medium px-3">
+                        <SelectTrigger className="flex-1 min-w-0 sm:flex-initial sm:w-52 h-10 rounded-xl bg-card sm:bg-background border-border/80 text-xs sm:text-[13px] font-medium px-3 shadow-xs sm:shadow-none">
                             <div className="flex items-center gap-2 truncate">
-                                <UtensilsCrossed className="size-3.5 text-muted-foreground shrink-0" />
+                                <UtensilsCrossed className="hidden sm:block size-3.5 text-muted-foreground shrink-0" />
                                 <SelectValue placeholder="Chọn bàn cần xem" />
                             </div>
                         </SelectTrigger>
@@ -549,7 +544,7 @@ export default function KitchenPage() {
                         variant="outline"
                         disabled={!hasActiveFilters}
                         onClick={resetFilters}
-                        className="h-9 sm:h-10 px-3 text-xs sm:text-[13px] font-medium rounded-xl cursor-pointer shrink-0 w-full sm:w-auto"
+                        className="h-10 px-3 has-[>svg]:px-3 text-xs sm:text-[13px] font-medium rounded-xl cursor-pointer shrink-0 bg-card sm:bg-background border-border/80 shadow-xs sm:shadow-none"
                     >
                         <FilterX className="size-3.5" />
                         <span>Đặt lại</span>
@@ -584,7 +579,7 @@ export default function KitchenPage() {
                     )}
                 </Card>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-5">
                     {filteredItems.map((item) => {
                         const isUpdating = updatingItemId === item.itemId;
                         const waitMins = getWaitMinutes(item.addedAt);
@@ -596,26 +591,26 @@ export default function KitchenPage() {
                         return (
                             <div
                                 key={item.itemId}
-                                className={`rounded-2xl border-2 shadow-xs hover:shadow-md p-4 sm:p-5 flex flex-col justify-between transition-all bg-card ${
+                                className={`rounded-2xl border-2 shadow-xs hover:shadow-md p-3.5 sm:p-5 flex flex-col justify-between transition-all bg-card ${
                                     isLate
-                                        ? 'border-rose-500/80 bg-rose-500/[0.03] shadow-rose-500/10'
+                                        ? 'border-rose-600/80 dark:border-rose-500/80 shadow-rose-500/10'
                                         : item.status === 'pending'
-                                          ? 'border-amber-500/50 bg-amber-500/[0.03]'
+                                          ? 'border-amber-500/60'
                                           : item.status === 'cooking'
-                                            ? 'border-orange-500/60 bg-orange-500/[0.04]'
-                                            : 'border-emerald-500/50 bg-emerald-500/[0.03]'
+                                            ? 'border-primary/70 dark:border-orange-500/70'
+                                            : 'border-emerald-600/70 dark:border-emerald-500/70'
                                 }`}
                             >
-                                <div className="space-y-4">
+                                <div className="space-y-3 sm:space-y-4">
                                     {/* Card Header: Prominent Table Badge + Late Badge + Status Badge */}
-                                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                                            <span className="font-black text-sm sm:text-base px-3.5 py-1.5 rounded-xl bg-foreground text-background shrink-0 shadow-xs tracking-wide">
+                                    <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
+                                            <span className="font-extrabold sm:font-black text-xs sm:text-sm px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full sm:rounded-xl bg-foreground text-background shrink-0 shadow-xs tracking-wide">
                                                 BÀN {item.tableNumber}
                                             </span>
                                             {isLate && (
-                                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35 text-xs font-extrabold whitespace-nowrap">
-                                                    <AlertTriangle className="size-3.5 shrink-0" />
+                                                <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full sm:rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35 text-[11px] sm:text-xs font-extrabold whitespace-nowrap">
+                                                    <AlertTriangle className="size-3 sm:size-3.5 shrink-0" />
                                                     {formatWaitBadge(
                                                         item.addedAt
                                                     )}
@@ -625,29 +620,29 @@ export default function KitchenPage() {
 
                                         <Badge
                                             variant="outline"
-                                            className={`text-xs sm:text-sm font-bold shrink-0 px-3 py-1 rounded-xl flex items-center gap-1.5 ${
+                                            className={`text-[11px] sm:text-xs font-bold shrink-0 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full sm:rounded-xl flex items-center gap-1.5 ${
                                                 item.status === 'pending'
-                                                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/35'
+                                                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
                                                     : item.status === 'cooking'
-                                                      ? 'bg-orange-500/15 text-orange-600 dark:text-orange-300 border-orange-500/40'
-                                                      : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/35'
+                                                      ? 'bg-primary/15 text-primary dark:text-orange-300 border-primary/35'
+                                                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
                                             }`}
                                         >
                                             {item.status === 'pending' && (
                                                 <>
-                                                    <Clock className="size-3.5" />
+                                                    <Clock className="hidden sm:block size-3.5" />
                                                     <span>Chờ chế biến</span>
                                                 </>
                                             )}
                                             {item.status === 'cooking' && (
                                                 <>
-                                                    <Flame className="size-3.5" />
+                                                    <Flame className="hidden sm:block size-3.5" />
                                                     <span>Đang chế biến</span>
                                                 </>
                                             )}
                                             {item.status === 'done' && (
                                                 <>
-                                                    <CheckCircle2 className="size-3.5" />
+                                                    <CheckCircle2 className="hidden sm:block size-3.5" />
                                                     <span>Đã hoàn tất</span>
                                                 </>
                                             )}
@@ -658,14 +653,14 @@ export default function KitchenPage() {
                                     </div>
 
                                     {/* Dish Information + High-Contrast Quantity */}
-                                    <div className="flex items-start gap-3.5 pt-0.5">
+                                    <div className="flex items-start gap-3 sm:gap-3.5 pt-0.5">
                                         <DishImage
                                             src={item.image?.[0]}
                                             alt={item.name}
                                         />
-                                        <div className="flex-1 min-w-0 space-y-2">
+                                        <div className="flex-1 min-w-0 space-y-1.5 sm:space-y-2">
                                             <h4
-                                                className="font-extrabold text-base sm:text-lg text-foreground leading-snug line-clamp-2"
+                                                className="font-bold sm:font-extrabold text-[15px] sm:text-lg text-foreground leading-snug line-clamp-2"
                                                 title={item.name}
                                             >
                                                 {item.name}
@@ -673,13 +668,13 @@ export default function KitchenPage() {
 
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <span
-                                                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-base sm:text-lg font-black border ${
+                                                    className={`inline-flex items-center gap-1 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full sm:rounded-xl text-xs sm:text-base font-extrabold sm:font-black border ${
                                                         item.quantity > 1
-                                                            ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
-                                                            : 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30'
+                                                            ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                                                            : 'bg-primary/15 text-primary dark:text-orange-300 border-primary/30'
                                                     }`}
                                                 >
-                                                    <span className="text-xs font-bold uppercase opacity-85">
+                                                    <span className="text-[11px] sm:text-xs font-bold uppercase opacity-90">
                                                         SL:
                                                     </span>
                                                     <span>
@@ -714,8 +709,8 @@ export default function KitchenPage() {
                                             )}
 
                                             {item.notes && (
-                                                <div className="flex items-start gap-2 text-xs sm:text-sm text-amber-700 dark:text-amber-300 font-semibold bg-amber-500/15 px-3 py-2 rounded-xl border border-amber-500/30 break-words">
-                                                    <MessageSquareWarning className="size-4 shrink-0 mt-0.5 text-amber-500" />
+                                                <div className="flex items-start gap-2 text-xs sm:text-sm text-amber-800 dark:text-amber-300 font-semibold bg-amber-500/15 px-3 py-2 rounded-xl border border-amber-500/30 break-words">
+                                                    <MessageSquareWarning className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                                                     <span>
                                                         Ghi chú: {item.notes}
                                                     </span>
@@ -725,9 +720,9 @@ export default function KitchenPage() {
                                     )}
 
                                     {/* Order Timestamp & Wait Timer */}
-                                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground pt-3 border-t border-border/60">
+                                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground pt-2.5 sm:pt-3 border-t border-border/60">
                                         <div className="flex items-center gap-1.5 whitespace-nowrap">
-                                            <Clock className="size-3.5 shrink-0" />
+                                            <Clock className="hidden sm:block size-3.5 shrink-0" />
                                             <span>
                                                 Gọi lúc:{' '}
                                                 <strong className="text-foreground font-semibold">
@@ -740,11 +735,11 @@ export default function KitchenPage() {
                                         <div
                                             className={`flex items-center gap-1 font-bold whitespace-nowrap ${
                                                 isLate
-                                                    ? 'text-rose-500'
+                                                    ? 'text-rose-600 dark:text-rose-400'
                                                     : 'text-foreground/80'
                                             }`}
                                         >
-                                            <Timer className="size-3.5 shrink-0" />
+                                            <Timer className="hidden sm:block size-3.5 shrink-0" />
                                             <span>
                                                 {formatWaitTime(item.addedAt)}
                                             </span>
@@ -752,12 +747,12 @@ export default function KitchenPage() {
                                     </div>
                                 </div>
 
-                                {/* Large Touch-Friendly Action Buttons (48px - 52px tall) */}
-                                <div className="pt-4 border-t border-border/60 mt-4">
+                                {/* Touch-Friendly Action Buttons */}
+                                <div className="pt-3 sm:pt-4 sm:border-t sm:border-border/60 mt-1 sm:mt-4">
                                     {item.status === 'pending' && (
                                         <Button
                                             type="button"
-                                            className="w-full h-12 sm:h-[52px] bg-orange-600 hover:bg-orange-700 text-white font-extrabold flex items-center justify-center gap-2.5 rounded-xl shadow-sm cursor-pointer text-base tracking-wide"
+                                            className="w-full h-11 sm:h-[52px] bg-primary hover:bg-primary/90 text-primary-foreground font-bold sm:font-extrabold flex items-center justify-center gap-2 rounded-xl shadow-xs cursor-pointer text-sm sm:text-base tracking-wide"
                                             disabled={isUpdating}
                                             onClick={() =>
                                                 handleUpdateStatus(
@@ -769,7 +764,7 @@ export default function KitchenPage() {
                                                 )
                                             }
                                         >
-                                            <Flame className="size-5" />
+                                            <Flame className="size-4 sm:size-5" />
                                             <span>
                                                 {isUpdating
                                                     ? 'Đang cập nhật...'
@@ -779,7 +774,7 @@ export default function KitchenPage() {
                                     )}
 
                                     {item.status === 'cooking' && (
-                                        <div className="flex items-center gap-2.5">
+                                        <div className="flex items-center gap-2 sm:gap-2.5">
                                             <Button
                                                 type="button"
                                                 variant="outline"
@@ -794,15 +789,15 @@ export default function KitchenPage() {
                                                     )
                                                 }
                                                 title="Chuyển lại về trạng thái Chờ chế biến"
-                                                className="h-12 sm:h-[52px] px-4 rounded-xl font-bold text-sm cursor-pointer shrink-0"
+                                                className="h-11 sm:h-[52px] px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 rounded-xl font-bold text-xs sm:text-sm cursor-pointer shrink-0"
                                             >
-                                                <RotateCcw className="size-[18px]" />
+                                                <RotateCcw className="size-4 sm:size-[18px]" />
                                                 <span>Chờ lại</span>
                                             </Button>
 
                                             <Button
                                                 type="button"
-                                                className="flex-1 h-12 sm:h-[52px] bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-2 font-extrabold text-base shadow-md shadow-emerald-600/20 tracking-wide rounded-xl cursor-pointer"
+                                                className="flex-1 h-11 sm:h-[52px] bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-2 font-bold sm:font-extrabold text-sm sm:text-base shadow-sm tracking-wide rounded-xl cursor-pointer"
                                                 disabled={isUpdating}
                                                 onClick={() =>
                                                     handleUpdateStatus(
@@ -814,7 +809,7 @@ export default function KitchenPage() {
                                                     )
                                                 }
                                             >
-                                                <CheckCircle2 className="size-5" />
+                                                <CheckCircle2 className="size-4 sm:size-5" />
                                                 <span>
                                                     {isUpdating
                                                         ? 'Đang lưu...'
@@ -825,11 +820,16 @@ export default function KitchenPage() {
                                     )}
 
                                     {item.status === 'done' && (
-                                        <div className="flex items-center justify-between gap-2.5 min-h-12 px-3.5 py-2 bg-emerald-500/10 rounded-xl border border-emerald-500/30">
-                                            <div className="flex items-center gap-2 text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 font-bold min-w-0">
-                                                <CheckCircle2 className="size-5 shrink-0" />
-                                                <span className="leading-snug">
-                                                    Đã báo phục vụ bưng món
+                                        <div className="flex items-center justify-between gap-2 min-h-11 sm:min-h-12 px-3 sm:px-3.5 py-2 bg-emerald-500/15 rounded-xl border border-emerald-500/30">
+                                            <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-emerald-700 dark:text-emerald-400 font-bold min-w-0">
+                                                <CheckCircle2 className="size-4 sm:size-5 shrink-0" />
+                                                <span className="leading-snug truncate">
+                                                    <span className="sm:hidden">
+                                                        Đã báo phục vụ
+                                                    </span>
+                                                    <span className="hidden sm:inline">
+                                                        Đã báo phục vụ bưng món
+                                                    </span>
                                                 </span>
                                             </div>
                                             <Button
@@ -846,7 +846,7 @@ export default function KitchenPage() {
                                                     )
                                                 }
                                                 title="Chuyển ngược về Đang chế biến nếu bấm nhầm"
-                                                className="h-9 px-3 rounded-lg text-xs font-bold cursor-pointer shrink-0 bg-background/80"
+                                                className="h-8 sm:h-9 px-2.5 sm:px-3 has-[>svg]:px-2.5 rounded-lg text-xs font-bold cursor-pointer shrink-0 bg-card hover:bg-muted"
                                             >
                                                 <RotateCcw className="size-3.5" />
                                                 <span>Nấu lại</span>

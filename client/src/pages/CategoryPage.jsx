@@ -181,11 +181,11 @@ const CategoryPage = () => {
             key={category._id || index}
             className="group rounded-2xl border border-border/80 bg-card hover:border-primary/50 shadow-xs hover:shadow-md transition-all duration-300 overflow-hidden relative flex flex-col p-0 gap-0"
         >
-            <div className="relative w-full overflow-hidden bg-muted/30">
+            <div className="relative w-full aspect-[4/3] sm:aspect-auto sm:h-44 overflow-hidden bg-muted/30">
                 <img
                     src={category.image}
                     alt={category.name}
-                    className="w-full h-36 sm:h-44 object-cover transition-transform duration-500 cursor-pointer group-hover:scale-105"
+                    className="w-full h-full object-cover transition-transform duration-500 cursor-pointer group-hover:scale-105"
                     onError={(e) => {
                         e.target.onerror = null;
                         e.target.src = '/placeholder-category.jpg';
@@ -194,16 +194,16 @@ const CategoryPage = () => {
                 />
             </div>
 
-            <CardContent className="p-2.5 sm:p-3.5 flex flex-col justify-between gap-2.5 sm:gap-3 flex-1">
+            <CardContent className="p-2.5 sm:p-3.5 flex flex-col justify-between gap-2 sm:gap-3 flex-1">
                 <h3
                     title={category.name}
-                    className="text-center font-semibold text-foreground text-sm sm:text-base line-clamp-2 min-h-[2.25rem] sm:min-h-[2.5rem] flex items-center justify-center"
+                    className="text-center font-semibold text-foreground text-[13px] sm:text-base leading-snug line-clamp-2 min-h-[2.25rem] sm:min-h-[2.5rem] flex items-center justify-center"
                 >
                     {category.name}
                 </h3>
 
                 <div
-                    className={`grid w-full gap-1.5 sm:gap-2 pt-2 border-t border-border/50 ${
+                    className={`grid w-full gap-1.5 sm:gap-2 pt-2 border-t border-border/60 ${
                         isDeleted
                             ? 'grid-cols-1 sm:grid-cols-2'
                             : 'grid-cols-2'
@@ -219,9 +219,9 @@ const CategoryPage = () => {
                                     setOpenEdit(true);
                                     setEditData(category);
                                 }}
-                                className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
+                                className="w-full h-8 sm:h-9 px-1.5 has-[>svg]:px-1.5 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-full sm:rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
                             >
-                                <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                                <Edit3 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                                 <span>Sửa</span>
                             </Button>
                             <Button
@@ -232,9 +232,9 @@ const CategoryPage = () => {
                                     setOpenConfirmBoxDelete(true);
                                     setDeleteCategory(category);
                                 }}
-                                className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                className="w-full h-8 sm:h-9 px-1.5 has-[>svg]:px-1.5 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-full sm:rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                             >
-                                <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                                 <span>Xóa</span>
                             </Button>
                         </>
@@ -247,10 +247,10 @@ const CategoryPage = () => {
                                     e.stopPropagation();
                                     handleRestore(category);
                                 }}
-                                className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+                                className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-full sm:rounded-xl text-xs font-medium border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
                                 title="Khôi phục"
                             >
-                                <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                                <RotateCcw className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                                 <span>Khôi phục</span>
                             </Button>
                             <Button
@@ -261,10 +261,10 @@ const CategoryPage = () => {
                                     setOpenConfirmBoxHardDelete(true);
                                     setDeleteCategory(category);
                                 }}
-                                className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium shadow-xs cursor-pointer"
+                                className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-full sm:rounded-xl text-xs font-medium shadow-xs cursor-pointer"
                                 title="Xóa vĩnh viễn"
                             >
-                                <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                                 <span>Xóa hẳn</span>
                             </Button>
                         </>
@@ -277,31 +277,40 @@ const CategoryPage = () => {
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
             {/* Header Card */}
-            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-border/80 rounded-xl bg-card shadow-xs w-full min-w-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
-                        <FolderKanban className="w-6 h-6" />
+            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 sm:gap-4 border-border/80 rounded-2xl sm:rounded-xl bg-card shadow-xs w-full min-w-0">
+                <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0">
+                    <div className="p-2.5 sm:p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
+                        <FolderKanban className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Quản lý danh mục
+                        <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
+                            <span className="sm:hidden">Danh mục món</span>
+                            <span className="hidden sm:inline">
+                                Quản lý danh mục
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Tổ chức các nhóm thực đơn chính hiển thị cho khách
-                            hàng và khôi phục danh mục đã ẩn
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
+                            <span className="sm:hidden">
+                                Quản lý nhóm thực đơn đang hiển thị và danh mục
+                                đã xóa.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Tổ chức các nhóm thực đơn chính hiển thị cho
+                                khách hàng và khôi phục danh mục đã ẩn
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+                <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:items-center sm:w-auto shrink-0">
                     <Button
                         variant="outline"
                         onClick={handleRefresh}
                         disabled={loading}
-                        className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer"
+                        className="w-full sm:w-auto h-10 px-3 has-[>svg]:px-2.5 sm:px-3.5 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium border-border/80 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
                         <RefreshCw
-                            className={`w-3.5 h-3.5 ${
+                            className={`w-3.5 h-3.5 shrink-0 ${
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
@@ -309,9 +318,9 @@ const CategoryPage = () => {
                     </Button>
                     <Button
                         onClick={() => setOpenUploadCaregory(true)}
-                        className="h-10 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 flex-1 sm:flex-initial cursor-pointer"
+                        className="w-full sm:w-auto h-10 px-2 has-[>svg]:px-2 sm:px-4 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
-                        <Plus className="w-4 h-4" />
+                        <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                         Thêm danh mục
                     </Button>
                 </div>
@@ -321,23 +330,28 @@ const CategoryPage = () => {
             <Tabs
                 value={activeTab}
                 onValueChange={setActiveTab}
-                className="w-full space-y-4"
+                className="w-full space-y-3 sm:space-y-4"
             >
-                <div className="p-3.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <TabsList className="w-full sm:w-fit">
+                <div className="sm:p-4 sm:bg-card sm:rounded-xl sm:border sm:border-border/80 sm:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                    <TabsList className="w-full sm:w-fit grid grid-cols-2 sm:inline-flex bg-primary/10 sm:bg-muted dark:bg-muted border border-primary/15 sm:border-border/60 dark:border-border/60 rounded-xl p-1">
                         <TabsTrigger
                             value="active"
-                            className="flex-1 sm:flex-initial"
+                            className="w-full sm:w-auto px-2 sm:px-4 text-xs sm:text-sm"
                         >
-                            <FolderKanban className="w-4 h-4" />
+                            <FolderKanban className="hidden sm:block w-4 h-4" />
                             Đang hoạt động ({data.length})
                         </TabsTrigger>
                         <TabsTrigger
                             value="deleted"
-                            className="flex-1 sm:flex-initial"
+                            className="w-full sm:w-auto px-2 sm:px-4 text-xs sm:text-sm"
                         >
-                            <ArchiveRestore className="w-4 h-4" />
-                            Đã xóa ({deletedData.length})
+                            <ArchiveRestore className="hidden sm:block w-4 h-4" />
+                            <span className="sm:hidden">
+                                Thùng rác ({deletedData.length})
+                            </span>
+                            <span className="hidden sm:inline">
+                                Đã xóa ({deletedData.length})
+                            </span>
                         </TabsTrigger>
                     </TabsList>
 
@@ -345,14 +359,15 @@ const CategoryPage = () => {
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                             type="text"
-                            placeholder="Tìm kiếm theo tên danh mục..."
+                            placeholder="Tìm kiếm danh mục..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="pl-10 pr-8 h-10 rounded-xl bg-background text-xs sm:text-sm"
+                            className="pl-10 pr-8 h-10 rounded-xl bg-card sm:bg-background border-border/80 text-xs sm:text-sm shadow-xs sm:shadow-none"
                         />
                         {searchTerm && (
                             <button
                                 type="button"
+                                aria-label="Xóa từ khóa tìm kiếm"
                                 onClick={() => setSearchTerm('')}
                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                             >

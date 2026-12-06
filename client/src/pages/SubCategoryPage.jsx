@@ -18,6 +18,7 @@ import {
     X,
 } from 'lucide-react';
 import Loading from '../components/Loading';
+import NoData from '../components/NoData';
 import ConfirmBox from '../components/ConfirmBox';
 import successAlert from '../utils/successAlert';
 import EditSubCategoryModel from '@/components/EditSubCategoryModel';
@@ -264,8 +265,9 @@ const SubCategoryPage = () => {
                             type="button"
                             size="sm"
                             variant="outline"
+                            aria-label="Xóa loại sản phẩm"
                             title="Xóa loại sản phẩm"
-                            className="h-8 w-8 p-0 rounded-lg border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+                            className="h-8 w-8 p-0 has-[>svg]:px-0 rounded-lg border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setOpenConfirmBoxDelete(true);
@@ -282,23 +284,32 @@ const SubCategoryPage = () => {
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
             {/* Header Card */}
-            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-border/80 rounded-xl bg-card shadow-xs w-full min-w-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
-                        <Tags className="w-6 h-6" />
+            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 sm:gap-4 border-border/80 rounded-2xl sm:rounded-xl bg-card shadow-xs w-full min-w-0">
+                <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0">
+                    <div className="p-2.5 sm:p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
+                        <Tags className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Quản lý loại sản phẩm
+                        <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
+                            <span className="sm:hidden">Loại sản phẩm</span>
+                            <span className="hidden sm:inline">
+                                Quản lý loại sản phẩm
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Phân nhóm chi tiết các loại món ăn, đồ uống trực
-                            thuộc từng danh mục thực đơn
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
+                            <span className="sm:hidden">
+                                Phân loại món ăn chi tiết theo từng danh mục
+                                cha.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Phân nhóm chi tiết các loại món ăn, đồ uống trực
+                                thuộc từng danh mục thực đơn
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+                <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:items-center sm:w-auto shrink-0">
                     <Button
                         variant="outline"
                         onClick={() => {
@@ -306,10 +317,10 @@ const SubCategoryPage = () => {
                             fetchSubCategory();
                         }}
                         disabled={loading}
-                        className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer"
+                        className="w-full sm:w-auto h-10 px-3 has-[>svg]:px-2.5 sm:px-3.5 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium border-border/80 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
                         <RefreshCw
-                            className={`w-3.5 h-3.5 ${
+                            className={`w-3.5 h-3.5 shrink-0 ${
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
@@ -317,21 +328,24 @@ const SubCategoryPage = () => {
                     </Button>
                     <Button
                         onClick={() => setOpenAddSubCategory(true)}
-                        className="h-10 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 flex-1 sm:flex-initial cursor-pointer"
+                        className="w-full sm:w-auto h-10 px-3 has-[>svg]:px-2.5 sm:px-4 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
-                        <Plus className="w-4 h-4" />
-                        Thêm loại sản phẩm
+                        <Plus className="w-4 h-4 shrink-0" />
+                        <span className="sm:hidden">Thêm loại</span>
+                        <span className="hidden sm:inline">
+                            Thêm loại sản phẩm
+                        </span>
                     </Button>
                 </div>
             </Card>
 
             {/* Unified Search & Filter Bar (exact h-10 alignment across Input, Select, Button) */}
-            <div className="p-3.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="p-3.5 sm:p-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
                 <div className="relative flex-1 min-w-0">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                     <Input
                         type="text"
-                        placeholder="Tìm kiếm theo tên loại sản phẩm..."
+                        placeholder="Tìm theo tên loại sản phẩm..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="pl-10 pr-8 h-10 rounded-xl bg-background text-xs sm:text-sm"
@@ -339,6 +353,7 @@ const SubCategoryPage = () => {
                     {searchTerm && (
                         <button
                             type="button"
+                            aria-label="Xóa từ khóa tìm kiếm"
                             onClick={() => setSearchTerm('')}
                             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                         >
@@ -347,16 +362,18 @@ const SubCategoryPage = () => {
                     )}
                 </div>
 
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                <div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-2.5">
                     <Select
                         value={selectedCategory}
                         onValueChange={setSelectedCategory}
                     >
                         <SelectTrigger className="w-full sm:w-56 h-10 rounded-xl bg-background text-xs sm:text-sm">
-                            <SelectValue placeholder="Tất cả danh mục" />
+                            <SelectValue placeholder="Tất cả danh mục cha" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">Tất cả danh mục</SelectItem>
+                            <SelectItem value="all">
+                                Tất cả danh mục cha
+                            </SelectItem>
                             {categories.map((cat) => (
                                 <SelectItem key={cat._id} value={cat._id}>
                                     {cat.name}
@@ -373,7 +390,9 @@ const SubCategoryPage = () => {
                             setSearchTerm('');
                             setSelectedCategory('all');
                         }}
-                        className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium w-full sm:w-auto cursor-pointer"
+                        className={`h-10 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium w-full sm:w-auto cursor-pointer ${
+                            hasActiveFilters ? '' : 'hidden sm:inline-flex'
+                        }`}
                         title="Đặt lại bộ lọc"
                     >
                         <FilterX className="h-4 w-4" />
@@ -382,8 +401,128 @@ const SubCategoryPage = () => {
                 </div>
             </div>
 
-            {/* Table Card */}
-            <div className="bg-card rounded-xl border border-border/80 shadow-xs p-4 sm:p-5 overflow-hidden">
+            {/* Mobile Card List */}
+            <div className="md:hidden">
+                {loading ? (
+                    <Card className="p-8 flex justify-center border-border/80 rounded-2xl bg-card shadow-xs">
+                        <Loading />
+                    </Card>
+                ) : !filteredData[0] ? (
+                    <NoData
+                        message={
+                            hasActiveFilters
+                                ? 'Không tìm thấy loại sản phẩm phù hợp'
+                                : 'Chưa có loại sản phẩm nào'
+                        }
+                    />
+                ) : (
+                    <div className="space-y-2.5">
+                        {filteredData.map((item) => {
+                            const parentCategories = Array.isArray(
+                                item.categoryData
+                            )
+                                ? item.categoryData.filter(Boolean)
+                                : [];
+
+                            return (
+                                <Card
+                                    key={item._id || item.id}
+                                    className="p-3 rounded-2xl border border-border/80 bg-card shadow-xs flex flex-row items-center gap-3"
+                                >
+                                    {item.image ? (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setImageURL(item.image)
+                                            }
+                                            aria-label={`Xem hình ảnh ${item.name}`}
+                                            className="w-14 h-14 rounded-xl overflow-hidden border border-border/60 bg-muted/40 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            <img
+                                                src={item.image}
+                                                alt={item.name}
+                                                className="w-full h-full object-cover"
+                                            />
+                                        </button>
+                                    ) : (
+                                        <div className="w-14 h-14 rounded-xl border border-border/60 bg-muted/40 shrink-0 flex items-center justify-center text-muted-foreground">
+                                            <Tags className="w-5 h-5 opacity-60" />
+                                        </div>
+                                    )}
+
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                        <h3
+                                            title={item.name}
+                                            className="font-semibold text-sm text-foreground leading-snug line-clamp-1"
+                                        >
+                                            {item.name}
+                                        </h3>
+
+                                        {parentCategories.length > 0 ? (
+                                            <div className="flex flex-wrap gap-1">
+                                                {parentCategories.map(
+                                                    (cat, idx) => (
+                                                        <span
+                                                            key={cat._id || idx}
+                                                            className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-semibold max-w-full truncate"
+                                                        >
+                                                            {cat.name || cat}
+                                                        </span>
+                                                    )
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <p className="text-[11px] text-muted-foreground">
+                                                Chưa gắn danh mục
+                                            </p>
+                                        )}
+
+                                        <p className="text-xs text-muted-foreground">
+                                            {item.date
+                                                ? item.date.split(' ')[0]
+                                                : ''}
+                                        </p>
+                                    </div>
+
+                                    <div className="shrink-0 flex flex-col gap-1.5">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            aria-label={`Sửa ${item.name}`}
+                                            title="Sửa loại sản phẩm"
+                                            onClick={() => {
+                                                setOpenEdit(true);
+                                                setEditData(item);
+                                            }}
+                                            className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-border/80 text-foreground hover:bg-muted cursor-pointer"
+                                        >
+                                            <Edit3 className="w-4 h-4" />
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            aria-label={`Xóa ${item.name}`}
+                                            title="Xóa loại sản phẩm"
+                                            onClick={() => {
+                                                setOpenConfirmBoxDelete(true);
+                                                setDeleteSubCategory(item);
+                                            }}
+                                            className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </Button>
+                                    </div>
+                                </Card>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+
+            {/* Desktop Table Card */}
+            <div className="hidden md:block bg-card rounded-xl border border-border/80 shadow-xs p-4 sm:p-5 overflow-hidden">
                 {loading ? (
                     <div className="py-10 flex justify-center">
                         <Loading />

@@ -209,31 +209,37 @@ const ProductManagementPage = () => {
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
             {/* Header Card */}
-            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-border/80 rounded-xl bg-card shadow-xs w-full min-w-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
-                        <UtensilsCrossed className="w-6 h-6" />
+            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 sm:gap-4 border-border/80 rounded-2xl sm:rounded-xl bg-card shadow-xs w-full min-w-0">
+                <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0">
+                    <div className="p-2.5 sm:p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
+                        <UtensilsCrossed className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                        <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
                             Quản lý sản phẩm
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Quản lý danh sách món ăn, đồ uống, giá bán, khuyến
-                            mãi và tình trạng phục vụ
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
+                            <span className="sm:hidden">
+                                Quản lý món ăn, đồ uống, giá bán, khuyến mãi và
+                                tình trạng phục vụ.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Quản lý danh sách món ăn, đồ uống, giá bán,
+                                khuyến mãi và tình trạng phục vụ
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+                <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:items-center sm:w-auto shrink-0">
                     <Button
                         variant="outline"
                         onClick={() => fetchProduct(search, filters, page)}
                         disabled={loading}
-                        className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer"
+                        className="w-full sm:w-auto h-10 px-3 has-[>svg]:px-2.5 sm:px-3.5 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium border-border/80 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
                         <RefreshCw
-                            className={`w-3.5 h-3.5 ${
+                            className={`w-3.5 h-3.5 shrink-0 ${
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
@@ -241,22 +247,22 @@ const ProductManagementPage = () => {
                     </Button>
                     <Button
                         onClick={() => setOpenUploadProduct(true)}
-                        className="h-10 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 flex-1 sm:flex-initial cursor-pointer"
+                        className="w-full sm:w-auto h-10 px-2 has-[>svg]:px-2 sm:px-4 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
-                        <Plus className="w-4 h-4" />
+                        <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                         Thêm sản phẩm
                     </Button>
                 </div>
             </Card>
 
             {/* Unified Filter & Search Bar */}
-            <div className="p-3.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs space-y-3">
-                <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+            <div className="p-3.5 sm:p-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs space-y-2.5 sm:space-y-3">
+                <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 sm:gap-3">
                     <div className="relative flex-1 min-w-0">
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                             type="text"
-                            placeholder="Tìm kiếm theo tên món ăn, đồ uống..."
+                            placeholder="Tìm món ăn, đồ uống..."
                             value={search}
                             onChange={handleOnChange}
                             spellCheck={false}
@@ -279,7 +285,7 @@ const ProductManagementPage = () => {
                         )}
                     </div>
 
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 sm:gap-2.5">
                         <Select
                             value={filters.category}
                             onValueChange={(value) =>
@@ -288,7 +294,7 @@ const ProductManagementPage = () => {
                                 })
                             }
                         >
-                            <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl bg-background text-xs sm:text-sm">
+                            <SelectTrigger className="w-full sm:w-48 h-10 px-2.5 sm:px-3 rounded-xl bg-background text-xs sm:text-sm">
                                 <SelectValue placeholder="Tất cả danh mục" />
                             </SelectTrigger>
                             <SelectContent>
@@ -314,7 +320,7 @@ const ProductManagementPage = () => {
                                 })
                             }
                         >
-                            <SelectTrigger className="w-full sm:w-44 h-10 rounded-xl bg-background text-xs sm:text-sm">
+                            <SelectTrigger className="w-full sm:w-44 h-10 px-2.5 sm:px-3 rounded-xl bg-background text-xs sm:text-sm">
                                 <SelectValue placeholder="Sắp xếp" />
                             </SelectTrigger>
                             <SelectContent>
@@ -335,51 +341,55 @@ const ProductManagementPage = () => {
                             type="button"
                             variant={showPriceFilter ? 'default' : 'outline'}
                             onClick={() => setShowPriceFilter((prev) => !prev)}
-                            className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0 w-full sm:w-auto justify-center"
+                            className="h-10 px-3 has-[>svg]:px-2.5 sm:px-3.5 sm:has-[>svg]:px-3.5 gap-1.5 sm:gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0 w-full sm:w-auto justify-center"
                         >
-                            <SlidersHorizontal className="h-4 w-4" />
+                            <SlidersHorizontal className="h-4 w-4 shrink-0" />
                             Khoảng giá
                         </Button>
 
-                        {hasActiveFilters && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={resetFilters}
-                                className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0 w-full sm:w-auto justify-center"
-                            >
-                                <FilterX className="h-4 w-4" />
-                                Đặt lại
-                            </Button>
-                        )}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={!hasActiveFilters}
+                            onClick={resetFilters}
+                            className={`h-10 px-3 has-[>svg]:px-2.5 sm:px-3.5 sm:has-[>svg]:px-3.5 gap-1.5 sm:gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0 w-full sm:w-auto justify-center ${
+                                hasActiveFilters ? '' : 'sm:hidden'
+                            }`}
+                        >
+                            <FilterX className="h-4 w-4 shrink-0" />
+                            Đặt lại
+                        </Button>
                     </div>
                 </div>
 
                 {showPriceFilter && (
-                    <div className="pt-3 border-t border-border/60 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+                    <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-2.5 text-xs sm:text-sm">
                         <span className="font-semibold text-muted-foreground">
-                            Lọc theo đơn giá:
+                            Lọc theo đơn giá (VNĐ):
                         </span>
-                        <Input
-                            type="text"
-                            name="minPrice"
-                            value={filters.minPrice}
-                            onChange={handleFilterChange}
-                            placeholder="Giá thấp nhất"
-                            className="w-32 sm:w-36 h-9 rounded-xl bg-background text-xs sm:text-sm"
-                        />
-                        <span className="text-muted-foreground">—</span>
-                        <Input
-                            type="text"
-                            name="maxPrice"
-                            value={filters.maxPrice}
-                            onChange={handleFilterChange}
-                            placeholder="Giá cao nhất"
-                            className="w-32 sm:w-36 h-9 rounded-xl bg-background text-xs sm:text-sm"
-                        />
-                        <span className="text-muted-foreground font-medium">
-                            VNĐ
-                        </span>
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <Input
+                                type="text"
+                                inputMode="numeric"
+                                name="minPrice"
+                                value={filters.minPrice}
+                                onChange={handleFilterChange}
+                                placeholder="Giá thấp nhất"
+                                className="flex-1 sm:flex-initial sm:w-36 h-9 rounded-xl bg-background text-xs sm:text-sm"
+                            />
+                            <span className="text-muted-foreground shrink-0">
+                                —
+                            </span>
+                            <Input
+                                type="text"
+                                inputMode="numeric"
+                                name="maxPrice"
+                                value={filters.maxPrice}
+                                onChange={handleFilterChange}
+                                placeholder="Giá cao nhất"
+                                className="flex-1 sm:flex-initial sm:w-36 h-9 rounded-xl bg-background text-xs sm:text-sm"
+                            />
+                        </div>
                     </div>
                 )}
             </div>
@@ -403,7 +413,7 @@ const ProductManagementPage = () => {
                     </div>
 
                     {totalPageCount > 1 && (
-                        <div className="flex items-center justify-between px-4 py-3 bg-card rounded-xl border border-border/80 shadow-xs">
+                        <div className="flex items-center justify-between px-3 sm:px-4 py-2.5 sm:py-3 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs">
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -411,7 +421,7 @@ const ProductManagementPage = () => {
                                     page > 1 && handlePageChange(page - 1)
                                 }
                                 disabled={page === 1}
-                                className="h-9 px-3 flex items-center gap-1.5 rounded-xl cursor-pointer"
+                                className="h-9 px-2.5 has-[>svg]:px-2.5 sm:px-3 sm:has-[>svg]:px-3 flex items-center gap-1.5 rounded-xl cursor-pointer"
                             >
                                 <ChevronLeft size={16} />
                                 <span>Trước</span>
@@ -433,7 +443,7 @@ const ProductManagementPage = () => {
                                     handlePageChange(page + 1)
                                 }
                                 disabled={page === totalPageCount}
-                                className="h-9 px-3 flex items-center gap-1.5 rounded-xl cursor-pointer"
+                                className="h-9 px-2.5 has-[>svg]:px-2.5 sm:px-3 sm:has-[>svg]:px-3 flex items-center gap-1.5 rounded-xl cursor-pointer"
                             >
                                 <span>Tiếp</span>
                                 <ChevronRight size={16} />

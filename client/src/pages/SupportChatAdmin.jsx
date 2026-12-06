@@ -4,6 +4,7 @@ import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import { getSocket } from '../utils/socket';
 import { useSupportChat } from '../contexts/SupportChatContext';
+import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
 import {
     MessageSquare,
@@ -488,360 +489,578 @@ export default function SupportChatAdmin() {
     const managerRequestsCount = conversations.filter(
         (c) => c.chatMode === 'manager'
     ).length;
+    const aiRequestsCount = conversations.length - managerRequestsCount;
+
+    const getCustomerInitial = (name) => {
+        const trimmed = (name || '').trim();
+        if (!trimmed) return null;
+        const parts = trimmed.split(/\s+/);
+        return parts[parts.length - 1].charAt(0).toUpperCase();
+    };
 
     return (
-        <div className="flex flex-1 min-h-0 h-full max-h-full rounded-xl overflow-hidden border border-border bg-card/30 shadow-xs w-full min-w-0">
-            {/* LEFT: Conversation list */}
-            <div className={`w-full md:w-80 lg:w-[340px] xl:w-[380px] h-full min-h-0 flex-shrink-0 border-r border-border flex flex-col bg-card ${selectedConv ? 'hidden md:flex' : 'flex'}`}>
-                {/* Header */}
-                <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-                    <div className="flex items-center gap-2">
-                        <MessageSquare
-                            size={16}
-                            className="text-primary"
-                        />
-                        <span className="font-semibold text-sm">Hội thoại khách hàng</span>
-                        {totalUnread > 0 && (
-                            <span className="px-1.5 py-0.5 text-[10px] font-bold bg-destructive text-destructive-foreground rounded-full">
-                                {totalUnread}
-                            </span>
-                        )}
+        <div className="flex flex-col flex-1 min-h-0 h-full max-h-full gap-2.5 md:gap-0 w-full min-w-0">
+            {/* Mobile Header Card */}
+            <div className="md:hidden p-3.5 rounded-2xl border border-border/80 bg-card shadow-xs flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-11 h-11 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                        <Headphones className="w-5 h-5" />
                     </div>
-                    <div className="flex items-center gap-2">
-                        {connected ? (
-                            <span className="flex items-center gap-1 text-[11px] text-emerald-500 font-medium">
-                                <Wifi size={13} />
-                            </span>
-                        ) : (
-                            <span className="flex items-center gap-1 text-[11px] text-destructive font-medium">
-                                <WifiOff size={13} />
-                            </span>
-                        )}
-                        <button
-                            onClick={fetchConversations}
-                            className="p-1 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition cursor-pointer"
-                            title="Làm mới"
-                        >
-                            <RefreshCw
-                                size={13}
-                                className={loading ? 'animate-spin' : ''}
-                            />
-                        </button>
-                    </div>
-                </div>
-
-                {/* Filter Tabs */}
-                <div className="grid grid-cols-3 border-b border-border bg-muted/40 p-1.5 gap-1 text-xs">
-                    <button
-                        onClick={() => setFilterTab('all')}
-                        className={`py-1.5 px-1.5 rounded-lg font-semibold transition cursor-pointer text-center whitespace-nowrap ${
-                            filterTab === 'all'
-                                ? 'bg-card text-foreground shadow-xs border border-border/60'
-                                : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                    >
-                        Tất cả
-                    </button>
-                    <button
-                        onClick={() => setFilterTab('manager')}
-                        className={`py-1.5 px-1.5 rounded-lg font-semibold transition cursor-pointer text-center whitespace-nowrap inline-flex items-center justify-center gap-1 ${
-                            filterTab === 'manager'
-                                ? 'bg-card text-foreground shadow-xs border border-border/60'
-                                : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                    >
-                        <span>Trực tiếp</span>
-                        {managerRequestsCount > 0 && (
-                            <span className="px-1.5 py-0.2 text-[9px] font-bold bg-amber-500 text-white rounded-full">
-                                {managerRequestsCount}
-                            </span>
-                        )}
-                    </button>
-                    <button
-                        onClick={() => setFilterTab('ai')}
-                        className={`py-1.5 px-1.5 rounded-lg font-semibold transition cursor-pointer text-center whitespace-nowrap ${
-                            filterTab === 'ai'
-                                ? 'bg-card text-foreground shadow-xs border border-border/60'
-                                : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                    >
-                        Chat AI
-                    </button>
-                </div>
-
-                {/* Search Bar */}
-                <div className="p-2 border-b border-border">
-                    <div className="flex items-center gap-2 px-2.5 py-1.5 bg-muted/50 rounded-lg border border-input text-xs">
-                        <Search size={13} className="text-muted-foreground flex-shrink-0" />
-                        <input
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Tìm theo tên hoặc nội dung..."
-                            className="bg-transparent outline-none flex-1 text-xs text-foreground placeholder:text-muted-foreground"
-                        />
-                        {searchQuery && (
-                            <button
-                                onClick={() => setSearchQuery('')}
-                                className="text-muted-foreground hover:text-foreground cursor-pointer"
-                            >
-                                <X size={12} />
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* Conversation List */}
-                <div className="flex-1 min-h-0 overflow-y-auto scrollbarCustom">
-                    {filteredConversations.length === 0 && (
-                        <div className="text-center text-xs text-muted-foreground mt-10 px-4">
-                            Không có cuộc hội thoại nào
+                    <div className="min-w-0">
+                        <h1 className="text-lg font-bold tracking-tight text-foreground leading-tight truncate">
+                            Hỗ trợ trực tuyến
+                        </h1>
+                        <div className="flex items-center gap-1.5 text-xs font-medium mt-0.5">
+                            {connected ? (
+                                <>
+                                    <span
+                                        className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <span className="text-emerald-600 dark:text-emerald-400 truncate">
+                                        Socket đã kết nối
+                                    </span>
+                                </>
+                            ) : (
+                                <>
+                                    <span
+                                        className="w-2 h-2 rounded-full bg-destructive shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <span className="text-destructive truncate">
+                                        Socket mất kết nối
+                                    </span>
+                                </>
+                            )}
                         </div>
-                    )}
-                    {filteredConversations.map((conv) => {
-                        const isManagerMode = conv.chatMode === 'manager';
-                        return (
-                            <button
-                                key={conv.conversationId}
-                                onClick={() => selectConversation(conv)}
-                                className={`w-full text-left px-3.5 py-2.5 border-b border-border/60 hover:bg-muted/50 transition cursor-pointer ${
-                                    selectedId === conv.conversationId
-                                        ? 'bg-muted border-l-4 border-l-primary'
-                                        : ''
-                                }`}
-                            >
-                                <div className="flex items-center justify-between mb-1">
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                        <div
-                                            className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 text-white ${
-                                                isManagerMode
-                                                    ? 'bg-gradient-to-br from-emerald-500 to-teal-600'
-                                                    : 'bg-gradient-to-br from-violet-500 to-indigo-600'
-                                            }`}
-                                        >
-                                            {isManagerMode ? (
-                                                <Headphones size={11} />
-                                            ) : (
-                                                <Bot size={11} />
-                                            )}
-                                        </div>
-                                        <span className="text-xs font-semibold truncate text-foreground">
-                                            {conv.customerName || 'Khách vãng lai'}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-1 flex-shrink-0">
-                                        {/* Badge chế độ */}
-                                        {isManagerMode ? (
-                                            <span className="px-1.5 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 rounded-md">
-                                                Hỗ trợ trực tiếp
-                                            </span>
-                                        ) : (
-                                            <span className="px-1.5 py-0.5 text-[9px] font-medium bg-violet-100 text-violet-800 dark:bg-violet-950/80 dark:text-violet-300 rounded-md">
-                                                Hội thoại AI
-                                            </span>
-                                        )}
-
-                                        {(unreadMap[conv.conversationId] || 0) > 0 && (
-                                            <span className="px-1.5 py-0.2 text-[9px] font-bold bg-destructive text-destructive-foreground rounded-full">
-                                                {unreadMap[conv.conversationId]}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                                <p className="text-[11px] text-muted-foreground truncate pl-7">
-                                    {conv.lastMessage || 'Bắt đầu hội thoại'}
-                                </p>
-                                <p className="text-[10px] text-muted-foreground/80 pl-7 mt-0.5 flex items-center gap-1">
-                                    <Clock size={9} />
-                                    {formatDate(conv.lastMessageAt || conv.createdAt)}
-                                </p>
-                            </button>
-                        );
-                    })}
+                    </div>
                 </div>
+
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={fetchConversations}
+                    disabled={loading}
+                    aria-label="Làm mới danh sách hội thoại"
+                    className="w-10 h-10 has-[>svg]:px-0 rounded-xl border-border/80 shrink-0 cursor-pointer"
+                >
+                    <RefreshCw
+                        className={`w-4 h-4 ${loading ? 'animate-spin text-primary' : ''}`}
+                    />
+                </Button>
             </div>
 
-            {/* RIGHT: Chat panel */}
-            {selectedConv ? (
-                <div className={`flex-1 h-full min-h-0 flex flex-col bg-background min-w-0 w-full ${!selectedConv ? 'hidden md:flex' : 'flex'}`}>
-                    {/* Chat header */}
-                    <div className="flex items-center justify-between px-3 sm:px-5 py-3 border-b border-border bg-card/30">
-                        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                            {/* Back button on mobile */}
+            {/* Master-Detail Container */}
+            <div className="flex flex-1 min-h-0 h-full max-h-full md:rounded-xl md:overflow-hidden md:border md:border-border md:bg-card/30 md:shadow-xs w-full min-w-0">
+                {/* LEFT: Conversation list */}
+                <div
+                    className={`w-full md:w-80 lg:w-[340px] xl:w-[380px] h-full min-h-0 flex-shrink-0 md:border-r md:border-border flex flex-col gap-2.5 md:gap-0 bg-transparent md:bg-card ${
+                        selectedConv ? 'hidden md:flex' : 'flex'
+                    }`}
+                >
+                    {/* Desktop Header */}
+                    <div className="hidden md:flex items-center justify-between px-4 py-3 border-b border-border">
+                        <div className="flex items-center gap-2">
+                            <MessageSquare size={16} className="text-primary" />
+                            <span className="font-semibold text-sm">
+                                Hội thoại khách hàng
+                            </span>
+                            {totalUnread > 0 && (
+                                <span className="px-1.5 py-0.5 text-[10px] font-bold bg-destructive text-destructive-foreground rounded-full">
+                                    {totalUnread}
+                                </span>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {connected ? (
+                                <span
+                                    className="flex items-center gap-1 text-[11px] text-emerald-500 font-medium"
+                                    title="Socket đã kết nối"
+                                >
+                                    <Wifi size={13} />
+                                </span>
+                            ) : (
+                                <span
+                                    className="flex items-center gap-1 text-[11px] text-destructive font-medium"
+                                    title="Socket mất kết nối"
+                                >
+                                    <WifiOff size={13} />
+                                </span>
+                            )}
                             <button
                                 type="button"
-                                onClick={() => setSelectedId(null)}
-                                className="md:hidden p-1.5 -ml-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer flex-shrink-0"
-                                title="Quay lại danh sách"
+                                onClick={fetchConversations}
+                                aria-label="Làm mới danh sách hội thoại"
+                                className="p-1 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition cursor-pointer"
+                                title="Làm mới"
                             >
-                                <ArrowLeft size={18} />
+                                <RefreshCw
+                                    size={13}
+                                    className={loading ? 'animate-spin' : ''}
+                                />
                             </button>
-                            <div
-                                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shadow-xs text-white shrink-0 ${
-                                    selectedConv.chatMode === 'manager'
-                                        ? 'bg-gradient-to-br from-emerald-500 to-teal-600'
-                                        : 'bg-gradient-to-br from-violet-500 to-indigo-600'
-                                }`}
-                            >
-                                {selectedConv.chatMode === 'manager' ? (
-                                    <Headphones size={15} />
-                                ) : (
-                                    <Bot size={15} />
-                                )}
-                            </div>
-                            <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                                    <p className="font-semibold text-xs sm:text-sm text-foreground truncate max-w-[120px] sm:max-w-none">
-                                        {selectedConv.customerName || 'Khách vãng lai'}
-                                    </p>
-                                    {selectedConv.chatMode === 'manager' ? (
-                                        <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 rounded-full flex items-center gap-1">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                            Hỗ trợ trực tiếp
-                                        </span>
-                                    ) : (
-                                        <span className="px-2 py-0.5 text-[10px] font-medium bg-violet-100 text-violet-800 dark:bg-violet-950/80 dark:text-violet-300 rounded-full flex items-center gap-1">
-                                            <Sparkles size={10} />
-                                            Hội thoại AI
-                                        </span>
-                                    )}
-                                </div>
-                                <p className="text-[11px] text-muted-foreground mt-0.5 truncate max-w-[140px] sm:max-w-none">
-                                    ID: <span className="font-mono text-[10px]">{selectedConv.conversationId.slice(0, 8)}...</span>
-                                </p>
-                            </div>
                         </div>
+                    </div>
 
-                        {/* Action buttons */}
-                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                            {selectedConv.chatMode === 'ai' ? (
+                    {/* 3-Column Segmented Filter Tabs */}
+                    <div className="grid grid-cols-3 gap-1 p-1 md:p-1.5 rounded-2xl md:rounded-none bg-primary/10 md:bg-muted/40 border border-border/60 md:border-0 md:border-b md:border-border text-xs shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setFilterTab('all')}
+                            className={`py-2 md:py-1.5 px-1.5 rounded-xl md:rounded-lg transition cursor-pointer text-center whitespace-nowrap ${
+                                filterTab === 'all'
+                                    ? 'bg-card text-primary md:text-foreground font-bold md:font-semibold shadow-xs border border-border/60'
+                                    : 'text-muted-foreground hover:text-foreground font-medium md:font-semibold border border-transparent'
+                            }`}
+                        >
+                            <span className="md:hidden">
+                                Tất cả ({conversations.length})
+                            </span>
+                            <span className="hidden md:inline">Tất cả</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setFilterTab('manager')}
+                            className={`py-2 md:py-1.5 px-1.5 rounded-xl md:rounded-lg transition cursor-pointer text-center whitespace-nowrap inline-flex items-center justify-center gap-1 ${
+                                filterTab === 'manager'
+                                    ? 'bg-card text-primary md:text-foreground font-bold md:font-semibold shadow-xs border border-border/60'
+                                    : 'text-muted-foreground hover:text-foreground font-medium md:font-semibold border border-transparent'
+                            }`}
+                        >
+                            <span className="md:hidden">
+                                Quản lý ({managerRequestsCount})
+                            </span>
+                            <span className="hidden md:inline">Trực tiếp</span>
+                            {managerRequestsCount > 0 && (
+                                <span className="hidden md:inline-flex px-1.5 py-0.5 text-[9px] font-bold bg-amber-500 text-white rounded-full leading-none">
+                                    {managerRequestsCount}
+                                </span>
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setFilterTab('ai')}
+                            className={`py-2 md:py-1.5 px-1.5 rounded-xl md:rounded-lg transition cursor-pointer text-center whitespace-nowrap ${
+                                filterTab === 'ai'
+                                    ? 'bg-card text-primary md:text-foreground font-bold md:font-semibold shadow-xs border border-border/60'
+                                    : 'text-muted-foreground hover:text-foreground font-medium md:font-semibold border border-transparent'
+                            }`}
+                        >
+                            <span className="md:hidden">
+                                AI trực ({aiRequestsCount})
+                            </span>
+                            <span className="hidden md:inline">Chat AI</span>
+                        </button>
+                    </div>
+
+                    {/* Search Bar */}
+                    <div className="md:p-2 md:border-b md:border-border shrink-0">
+                        <div className="flex items-center gap-2 px-3.5 py-2.5 md:px-2.5 md:py-1.5 bg-card md:bg-muted/50 rounded-2xl md:rounded-lg border border-border/80 md:border-input shadow-xs md:shadow-none text-xs focus-within:border-primary/60">
+                            <Search
+                                size={14}
+                                className="text-muted-foreground flex-shrink-0"
+                            />
+                            <input
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Tìm tên khách hàng, nội dung..."
+                                className="bg-transparent outline-none flex-1 text-xs text-foreground placeholder:text-muted-foreground min-w-0"
+                            />
+                            {searchQuery && (
                                 <button
-                                    onClick={() => handleSwitchMode('manager')}
-                                    className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition cursor-pointer shadow-xs whitespace-nowrap"
-                                    title="Tiếp quản cuộc trò chuyện từ AI"
+                                    type="button"
+                                    onClick={() => setSearchQuery('')}
+                                    aria-label="Xóa từ khóa tìm kiếm"
+                                    className="text-muted-foreground hover:text-foreground cursor-pointer p-0.5"
                                 >
-                                    <Headphones size={13} />
-                                    <span className="hidden sm:inline">Tiếp quản hội thoại</span>
-                                    <span className="sm:hidden">Tiếp quản</span>
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={() => handleSwitchMode('ai')}
-                                    className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer whitespace-nowrap"
-                                    title="Chuyển cuộc trò chuyện về cho AI"
-                                >
-                                    <RotateCcw size={13} />
-                                    <span className="hidden sm:inline">Chuyển về cho AI</span>
-                                    <span className="sm:hidden">Cho AI</span>
+                                    <X size={13} />
                                 </button>
                             )}
                         </div>
                     </div>
 
-                    {/* Messages Body */}
-                    <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-3 sm:py-4 space-y-1 scrollbarCustom">
-                        {messages.length === 0 && (
-                            <p className="text-center text-sm text-muted-foreground mt-10">
-                                Chưa có tin nhắn nào trong cuộc hội thoại này
-                            </p>
+                    {/* Conversation List */}
+                    <div className="flex-1 min-h-0 overflow-y-auto scrollbarCustom space-y-2.5 md:space-y-0 pb-1 md:pb-0">
+                        {filteredConversations.length === 0 && (
+                            <div className="text-center text-xs text-muted-foreground py-10 px-4 bg-card border border-border/80 rounded-2xl shadow-xs md:bg-transparent md:border-0 md:rounded-none md:shadow-none">
+                                Không có cuộc hội thoại nào
+                            </div>
                         )}
-                        {messages.map((msg, i) => {
-                            const isAi = msg.senderRole === 'ai';
-                            const isAdmin = msg.senderRole === 'admin';
-                            const isSystem = msg.senderRole === 'system';
-
-                            if (isSystem) {
-                                return (
-                                    <div key={msg._id || i} className="flex justify-center my-3">
-                                        <span className="text-[11px] px-3 py-1 rounded-full bg-muted text-muted-foreground border border-border/40 text-center">
-                                            {msg.text}
-                                        </span>
-                                    </div>
-                                );
-                            }
+                        {filteredConversations.map((conv) => {
+                            const isManagerMode = conv.chatMode === 'manager';
+                            const isSelected = selectedId === conv.conversationId;
+                            const unreadCount = unreadMap[conv.conversationId] || 0;
+                            const initial = getCustomerInitial(conv.customerName);
 
                             return (
-                                <div
-                                    key={msg._id || i}
-                                    className={`flex gap-2 ${
-                                        isAdmin ? 'flex-row-reverse' : 'flex-row'
-                                    } items-end mb-3`}
+                                <button
+                                    key={conv.conversationId}
+                                    type="button"
+                                    onClick={() => selectConversation(conv)}
+                                    className={`w-full text-left p-3.5 md:px-3.5 md:py-2.5 rounded-2xl md:rounded-none border md:border-0 md:border-b md:border-border/60 bg-card md:bg-transparent shadow-xs md:shadow-none md:hover:bg-muted/50 transition cursor-pointer flex items-center gap-3 md:gap-2.5 ${
+                                        isSelected
+                                            ? 'border-primary ring-1 ring-primary/30 md:ring-0 md:bg-muted md:border-l-4 md:border-l-primary'
+                                            : 'border-border/80 hover:border-primary/40'
+                                    }`}
                                 >
-                                    {!isAdmin && (
-                                        <div
-                                            className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-white shadow-xs ${
-                                                isAi
-                                                    ? 'bg-gradient-to-br from-violet-500 to-indigo-600'
-                                                    : 'bg-muted-foreground/60'
-                                            }`}
-                                        >
-                                            {isAi ? <Bot size={13} /> : <User size={13} />}
-                                        </div>
+                                    {/* Avatar */}
+                                    {conv.customerAvatar ? (
+                                        <img
+                                            src={conv.customerAvatar}
+                                            alt={conv.customerName || 'Khách hàng'}
+                                            className="w-11 h-11 md:w-7 md:h-7 rounded-full object-cover flex-shrink-0 border border-border/60"
+                                        />
+                                    ) : (
+                                        <>
+                                            <div className="flex md:hidden w-11 h-11 rounded-full flex-shrink-0 items-center justify-center bg-primary/15 text-primary border border-primary/20 font-bold text-sm">
+                                                {initial || <User size={18} />}
+                                            </div>
+                                            <div
+                                                className={`hidden md:flex w-7 h-7 rounded-full items-center justify-center flex-shrink-0 text-white ${
+                                                    isManagerMode
+                                                        ? 'bg-gradient-to-br from-emerald-500 to-teal-600'
+                                                        : 'bg-gradient-to-br from-violet-500 to-indigo-600'
+                                                }`}
+                                            >
+                                                {isManagerMode ? (
+                                                    <Headphones size={12} />
+                                                ) : (
+                                                    <Bot size={12} />
+                                                )}
+                                            </div>
+                                        </>
                                     )}
 
-                                    <div
-                                        className={`max-w-[85%] sm:max-w-[70%] px-3.5 py-2 rounded-2xl text-sm leading-relaxed shadow-xs ${
-                                            isAdmin
-                                                ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-br-sm'
-                                                : isAi
-                                                  ? 'bg-violet-50/80 dark:bg-violet-950/40 text-violet-950 dark:text-violet-100 rounded-bl-sm border border-violet-200 dark:border-violet-800'
-                                                  : 'bg-muted text-foreground rounded-bl-sm'
-                                        }`}
-                                        style={{
-                                            whiteSpace: 'pre-wrap',
-                                            wordBreak: 'break-word',
-                                        }}
-                                    >
-                                        <div className="flex items-center justify-between gap-3 mb-1 text-[10px] font-semibold opacity-80 border-b border-black/5 dark:border-white/5 pb-0.5">
-                                            <span>
-                                                {isAdmin
-                                                    ? `Quản lý (${msg.senderName || user?.name || 'Admin'})`
-                                                    : isAi
-                                                      ? 'Trợ lý AI'
-                                                      : `Khách hàng (${msg.senderName || selectedConv.customerName || 'Khách'})`}
+                                    {/* Middle: Name + mode pill + preview */}
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <span className="text-sm md:text-xs font-bold md:font-semibold truncate text-foreground">
+                                                {conv.customerName || 'Khách vãng lai'}
                                             </span>
-                                            <span>{formatTime(msg.createdAt)}</span>
+                                            {isManagerMode ? (
+                                                <>
+                                                    <span className="md:hidden px-2 py-0.5 text-[10px] font-bold bg-primary/15 text-primary rounded-full shrink-0">
+                                                        Quản lý
+                                                    </span>
+                                                    <span className="hidden md:inline-flex px-1.5 py-0.5 text-[9px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 rounded-md shrink-0">
+                                                        Hỗ trợ trực tiếp
+                                                    </span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <span className="md:hidden px-2 py-0.5 text-[10px] font-semibold bg-muted text-muted-foreground rounded-full shrink-0">
+                                                        AI
+                                                    </span>
+                                                    <span className="hidden md:inline-flex px-1.5 py-0.5 text-[9px] font-medium bg-violet-500/15 text-violet-800 dark:text-violet-300 rounded-md shrink-0">
+                                                        Hội thoại AI
+                                                    </span>
+                                                </>
+                                            )}
                                         </div>
-                                        <p>{formatChatText(msg.text)}</p>
+
+                                        <p className="text-xs md:text-[11px] text-muted-foreground truncate mt-0.5">
+                                            {conv.lastMessage || 'Bắt đầu hội thoại'}
+                                        </p>
+
+                                        <p className="hidden md:flex text-[10px] text-muted-foreground/80 mt-0.5 items-center gap-1">
+                                            <Clock size={9} />
+                                            {formatDate(
+                                                conv.lastMessageAt || conv.createdAt
+                                            )}
+                                        </p>
                                     </div>
-                                </div>
+
+                                    {/* Right: Time + unread circular badge */}
+                                    <div className="flex flex-col items-end justify-center gap-1 shrink-0">
+                                        <span className="md:hidden text-[11px] font-semibold text-muted-foreground">
+                                            {formatTime(
+                                                conv.lastMessageAt || conv.createdAt
+                                            )}
+                                        </span>
+                                        {unreadCount > 0 && (
+                                            <span className="min-w-5 h-5 px-1.5 text-[10px] font-bold bg-primary text-primary-foreground rounded-full inline-flex items-center justify-center leading-none">
+                                                {unreadCount}
+                                            </span>
+                                        )}
+                                    </div>
+                                </button>
                             );
                         })}
-                        <div ref={messagesEndRef} />
                     </div>
+                </div>
 
-                    {/* Input Area */}
-                    <div className="px-3 sm:px-5 pb-3 sm:pb-4 pt-2 border-t border-border bg-card/20">
-                        <div className="flex items-end gap-2 sm:gap-2.5 bg-muted/40 rounded-xl pl-3.5 pr-2 py-1.5 border border-border focus-within:ring-2 focus-within:ring-primary/20">
-                            <textarea
-                                ref={inputRef}
-                                value={input}
-                                onChange={(e) => setInput(e.target.value)}
-                                onKeyDown={handleKeyDown}
-                                placeholder="Nhập tin nhắn trả lời khách hàng..."
-                                rows={1}
-                                className="block flex-1 min-h-8 resize-none bg-transparent text-sm outline-none leading-5 py-1.5 max-h-24 overflow-y-auto placeholder:text-muted-foreground text-foreground"
-                            />
-                            <button
-                                onClick={handleSend}
-                                disabled={sending || !input.trim()}
-                                className="flex-shrink-0 w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer shadow-xs"
-                                title="Gửi tin nhắn"
-                            >
-                                <Send size={14} />
-                            </button>
+                {/* RIGHT: Chat panel */}
+                {selectedConv ? (
+                    <div className="flex-1 h-full min-h-0 flex flex-col min-w-0 w-full rounded-2xl md:rounded-none border border-border/80 md:border-0 bg-card md:bg-background shadow-xs md:shadow-none overflow-hidden">
+                        {/* Chat header */}
+                        <div className="flex items-center justify-between gap-2 px-3 sm:px-5 py-3 border-b border-border/80 bg-card md:bg-card/30 shrink-0">
+                            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                                {/* Back button on mobile */}
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedId(null)}
+                                    aria-label="Quay lại danh sách hội thoại"
+                                    className="md:hidden w-9 h-9 -ml-1 rounded-xl hover:bg-muted text-foreground flex items-center justify-center cursor-pointer flex-shrink-0"
+                                    title="Quay lại danh sách"
+                                >
+                                    <ArrowLeft size={18} />
+                                </button>
+
+                                {/* Desktop avatar */}
+                                <div
+                                    className={`hidden md:flex w-9 h-9 rounded-full items-center justify-center shadow-xs text-white shrink-0 ${
+                                        selectedConv.chatMode === 'manager'
+                                            ? 'bg-gradient-to-br from-emerald-500 to-teal-600'
+                                            : 'bg-gradient-to-br from-violet-500 to-indigo-600'
+                                    }`}
+                                >
+                                    {selectedConv.chatMode === 'manager' ? (
+                                        <Headphones size={15} />
+                                    ) : (
+                                        <Bot size={15} />
+                                    )}
+                                </div>
+
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <p className="font-bold md:font-semibold text-sm text-foreground truncate max-w-[160px] sm:max-w-none">
+                                            {selectedConv.customerName ||
+                                                'Khách vãng lai'}
+                                        </p>
+                                        {selectedConv.chatMode === 'manager' ? (
+                                            <span className="hidden md:inline-flex px-2 py-0.5 text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 rounded-full items-center gap-1">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                                Hỗ trợ trực tiếp
+                                            </span>
+                                        ) : (
+                                            <span className="hidden md:inline-flex px-2 py-0.5 text-[10px] font-medium bg-violet-500/15 text-violet-800 dark:text-violet-300 rounded-full items-center gap-1">
+                                                <Sparkles size={10} />
+                                                Hội thoại AI
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {/* Mobile mode subtitle */}
+                                    <p className="md:hidden text-[11px] text-muted-foreground truncate mt-0.5">
+                                        {selectedConv.chatMode === 'manager'
+                                            ? 'Chế độ: Quản lý tiếp nhận'
+                                            : 'Chế độ: AI đang trực'}
+                                    </p>
+
+                                    {/* Desktop conversation ID */}
+                                    <p className="hidden md:block text-[11px] text-muted-foreground mt-0.5 truncate">
+                                        ID:{' '}
+                                        <span className="font-mono text-[10px]">
+                                            {selectedConv.conversationId.slice(
+                                                0,
+                                                8
+                                            )}
+                                            ...
+                                        </span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Action buttons */}
+                            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                                {selectedConv.chatMode === 'ai' ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSwitchMode('manager')}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl md:rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary md:border-0 md:bg-primary md:hover:bg-primary/90 md:text-primary-foreground transition cursor-pointer shadow-2xs whitespace-nowrap"
+                                        title="Tiếp quản cuộc trò chuyện từ AI"
+                                    >
+                                        <Headphones size={14} />
+                                        <span className="md:hidden">
+                                            Tiếp nhận
+                                        </span>
+                                        <span className="hidden md:inline">
+                                            Tiếp quản hội thoại
+                                        </span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSwitchMode('ai')}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl md:rounded-lg border border-border/80 bg-card hover:bg-muted text-foreground md:text-muted-foreground md:hover:text-foreground transition cursor-pointer shadow-2xs whitespace-nowrap"
+                                        title="Chuyển cuộc trò chuyện về cho AI"
+                                    >
+                                        <Bot size={14} className="md:hidden" />
+                                        <RotateCcw
+                                            size={13}
+                                            className="hidden md:block"
+                                        />
+                                        <span className="md:hidden">
+                                            Trả về AI
+                                        </span>
+                                        <span className="hidden md:inline">
+                                            Chuyển về cho AI
+                                        </span>
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Messages Body */}
+                        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-3.5 sm:py-4 space-y-3 scrollbarCustom bg-background/60 md:bg-transparent">
+                            {messages.length === 0 && (
+                                <p className="text-center text-sm text-muted-foreground mt-10">
+                                    Chưa có tin nhắn nào trong cuộc hội thoại này
+                                </p>
+                            )}
+                            {messages.map((msg, i) => {
+                                const isAi = msg.senderRole === 'ai';
+                                const isAdmin = msg.senderRole === 'admin';
+                                const isSystem = msg.senderRole === 'system';
+
+                                if (isSystem) {
+                                    return (
+                                        <div
+                                            key={msg._id || i}
+                                            className="flex justify-center my-2"
+                                        >
+                                            <span className="text-[11px] px-3 py-1 rounded-full bg-muted text-muted-foreground border border-border/40 text-center">
+                                                {msg.text}
+                                            </span>
+                                        </div>
+                                    );
+                                }
+
+                                return (
+                                    <div
+                                        key={msg._id || i}
+                                        className={`flex gap-2 ${
+                                            isAdmin
+                                                ? 'justify-end'
+                                                : 'justify-start'
+                                        } items-end`}
+                                    >
+                                        {!isAdmin && (
+                                            <div
+                                                className={`hidden md:flex flex-shrink-0 w-7 h-7 rounded-full items-center justify-center text-white shadow-xs ${
+                                                    isAi
+                                                        ? 'bg-gradient-to-br from-violet-500 to-indigo-600'
+                                                        : 'bg-muted-foreground/60'
+                                                }`}
+                                            >
+                                                {isAi ? (
+                                                    <Bot size={13} />
+                                                ) : (
+                                                    <User size={13} />
+                                                )}
+                                            </div>
+                                        )}
+
+                                        <div
+                                            className={`flex flex-col max-w-[85%] sm:max-w-[75%] md:max-w-[70%] ${
+                                                isAdmin
+                                                    ? 'items-end'
+                                                    : 'items-start'
+                                            }`}
+                                        >
+                                            <div
+                                                className={`px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed shadow-2xs ${
+                                                    isAdmin
+                                                        ? 'bg-primary text-primary-foreground rounded-tr-sm'
+                                                        : isAi
+                                                          ? 'bg-violet-500/10 dark:bg-violet-500/15 text-foreground rounded-tl-sm border border-violet-500/25'
+                                                          : 'bg-card md:bg-muted text-foreground rounded-tl-sm border border-border/80 md:border-transparent'
+                                                }`}
+                                                style={{
+                                                    whiteSpace: 'pre-wrap',
+                                                    wordBreak: 'break-word',
+                                                }}
+                                            >
+                                                {/* Desktop header inside bubble */}
+                                                <div
+                                                    className={`hidden md:flex items-center justify-between gap-3 mb-1 text-[10px] font-semibold opacity-80 border-b pb-0.5 ${
+                                                        isAdmin
+                                                            ? 'border-primary-foreground/20'
+                                                            : 'border-border/60'
+                                                    }`}
+                                                >
+                                                    <span>
+                                                        {isAdmin
+                                                            ? `Quản lý (${msg.senderName || user?.name || 'Admin'})`
+                                                            : isAi
+                                                              ? 'Trợ lý AI'
+                                                              : `Khách hàng (${msg.senderName || selectedConv.customerName || 'Khách'})`}
+                                                    </span>
+                                                    <span>
+                                                        {formatTime(
+                                                            msg.createdAt
+                                                        )}
+                                                    </span>
+                                                </div>
+
+                                                {/* Mobile AI tag */}
+                                                {isAi && (
+                                                    <div className="md:hidden flex items-center gap-1 text-[10px] font-semibold text-violet-700 dark:text-violet-300 mb-0.5">
+                                                        <Bot size={11} />
+                                                        <span>Trợ lý AI</span>
+                                                    </div>
+                                                )}
+
+                                                <p>
+                                                    {formatChatText(msg.text)}
+                                                </p>
+                                            </div>
+
+                                            {/* Mobile timestamp below bubble */}
+                                            <span className="md:hidden text-[11px] font-medium text-muted-foreground mt-1 px-1">
+                                                {formatTime(msg.createdAt)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            <div ref={messagesEndRef} />
+                        </div>
+
+                        {/* Input Area */}
+                        <div className="px-3 sm:px-5 py-2.5 sm:py-3.5 border-t border-border/80 bg-card md:bg-card/20 shrink-0">
+                            <div className="flex items-end gap-2 sm:gap-2.5">
+                                <div className="flex-1 flex items-center bg-background md:bg-muted/40 rounded-xl px-3.5 py-1.5 border border-border/80 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 min-w-0">
+                                    <textarea
+                                        ref={inputRef}
+                                        value={input}
+                                        onChange={(e) =>
+                                            setInput(e.target.value)
+                                        }
+                                        onKeyDown={handleKeyDown}
+                                        placeholder="Nhập tin nhắn trả lời..."
+                                        rows={1}
+                                        className="block w-full min-h-7 resize-none bg-transparent text-sm outline-none leading-5 py-1 max-h-24 overflow-y-auto placeholder:text-muted-foreground text-foreground"
+                                    />
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleSend}
+                                    disabled={sending || !input.trim()}
+                                    aria-label="Gửi tin nhắn"
+                                    className="w-10 h-10 shrink-0 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer shadow-xs"
+                                    title="Gửi tin nhắn"
+                                >
+                                    <Send size={16} />
+                                </button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            ) : (
-                <div className="hidden md:flex flex-1 flex-col items-center justify-center text-muted-foreground gap-3 p-4">
-                    <MessageSquare size={48} className="opacity-20" />
-                    <p className="text-sm">Chọn một hội thoại ở cột bên trái để xem và quản lý</p>
-                    <p className="text-xs text-muted-foreground/80 max-w-sm text-center">
-                        Tại đây Quản lý có thể theo dõi toàn bộ nội dung khách hàng trao đổi với AI, hoặc tiếp quản trả lời trực tiếp khi khách cần hỗ trợ.
-                    </p>
-                </div>
-            )}
+                ) : (
+                    <div className="hidden md:flex flex-1 flex-col items-center justify-center text-muted-foreground gap-3 p-4">
+                        <MessageSquare size={48} className="opacity-20" />
+                        <p className="text-sm">
+                            Chọn một hội thoại ở cột bên trái để xem và quản lý
+                        </p>
+                        <p className="text-xs text-muted-foreground/80 max-w-sm text-center">
+                            Tại đây Quản lý có thể theo dõi toàn bộ nội dung
+                            khách hàng trao đổi với AI, hoặc tiếp quản trả lời
+                            trực tiếp khi khách cần hỗ trợ.
+                        </p>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

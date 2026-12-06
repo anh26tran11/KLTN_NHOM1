@@ -137,6 +137,9 @@ const CustomersTab = () => {
             }
         }
         setDateError('');
+        if (dateRange !== 'custom') {
+            setDateRange('custom');
+        }
         setFilters(next);
     };
 
@@ -159,9 +162,9 @@ const CustomersTab = () => {
                           data: customerData.customerGrowth.map(
                               (item) => item.count
                           ),
-                          borderColor: '#f59e0b',
-                          backgroundColor: 'rgba(245, 158, 11, 0.2)',
-                          pointBackgroundColor: '#f59e0b',
+                          borderColor: '#ae4d1f',
+                          backgroundColor: 'rgba(174, 77, 31, 0.2)',
+                          pointBackgroundColor: '#ae4d1f',
                           pointRadius: 4,
                           fill: true,
                           tension: 0.35,
@@ -185,7 +188,7 @@ const CustomersTab = () => {
                 backgroundColor: 'rgba(24, 24, 27, 0.94)',
                 titleColor: '#fafafa',
                 bodyColor: '#e4e4e7',
-                borderColor: 'rgba(245, 158, 11, 0.3)',
+                borderColor: 'rgba(174, 77, 31, 0.35)',
                 borderWidth: 1,
                 padding: 10,
                 callbacks: {
@@ -213,11 +216,11 @@ const CustomersTab = () => {
 
     const getRankBadgeClass = (idx) => {
         if (idx === 0)
-            return 'bg-amber-500/20 text-amber-500 border-amber-500/40';
+            return 'bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/40';
         if (idx === 1)
-            return 'bg-slate-400/20 text-slate-300 border-slate-400/40';
+            return 'bg-slate-400/20 text-slate-600 dark:text-slate-300 border-slate-400/40';
         if (idx === 2)
-            return 'bg-orange-700/20 text-orange-400 border-orange-600/40';
+            return 'bg-orange-700/20 text-orange-700 dark:text-orange-400 border-orange-600/40';
         return 'bg-muted text-muted-foreground border-border';
     };
 
@@ -225,10 +228,10 @@ const CustomersTab = () => {
         periodPresets.find((p) => p.key === dateRange)?.label || 'Trong kỳ';
 
     return (
-        <div className="space-y-4 min-w-0">
+        <div className="space-y-3.5 sm:space-y-4 min-w-0">
             {/* Compact One-Line Period Filter Toolbar */}
-            <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 space-y-3 shadow-xs">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="rounded-2xl sm:rounded-xl border border-border/80 bg-card p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-xs">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
                     <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5">
                         <span className="text-xs font-semibold text-muted-foreground sm:mr-1 inline-flex items-center gap-1.5 shrink-0">
                             <Calendar className="w-3.5 h-3.5" /> Kỳ phân tích:
@@ -258,7 +261,7 @@ const CustomersTab = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
+                    <div className="grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-2 w-full sm:w-auto shrink-0">
                         <Button
                             type="button"
                             variant="outline"
@@ -287,18 +290,18 @@ const CustomersTab = () => {
                 </div>
 
                 {dateRange === 'custom' && (
-                    <div className="pt-2.5 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
+                    <div className="pt-2.5 border-t border-border/60 grid grid-cols-2 gap-2 sm:gap-3">
+                        <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
                                 Từ ngày
                             </label>
                             <input
                                 type="date"
-                                className={`w-full h-10 border ${
+                                className={`w-full min-w-0 h-10 border ${
                                     dateError
                                         ? 'border-rose-500'
                                         : 'border-border'
-                                } bg-background text-foreground px-3 rounded-xl text-xs sm:text-sm`}
+                                } bg-background text-foreground px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm`}
                                 value={filters.startDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(
@@ -309,17 +312,17 @@ const CustomersTab = () => {
                                 max={filters.endDate?.split('T')[0] || ''}
                             />
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
                                 Đến ngày
                             </label>
                             <input
                                 type="date"
-                                className={`w-full h-10 border ${
+                                className={`w-full min-w-0 h-10 border ${
                                     dateError
                                         ? 'border-rose-500'
                                         : 'border-border'
-                                } bg-background text-foreground px-3 rounded-xl text-xs sm:text-sm`}
+                                } bg-background text-foreground px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm`}
                                 value={filters.endDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(
@@ -340,13 +343,13 @@ const CustomersTab = () => {
             </div>
 
             {/* 4 Modern KPI Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="bg-card border border-border/80 rounded-xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
-                    <div className="space-y-0.5 min-w-0 pr-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
+                    <div className="space-y-0.5 min-w-0 sm:pr-2">
+                        <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
                             Tổng khách hàng
                         </p>
-                        <p className="text-2xl font-bold text-foreground">
+                        <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-foreground truncate">
                             {customerData?.summary?.totalCustomers ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
@@ -356,58 +359,58 @@ const CustomersTab = () => {
                             khách
                         </p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                    <div className="hidden sm:flex w-11 h-11 rounded-xl bg-primary/15 text-primary items-center justify-center shrink-0">
                         <Users className="w-5 h-5" />
                     </div>
                 </div>
 
-                <div className="bg-card border border-border/80 rounded-xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
-                    <div className="space-y-0.5 min-w-0 pr-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
+                    <div className="space-y-0.5 min-w-0 sm:pr-2">
+                        <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
                             Khách đăng ký mới
                         </p>
-                        <p className="text-2xl font-bold text-emerald-500">
+                        <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
                             {customerData?.summary?.newCustomers ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
                             Kỳ: {periodLabel}
                         </p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                    <div className="hidden sm:flex w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-500 items-center justify-center shrink-0">
                         <UserPlus className="w-5 h-5" />
                     </div>
                 </div>
 
-                <div className="bg-card border border-border/80 rounded-xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
-                    <div className="space-y-0.5 min-w-0 pr-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
+                    <div className="space-y-0.5 min-w-0 sm:pr-2">
+                        <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
                             Khách quay lại
                         </p>
-                        <p className="text-2xl font-bold text-sky-500">
+                        <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-sky-600 dark:text-sky-400 truncate">
                             {customerData?.summary?.returningCustomers ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
                             Đặt từ 2 hóa đơn trở lên
                         </p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
+                    <div className="hidden sm:flex w-11 h-11 rounded-xl bg-sky-500/15 text-sky-500 items-center justify-center shrink-0">
                         <Repeat className="w-5 h-5" />
                     </div>
                 </div>
 
-                <div className="bg-card border border-border/80 rounded-xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
-                    <div className="space-y-0.5 min-w-0 pr-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
+                    <div className="space-y-0.5 min-w-0 sm:pr-2">
+                        <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
                             Đơn TB / Khách
                         </p>
-                        <p className="text-2xl font-bold text-amber-500">
+                        <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-primary truncate">
                             {customerData?.summary?.avgOrdersPerCustomer ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
                             Tính trên khách có đặt đơn
                         </p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                    <div className="hidden sm:flex w-11 h-11 rounded-xl bg-primary/15 text-primary items-center justify-center shrink-0">
                         <ShoppingBag className="w-5 h-5" />
                     </div>
                 </div>
@@ -429,17 +432,17 @@ const CustomersTab = () => {
             ) : (
                 <>
                     {/* Top Customers Ranking Cards */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
                         {/* Top by Orders */}
-                        <Card className="p-4 sm:p-5 rounded-xl border border-border/80 bg-card text-foreground shadow-xs space-y-3">
+                        <Card className="p-3.5 sm:p-5 rounded-2xl sm:rounded-xl border border-border/80 bg-card text-foreground shadow-xs space-y-3 min-w-0">
                             <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                    <Trophy className="w-5 h-5 text-amber-500 shrink-0" />
-                                    <div>
-                                        <h2 className="text-base font-bold text-foreground">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
+                                    <div className="min-w-0">
+                                        <h2 className="text-[15px] sm:text-base font-bold text-foreground">
                                             Top khách hàng theo số đơn
                                         </h2>
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-[11px] sm:text-xs text-muted-foreground">
                                             Khách hàng thân thiết gọi món thường
                                             xuyên nhất
                                         </p>
@@ -448,17 +451,17 @@ const CustomersTab = () => {
                             </div>
 
                             {customerData.topByOrders?.length > 0 ? (
-                                <div className="overflow-x-auto border border-border/60 rounded-xl">
+                                <div className="overflow-x-auto border-0 sm:border sm:border-border/60 sm:rounded-xl">
                                     <table className="w-full text-xs sm:text-sm">
-                                        <thead className="bg-muted/40 text-muted-foreground text-[11px] sm:text-xs uppercase">
+                                        <thead className="border-b border-border/70 sm:border-b-0 sm:bg-muted/40 text-muted-foreground text-[10px] sm:text-xs uppercase">
                                             <tr>
-                                                <th className="text-left py-2.5 px-2 sm:px-3 w-11 sm:w-14">
+                                                <th className="text-left py-2 pr-2 sm:py-2.5 sm:px-3 w-10 sm:w-14">
                                                     Hạng
                                                 </th>
-                                                <th className="text-left py-2.5 px-2 sm:px-3">
+                                                <th className="text-left py-2 px-1.5 sm:py-2.5 sm:px-3">
                                                     Khách hàng
                                                 </th>
-                                                <th className="text-right py-2.5 px-2 sm:px-3 whitespace-nowrap">
+                                                <th className="text-right py-2 pl-2 sm:py-2.5 sm:px-3 whitespace-nowrap">
                                                     Số đơn
                                                 </th>
                                             </tr>
@@ -470,7 +473,7 @@ const CustomersTab = () => {
                                                         key={customer.userId}
                                                         className="hover:bg-muted/20 transition-colors"
                                                     >
-                                                        <td className="py-2.5 px-2 sm:px-3">
+                                                        <td className="py-2.5 pr-2 sm:px-3">
                                                             <span
                                                                 className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-extrabold border ${getRankBadgeClass(
                                                                     index
@@ -479,15 +482,15 @@ const CustomersTab = () => {
                                                                 #{index + 1}
                                                             </span>
                                                         </td>
-                                                        <td className="py-2.5 px-2 sm:px-3 min-w-0">
-                                                            <p className="font-semibold text-foreground truncate max-w-[130px] sm:max-w-[200px]">
+                                                        <td className="py-2.5 px-1.5 sm:px-3 min-w-0">
+                                                            <p className="font-semibold text-foreground truncate max-w-[140px] sm:max-w-[200px]">
                                                                 {customer.name}
                                                             </p>
-                                                            <p className="text-[11px] sm:text-xs text-muted-foreground truncate max-w-[130px] sm:max-w-[200px]">
+                                                            <p className="text-[11px] sm:text-xs text-muted-foreground truncate max-w-[140px] sm:max-w-[200px]">
                                                                 {customer.email}
                                                             </p>
                                                         </td>
-                                                        <td className="text-right py-2.5 px-2 sm:px-3 font-extrabold text-primary whitespace-nowrap">
+                                                        <td className="text-right py-2.5 pl-2 sm:px-3 font-extrabold text-primary tabular-nums whitespace-nowrap">
                                                             {
                                                                 customer.orderCount
                                                             }{' '}
@@ -514,15 +517,15 @@ const CustomersTab = () => {
                         </Card>
 
                         {/* Top by Revenue */}
-                        <Card className="p-4 sm:p-5 rounded-xl border border-border/80 bg-card text-foreground shadow-xs space-y-3">
+                        <Card className="p-3.5 sm:p-5 rounded-2xl sm:rounded-xl border border-border/80 bg-card text-foreground shadow-xs space-y-3 min-w-0">
                             <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                    <Trophy className="w-5 h-5 text-emerald-500 shrink-0" />
-                                    <div>
-                                        <h2 className="text-base font-bold text-foreground">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500 shrink-0" />
+                                    <div className="min-w-0">
+                                        <h2 className="text-[15px] sm:text-base font-bold text-foreground">
                                             Top khách hàng theo chi tiêu
                                         </h2>
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="text-[11px] sm:text-xs text-muted-foreground">
                                             Khách hàng đóng góp doanh thu cao
                                             nhất
                                         </p>
@@ -531,17 +534,17 @@ const CustomersTab = () => {
                             </div>
 
                             {customerData.topByRevenue?.length > 0 ? (
-                                <div className="overflow-x-auto border border-border/60 rounded-xl">
+                                <div className="overflow-x-auto border-0 sm:border sm:border-border/60 sm:rounded-xl">
                                     <table className="w-full text-xs sm:text-sm">
-                                        <thead className="bg-muted/40 text-muted-foreground text-[11px] sm:text-xs uppercase">
+                                        <thead className="border-b border-border/70 sm:border-b-0 sm:bg-muted/40 text-muted-foreground text-[10px] sm:text-xs uppercase">
                                             <tr>
-                                                <th className="text-left py-2.5 px-2 sm:px-3 w-11 sm:w-14">
+                                                <th className="text-left py-2 pr-2 sm:py-2.5 sm:px-3 w-10 sm:w-14">
                                                     Hạng
                                                 </th>
-                                                <th className="text-left py-2.5 px-2 sm:px-3">
+                                                <th className="text-left py-2 px-1.5 sm:py-2.5 sm:px-3">
                                                     Khách hàng
                                                 </th>
-                                                <th className="text-right py-2.5 px-2 sm:px-3 whitespace-nowrap">
+                                                <th className="text-right py-2 pl-2 sm:py-2.5 sm:px-3 whitespace-nowrap">
                                                     Tổng chi tiêu
                                                 </th>
                                             </tr>
@@ -553,7 +556,7 @@ const CustomersTab = () => {
                                                         key={customer.userId}
                                                         className="hover:bg-muted/20 transition-colors"
                                                     >
-                                                        <td className="py-2.5 px-2 sm:px-3">
+                                                        <td className="py-2.5 pr-2 sm:px-3">
                                                             <span
                                                                 className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-extrabold border ${getRankBadgeClass(
                                                                     index
@@ -562,15 +565,15 @@ const CustomersTab = () => {
                                                                 #{index + 1}
                                                             </span>
                                                         </td>
-                                                        <td className="py-2.5 px-2 sm:px-3 min-w-0">
-                                                            <p className="font-semibold text-foreground truncate max-w-[120px] sm:max-w-[200px]">
+                                                        <td className="py-2.5 px-1.5 sm:px-3 min-w-0">
+                                                            <p className="font-semibold text-foreground truncate max-w-[130px] sm:max-w-[200px]">
                                                                 {customer.name}
                                                             </p>
-                                                            <p className="text-[11px] sm:text-xs text-muted-foreground truncate max-w-[120px] sm:max-w-[200px]">
+                                                            <p className="text-[11px] sm:text-xs text-muted-foreground truncate max-w-[130px] sm:max-w-[200px]">
                                                                 {customer.email}
                                                             </p>
                                                         </td>
-                                                        <td className="text-right py-2.5 px-2 sm:px-3 font-extrabold text-emerald-500 whitespace-nowrap">
+                                                        <td className="text-right py-2.5 pl-2 sm:px-3 font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
                                                             {DisplayPriceInVND(
                                                                 customer.totalRevenue
                                                             )}
@@ -598,21 +601,21 @@ const CustomersTab = () => {
                     </div>
 
                     {/* Customer Growth Chart */}
-                    <Card className="p-4 sm:p-5 rounded-xl border border-border/80 bg-card text-foreground shadow-xs space-y-3">
+                    <Card className="p-3.5 sm:p-5 rounded-2xl sm:rounded-xl border border-border/80 bg-card text-foreground shadow-xs space-y-3 min-w-0">
                         <div className="flex items-center gap-2">
-                            <TrendingUp className="w-5 h-5 text-amber-500 shrink-0" />
-                            <div>
-                                <h2 className="text-base font-bold text-foreground">
+                            <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
+                            <div className="min-w-0">
+                                <h2 className="text-[15px] sm:text-base font-bold text-foreground">
                                     Tăng trưởng tài khoản khách hàng theo tháng
                                 </h2>
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-[11px] sm:text-xs text-muted-foreground">
                                     Số lượng tài khoản thực khách đăng ký mới
                                     qua từng tháng
                                 </p>
                             </div>
                         </div>
 
-                        <div className="h-64">
+                        <div className="h-56 sm:h-64">
                             {customerGrowthChartData ? (
                                 <Line
                                     data={customerGrowthChartData}

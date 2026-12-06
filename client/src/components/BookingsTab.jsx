@@ -140,6 +140,9 @@ const BookingsTab = () => {
             }
         }
         setDateError('');
+        if (dateRange !== 'custom') {
+            setDateRange('custom');
+        }
         setFilters(next);
     };
 
@@ -158,10 +161,10 @@ const BookingsTab = () => {
                       {
                           label: 'Số lượt đặt bàn',
                           data: bookingData.peakHours.map((item) => item.count),
-                          backgroundColor: 'rgba(245, 158, 11, 0.7)',
-                          borderColor: '#f59e0b',
+                          backgroundColor: 'rgba(174, 77, 31, 0.85)',
+                          borderColor: '#ae4d1f',
                           borderWidth: 1,
-                          borderRadius: 8,
+                          borderRadius: 6,
                       },
                   ],
               }
@@ -238,7 +241,7 @@ const BookingsTab = () => {
                 backgroundColor: 'rgba(24, 24, 27, 0.94)',
                 titleColor: '#fafafa',
                 bodyColor: '#e4e4e7',
-                borderColor: 'rgba(245, 158, 11, 0.3)',
+                borderColor: 'rgba(174, 77, 31, 0.35)',
                 borderWidth: 1,
                 padding: 10,
             },
@@ -262,10 +265,10 @@ const BookingsTab = () => {
     };
 
     return (
-        <div className="space-y-4 min-w-0">
+        <div className="space-y-3.5 sm:space-y-4 min-w-0">
             {/* Compact One-Line Period Filter Toolbar */}
-            <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 space-y-3 shadow-xs">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="rounded-2xl sm:rounded-xl border border-border/80 bg-card p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-xs">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
                     <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5">
                         <span className="text-xs font-semibold text-muted-foreground sm:mr-1 inline-flex items-center gap-1.5 shrink-0">
                             <Calendar className="w-3.5 h-3.5" /> Kỳ thống kê:
@@ -291,7 +294,7 @@ const BookingsTab = () => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
+                    <div className="grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-2 w-full sm:w-auto shrink-0">
                         <Button
                             type="button"
                             variant="outline"
@@ -320,18 +323,18 @@ const BookingsTab = () => {
                 </div>
 
                 {dateRange === 'custom' && (
-                    <div className="pt-2.5 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
+                    <div className="pt-2.5 border-t border-border/60 grid grid-cols-2 gap-2 sm:gap-3">
+                        <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
                                 Từ ngày
                             </label>
                             <input
                                 type="date"
-                                className={`w-full h-10 border ${
+                                className={`w-full min-w-0 h-10 border ${
                                     dateError
                                         ? 'border-rose-500'
                                         : 'border-border'
-                                } bg-background text-foreground px-3 rounded-xl text-xs sm:text-sm`}
+                                } bg-background text-foreground px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm`}
                                 value={filters.startDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(
@@ -342,17 +345,17 @@ const BookingsTab = () => {
                                 max={filters.endDate?.split('T')[0] || ''}
                             />
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
                                 Đến ngày
                             </label>
                             <input
                                 type="date"
-                                className={`w-full h-10 border ${
+                                className={`w-full min-w-0 h-10 border ${
                                     dateError
                                         ? 'border-rose-500'
                                         : 'border-border'
-                                } bg-background text-foreground px-3 rounded-xl text-xs sm:text-sm`}
+                                } bg-background text-foreground px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm`}
                                 value={filters.endDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(
@@ -373,30 +376,30 @@ const BookingsTab = () => {
             </div>
 
             {/* 4 Modern KPI Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="bg-card border border-border/80 rounded-xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
-                    <div className="space-y-0.5 min-w-0 pr-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
+                    <div className="space-y-0.5 min-w-0 sm:pr-2">
+                        <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
                             Tổng lượt đặt bàn
                         </p>
-                        <p className="text-2xl font-bold text-foreground">
+                        <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-foreground truncate">
                             {bookingData?.summary?.totalBookings ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
                             Trong kỳ đang chọn
                         </p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                    <div className="hidden sm:flex w-11 h-11 rounded-xl bg-primary/15 text-primary items-center justify-center shrink-0">
                         <CalendarCheck2 className="w-5 h-5" />
                     </div>
                 </div>
 
-                <div className="bg-card border border-border/80 rounded-xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
-                    <div className="space-y-0.5 min-w-0 pr-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
+                    <div className="space-y-0.5 min-w-0 sm:pr-2">
+                        <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
                             Đã xác nhận / Hoàn tất
                         </p>
-                        <p className="text-2xl font-bold text-emerald-500">
+                        <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
                             {(bookingData?.summary?.confirmedBookings || 0) +
                                 (bookingData?.summary?.completedBookings || 0)}
                         </p>
@@ -405,34 +408,34 @@ const BookingsTab = () => {
                             {bookingData?.summary?.pendingBookings || 0} lịch
                         </p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                    <div className="hidden sm:flex w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-500 items-center justify-center shrink-0">
                         <CheckCircle2 className="w-5 h-5" />
                     </div>
                 </div>
 
-                <div className="bg-card border border-border/80 rounded-xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
-                    <div className="space-y-0.5 min-w-0 pr-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
+                    <div className="space-y-0.5 min-w-0 sm:pr-2">
+                        <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
                             Số khách trung bình
                         </p>
-                        <p className="text-2xl font-bold text-sky-500">
+                        <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-sky-600 dark:text-sky-400 truncate">
                             {bookingData?.summary?.avgPartySize ?? 0} người
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
                             Quy mô nhóm khách / bàn
                         </p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
+                    <div className="hidden sm:flex w-11 h-11 rounded-xl bg-sky-500/15 text-sky-500 items-center justify-center shrink-0">
                         <Users className="w-5 h-5" />
                     </div>
                 </div>
 
-                <div className="bg-card border border-border/80 rounded-xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
-                    <div className="space-y-0.5 min-w-0 pr-2">
-                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
+                    <div className="space-y-0.5 min-w-0 sm:pr-2">
+                        <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
                             Tỷ lệ hủy lịch
                         </p>
-                        <p className="text-2xl font-bold text-rose-500">
+                        <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-rose-600 dark:text-rose-400 truncate">
                             {bookingData?.summary?.cancellationRate ?? 0}%
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
@@ -440,7 +443,7 @@ const BookingsTab = () => {
                             {bookingData?.summary?.cancelledBookings || 0} lịch
                         </p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-rose-500/15 text-rose-500 flex items-center justify-center shrink-0">
+                    <div className="hidden sm:flex w-11 h-11 rounded-xl bg-rose-500/15 text-rose-500 items-center justify-center shrink-0">
                         <Ban className="w-5 h-5" />
                     </div>
                 </div>
@@ -476,21 +479,21 @@ const BookingsTab = () => {
                 </Card>
             ) : (
                 <>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <Card className="p-4 sm:p-5 rounded-xl border border-border/80 bg-card shadow-xs space-y-3">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
+                        <Card className="p-3.5 sm:p-5 rounded-2xl sm:rounded-xl border border-border/80 bg-card shadow-xs space-y-3 min-w-0">
                             <div className="flex items-center gap-2">
-                                <Clock className="w-5 h-5 text-amber-500 shrink-0" />
-                                <div>
-                                    <h2 className="text-base font-bold text-foreground">
+                                <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
+                                <div className="min-w-0">
+                                    <h2 className="text-[15px] sm:text-base font-bold text-foreground">
                                         Khung giờ đặt bàn cao điểm
                                     </h2>
-                                    <p className="text-xs text-muted-foreground">
+                                    <p className="text-[11px] sm:text-xs text-muted-foreground">
                                         Các khung giờ thực khách đặt trước nhiều
                                         nhất
                                     </p>
                                 </div>
                             </div>
-                            <div className="h-64">
+                            <div className="h-56 sm:h-64">
                                 {peakHoursChartData ? (
                                     <Bar
                                         data={peakHoursChartData}
@@ -506,20 +509,20 @@ const BookingsTab = () => {
                             </div>
                         </Card>
 
-                        <Card className="p-4 sm:p-5 rounded-xl border border-border/80 bg-card shadow-xs space-y-3">
+                        <Card className="p-3.5 sm:p-5 rounded-2xl sm:rounded-xl border border-border/80 bg-card shadow-xs space-y-3 min-w-0">
                             <div className="flex items-center gap-2">
-                                <PieChartIcon className="w-5 h-5 text-sky-500 shrink-0" />
-                                <div>
-                                    <h2 className="text-base font-bold text-foreground">
+                                <PieChartIcon className="w-4 h-4 sm:w-5 sm:h-5 text-sky-500 shrink-0" />
+                                <div className="min-w-0">
+                                    <h2 className="text-[15px] sm:text-base font-bold text-foreground">
                                         Phân bố trạng thái đặt bàn
                                     </h2>
-                                    <p className="text-xs text-muted-foreground">
+                                    <p className="text-[11px] sm:text-xs text-muted-foreground">
                                         Tỷ trọng lịch chờ duyệt, xác nhận, hoàn
                                         thành và hủy
                                     </p>
                                 </div>
                             </div>
-                            <div className="h-64 flex items-center justify-center">
+                            <div className="h-56 sm:h-64 flex items-center justify-center">
                                 {statusChartData ? (
                                     <div className="max-w-xs w-full h-full">
                                         <Pie
@@ -553,20 +556,20 @@ const BookingsTab = () => {
                     </div>
 
                     {bookingsByDateChartData && (
-                        <Card className="p-4 sm:p-5 rounded-xl border border-border/80 bg-card shadow-xs space-y-3">
+                        <Card className="p-3.5 sm:p-5 rounded-2xl sm:rounded-xl border border-border/80 bg-card shadow-xs space-y-3 min-w-0">
                             <div className="flex items-center gap-2">
-                                <TrendingUp className="w-5 h-5 text-emerald-500 shrink-0" />
-                                <div>
-                                    <h2 className="text-base font-bold text-foreground">
+                                <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500 shrink-0" />
+                                <div className="min-w-0">
+                                    <h2 className="text-[15px] sm:text-base font-bold text-foreground">
                                         Xu hướng lượng đặt bàn theo ngày
                                     </h2>
-                                    <p className="text-xs text-muted-foreground">
+                                    <p className="text-[11px] sm:text-xs text-muted-foreground">
                                         Biến động số lượng lịch đặt bàn qua từng
                                         ngày
                                     </p>
                                 </div>
                             </div>
-                            <div className="h-64">
+                            <div className="h-56 sm:h-64">
                                 <Line
                                     data={bookingsByDateChartData}
                                     options={baseChartOptions}

@@ -1,13 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-    Card,
-    CardHeader,
-    CardTitle,
-    CardDescription,
-} from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, PlusCircle, Utensils, LayoutGrid } from 'lucide-react';
+import { RefreshCw, PlusCircle, Utensils } from 'lucide-react';
 import ActiveTableOrders from '@/components/ActiveTableOrders';
 import StaffAddOrderModal from '@/components/StaffAddOrderModal';
 import Axios from '@/utils/Axios';
@@ -80,39 +75,51 @@ const TableOrdersPage = () => {
     return (
         <div className="w-full space-y-3.5 sm:space-y-4 pb-4 min-w-0">
             {/* Header Card đồng bộ chuẩn CategoryPage */}
-            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between gap-4 border-border/80 rounded-xl shadow-xs items-start sm:items-center bg-card w-full min-w-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="p-3 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                        <Utensils className="w-6 h-6" />
+            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between gap-3.5 sm:gap-4 border-border/80 rounded-2xl sm:rounded-xl shadow-xs items-start sm:items-center bg-card w-full min-w-0">
+                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <Utensils className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
-                            Quản lý đơn gọi món (POS)
+                        <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight leading-tight">
+                            <span className="sm:hidden">Đơn gọi món (POS)</span>
+                            <span className="hidden sm:inline">
+                                Quản lý đơn gọi món (POS)
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Theo dõi món đang nấu, bưng món cho khách, in bill nhiệt K80 và thu tiền tự động qua VietQR SePay
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                Theo dõi món đang nấu, bưng món cho khách và thu tiền qua VietQR.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Theo dõi món đang nấu, bưng món cho khách, in bill nhiệt K80 và thu tiền tự động qua VietQR SePay
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+                <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:items-center sm:w-auto shrink-0">
                     <Button
+                        type="button"
                         variant="outline"
                         onClick={fetchData}
                         disabled={loading}
-                        className="h-10 px-3.5 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 rounded-xl cursor-pointer flex-1 sm:flex-initial"
+                        className="w-full sm:w-auto h-10 px-3.5 has-[>svg]:px-3.5 text-xs sm:text-sm font-semibold sm:font-medium flex items-center justify-center gap-2 rounded-xl cursor-pointer"
                     >
                         <RefreshCw
-                            className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`}
+                            className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin text-primary' : ''}`}
                         />
-                        Làm mới
+                        <span>Làm mới</span>
                     </Button>
 
                     <Button
+                        type="button"
                         onClick={() => setOpenAddModal(true)}
-                        className="h-10 px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 rounded-xl cursor-pointer flex-1 sm:flex-initial whitespace-nowrap"
+                        className="w-full sm:w-auto h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 rounded-xl cursor-pointer whitespace-nowrap shadow-xs"
                     >
-                        <PlusCircle className="w-4 h-4" /> Đặt món cho khách
+                        <PlusCircle className="w-4 h-4 shrink-0" />
+                        <span className="sm:hidden">Đặt món</span>
+                        <span className="hidden sm:inline">Đặt món cho khách</span>
                     </Button>
                 </div>
             </Card>

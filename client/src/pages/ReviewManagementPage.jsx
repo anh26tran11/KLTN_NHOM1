@@ -31,6 +31,16 @@ import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
 import { formatTime } from '../utils/formatTime';
 
+const formatReviewDate = (value) =>
+    value
+        ? new Date(value).toLocaleDateString('vi-VN', {
+              timeZone: 'Asia/Ho_Chi_Minh',
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+          })
+        : '—';
+
 export default function ReviewManagementPage() {
     const [reviews, setReviews] = useState([]);
     const [summary, setSummary] = useState(null);
@@ -173,18 +183,28 @@ export default function ReviewManagementPage() {
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
             {/* Header */}
-            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-border/80 shadow-xs bg-card rounded-xl w-full min-w-0">
-                <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="p-3 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                        <Star className="w-6 h-6" />
+            <Card className="p-4 sm:p-6 flex flex-row justify-between items-center gap-3 sm:gap-4 border-border/80 shadow-xs bg-card rounded-xl w-full min-w-0">
+                <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                    <div className="p-2.5 sm:p-3 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <Star className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Quản lý & Phản hồi đánh giá
+                        <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground truncate">
+                            <span className="sm:hidden">Đánh giá món ăn</span>
+                            <span className="hidden sm:inline">
+                                Quản lý & Phản hồi đánh giá
+                            </span>
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Theo dõi đánh giá thực khách kèm mã đơn hàng, kiểm
-                            soát nội dung hiển thị và gửi phản hồi công khai
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
+                            <span className="sm:hidden">
+                                Theo dõi phản hồi thực khách & trả lời công
+                                khai.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Theo dõi đánh giá thực khách kèm mã đơn hàng,
+                                kiểm soát nội dung hiển thị và gửi phản hồi công
+                                khai
+                            </span>
                         </p>
                     </div>
                 </div>
@@ -193,82 +213,93 @@ export default function ReviewManagementPage() {
                     variant="outline"
                     onClick={fetchAllReviews}
                     disabled={loading}
-                    className="h-10 px-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 rounded-xl cursor-pointer w-full sm:w-auto justify-center shrink-0"
+                    aria-label="Làm mới danh sách đánh giá"
+                    className="h-10 w-10 sm:w-auto p-0 sm:px-3.5 has-[>svg]:px-0 sm:has-[>svg]:px-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 rounded-xl border-border/80 cursor-pointer justify-center shrink-0"
                 >
                     <RefreshCw
-                        className={`w-3.5 h-3.5 ${
+                        className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${
                             loading ? 'animate-spin text-primary' : ''
                         }`}
                     />
-                    Làm mới
+                    <span className="hidden sm:inline">Làm mới</span>
                 </Button>
             </Card>
 
             {/* Metric Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div className="bg-card border border-border/80 rounded-xl p-4 flex items-center gap-3.5 shadow-xs">
-                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+                <div className="bg-card border border-border/80 rounded-xl p-3 sm:p-4 flex items-center gap-0 sm:gap-3.5 shadow-xs min-w-0">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-primary/10 text-primary items-center justify-center shrink-0">
                         <MessageSquare className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+                    <div className="min-w-0 flex flex-col-reverse sm:flex-col gap-1 sm:gap-0 w-full">
+                        <div className="text-xl sm:text-2xl font-bold text-foreground tracking-tight leading-none sm:leading-tight">
                             {totalReviews}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                            Tổng đánh giá từ đơn hàng
+                        <div className="text-[11px] sm:text-xs font-medium sm:font-normal text-muted-foreground truncate">
+                            <span className="sm:hidden">Tổng số</span>
+                            <span className="hidden sm:inline">
+                                Tổng đánh giá từ đơn hàng
+                            </span>
                         </div>
                     </div>
                 </div>
 
-                <div className="bg-card border border-border/80 rounded-xl p-4 flex items-center gap-3.5 shadow-xs">
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+                <div className="bg-card border border-border/80 rounded-xl p-3 sm:p-4 flex items-center gap-0 sm:gap-3.5 shadow-xs min-w-0">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-amber-500/10 text-amber-500 items-center justify-center shrink-0">
                         <Star className="w-5 h-5 fill-amber-400" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-amber-500 flex items-center gap-1 tracking-tight">
+                    <div className="min-w-0 flex flex-col-reverse sm:flex-col gap-1 sm:gap-0 w-full">
+                        <div className="text-xl sm:text-2xl font-bold text-amber-600 dark:text-amber-400 sm:text-amber-500 flex items-center gap-1 tracking-tight leading-none sm:leading-tight">
                             {avgRating}{' '}
                             <Star
                                 size={16}
-                                className="fill-amber-400 text-amber-400 shrink-0"
+                                className="fill-amber-500 text-amber-500 sm:fill-amber-400 sm:text-amber-400 shrink-0"
                             />
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                            Điểm hài lòng trung bình (/5)
+                        <div className="text-[11px] sm:text-xs font-medium sm:font-normal text-muted-foreground truncate">
+                            <span className="sm:hidden">Trung bình</span>
+                            <span className="hidden sm:inline">
+                                Điểm hài lòng trung bình (/5)
+                            </span>
                         </div>
                     </div>
                 </div>
 
-                <div className="bg-card border border-border/80 rounded-xl p-4 flex items-center gap-3.5 shadow-xs">
-                    <div className="p-2.5 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                <div className="bg-card border border-border/80 rounded-xl p-3 sm:p-4 flex items-center gap-0 sm:gap-3.5 shadow-xs min-w-0">
+                    <div className="hidden sm:flex p-2.5 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 items-center justify-center shrink-0">
                         <Reply className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-orange-600 dark:text-orange-400 tracking-tight">
+                    <div className="min-w-0 flex flex-col-reverse sm:flex-col gap-1 sm:gap-0 w-full">
+                        <div className="text-xl sm:text-2xl font-bold text-primary sm:text-orange-600 dark:text-orange-400 tracking-tight leading-none sm:leading-tight">
                             {pendingReplies}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                            Đánh giá đang chờ phản hồi
+                        <div className="text-[11px] sm:text-xs font-medium sm:font-normal text-muted-foreground truncate">
+                            <span className="sm:hidden">Chờ trả lời</span>
+                            <span className="hidden sm:inline">
+                                Đánh giá đang chờ phản hồi
+                            </span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* Stable 2-Row Filter Card (Zero wrapping or jumping when changing filters) */}
-            <div className="bg-card p-3.5 sm:p-4 rounded-xl border border-border/80 shadow-xs space-y-3">
-                {/* Row 1: Search + Status Select + Visibility Select + Fixed Reset Button */}
-                <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-2.5 min-w-0">
+            {/* Stable Filter Card */}
+            <div className="bg-card p-3 sm:p-4 rounded-xl border border-border/80 shadow-xs space-y-2.5 sm:space-y-3">
+                {/* Row 1: Search + Status Select + Visibility Select + Desktop Reset Button */}
+                <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-2 sm:gap-2.5 min-w-0">
                     <div className="relative flex-1 min-w-0">
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Tìm theo mã đơn hàng, tên món, tên khách hoặc nội dung..."
+                            placeholder="Tìm mã đơn, tên món, khách..."
                             className="pl-10 pr-8 h-10 text-xs sm:text-sm w-full rounded-xl bg-background"
                         />
                         {searchTerm && (
                             <button
                                 type="button"
                                 onClick={() => setSearchTerm('')}
+                                aria-label="Xóa từ khóa tìm kiếm"
                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                             >
                                 <X size={14} />
@@ -276,7 +307,7 @@ export default function ReviewManagementPage() {
                         )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:flex items-center gap-2.5 min-w-0 shrink-0">
+                    <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
                         <Select
                             value={repliedFilter || 'ALL'}
                             onValueChange={(val) =>
@@ -284,11 +315,19 @@ export default function ReviewManagementPage() {
                             }
                         >
                             <SelectTrigger className="w-full xl:w-64 h-10 rounded-xl bg-background text-xs sm:text-sm">
-                                <SelectValue placeholder="Trạng thái phản hồi" />
+                                <SelectValue placeholder="Tất cả phản hồi" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="ALL">
-                                    Trạng thái phản hồi (Tất cả)
+                                <SelectItem
+                                    value="ALL"
+                                    textValue="Tất cả phản hồi"
+                                >
+                                    <span className="sm:hidden">
+                                        Tất cả phản hồi
+                                    </span>
+                                    <span className="hidden sm:inline">
+                                        Trạng thái phản hồi (Tất cả)
+                                    </span>
                                 </SelectItem>
                                 <SelectItem value="false">
                                     Chờ phản hồi ({pendingReplies})
@@ -309,8 +348,16 @@ export default function ReviewManagementPage() {
                                 <SelectValue placeholder="Hiển thị / Ẩn" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="ALL">
-                                    Hiển thị / Ẩn (Tất cả)
+                                <SelectItem
+                                    value="ALL"
+                                    textValue="Hiển thị / Ẩn"
+                                >
+                                    <span className="sm:hidden">
+                                        Hiển thị / Ẩn
+                                    </span>
+                                    <span className="hidden sm:inline">
+                                        Hiển thị / Ẩn (Tất cả)
+                                    </span>
                                 </SelectItem>
                                 <SelectItem value="false">
                                     Đang hiển thị công khai
@@ -326,7 +373,7 @@ export default function ReviewManagementPage() {
                             variant="outline"
                             disabled={!hasActiveFilters}
                             onClick={clearFilters}
-                            className="h-10 px-3.5 text-xs sm:text-sm font-medium rounded-xl cursor-pointer shrink-0 w-full sm:w-auto"
+                            className="hidden sm:inline-flex h-10 px-3.5 has-[>svg]:px-3.5 text-xs sm:text-sm font-medium rounded-xl cursor-pointer shrink-0 w-auto"
                         >
                             <FilterX className="w-4 h-4" />
                             Đặt lại
@@ -335,12 +382,12 @@ export default function ReviewManagementPage() {
                 </div>
 
                 {/* Row 2: Dedicated Star Rating Pills + Filtered Count */}
-                <div className="pt-2.5 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5">
-                        <span className="text-xs font-semibold text-muted-foreground sm:mr-1 inline-flex items-center gap-1 whitespace-nowrap">
+                <div className="sm:pt-2.5 sm:border-t sm:border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-2.5">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5 min-w-0">
+                        <span className="hidden sm:inline-flex text-xs font-semibold text-muted-foreground sm:mr-1 items-center gap-1 whitespace-nowrap">
                             <Filter size={13} /> Lọc theo số sao:
                         </span>
-                        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
+                        <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap w-full sm:w-auto pb-0.5 sm:pb-0">
                             {['', '5', '4', '3', '2', '1'].map((star) => {
                                 const isActive = starFilter === star;
                                 return (
@@ -350,8 +397,8 @@ export default function ReviewManagementPage() {
                                         onClick={() => setStarFilter(star)}
                                         className={`inline-flex items-center justify-center gap-1 rounded-full text-xs h-8 px-3 sm:px-3.5 font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                                             isActive
-                                                ? 'bg-primary text-primary-foreground shadow-xs'
-                                                : 'bg-background hover:bg-muted/60 text-muted-foreground hover:text-foreground border border-border/70'
+                                                ? 'bg-primary text-primary-foreground shadow-xs border border-primary'
+                                                : 'bg-background hover:bg-muted/60 text-foreground/80 sm:text-muted-foreground hover:text-foreground border border-border/80'
                                         }`}
                                     >
                                         {star === '' ? (
@@ -364,7 +411,7 @@ export default function ReviewManagementPage() {
                                                     className={
                                                         isActive
                                                             ? 'fill-current'
-                                                            : 'fill-amber-400 text-amber-400'
+                                                            : 'fill-amber-500 text-amber-500 sm:fill-amber-400 sm:text-amber-400'
                                                     }
                                                 />
                                             </>
@@ -375,13 +422,33 @@ export default function ReviewManagementPage() {
                         </div>
                     </div>
 
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    <span className="hidden sm:inline text-xs text-muted-foreground whitespace-nowrap">
                         Hiển thị{' '}
                         <strong className="text-foreground">
                             {reviews.length}
                         </strong>{' '}
                         / {totalReviews} đánh giá
                     </span>
+
+                    {hasActiveFilters && (
+                        <div className="flex sm:hidden items-center justify-between gap-2 pt-2 border-t border-border/60">
+                            <span className="text-xs text-muted-foreground">
+                                Hiển thị{' '}
+                                <strong className="text-foreground">
+                                    {reviews.length}
+                                </strong>{' '}
+                                / {totalReviews} đánh giá
+                            </span>
+                            <button
+                                type="button"
+                                onClick={clearFilters}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                            >
+                                <FilterX className="w-3.5 h-3.5" />
+                                Đặt lại
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -428,25 +495,99 @@ export default function ReviewManagementPage() {
                         return (
                             <Card
                                 key={rev._id}
-                                className="p-4 sm:p-6 space-y-3.5 border-border/80 shadow-xs hover:shadow-sm transition-shadow bg-card rounded-xl overflow-hidden"
+                                className="p-4 sm:p-6 space-y-3 sm:space-y-3.5 border-border/80 shadow-xs hover:shadow-sm transition-shadow bg-card rounded-xl overflow-hidden"
                             >
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3.5 min-w-0">
+                                {/* Mobile Card Header */}
+                                <div className="sm:hidden space-y-1.5 min-w-0">
+                                    <div className="flex items-start justify-between gap-2.5 min-w-0">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                <h4 className="font-bold text-[15px] text-foreground truncate">
+                                                    {rev.userId?.name ||
+                                                        'Khách vãng lai'}
+                                                </h4>
+                                                {rev.isHidden && (
+                                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 shrink-0">
+                                                        <EyeOff size={10} /> Đã
+                                                        ẩn
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground mt-0.5">
+                                                {rev.orderId ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            copyOrderCode(
+                                                                rev.orderId
+                                                            )
+                                                        }
+                                                        title="Nhấn để sao chép mã đơn hàng"
+                                                        className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer font-medium"
+                                                    >
+                                                        <span>
+                                                            Đơn #{rev.orderId}
+                                                        </span>
+                                                    </button>
+                                                ) : (
+                                                    <span>Chưa có mã đơn</span>
+                                                )}
+                                                <span aria-hidden="true">·</span>
+                                                <span>
+                                                    {formatReviewDate(
+                                                        rev.createdAt
+                                                    )}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold shrink-0">
+                                            <span>
+                                                {Number(
+                                                    rev.rating || 0
+                                                ).toFixed(1)}
+                                            </span>
+                                            <Star
+                                                size={12}
+                                                className="fill-amber-500 text-amber-500 shrink-0"
+                                            />
+                                        </span>
+                                    </div>
+
+                                    {rev.productId?.name && (
+                                        <div className="flex items-center gap-2 pt-0.5 min-w-0">
+                                            {rev.productId?.image?.[0] && (
+                                                <img
+                                                    src={rev.productId.image[0]}
+                                                    alt={rev.productId.name}
+                                                    className="w-6 h-6 rounded-md object-cover border border-border/80 shrink-0"
+                                                />
+                                            )}
+                                            <span className="text-xs font-medium text-muted-foreground truncate">
+                                                {rev.productId.name}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Desktop Card Header */}
+                                <div className="hidden sm:flex sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3.5 min-w-0">
                                     {/* Left: Dish Image, Dish Name, Stars & Order ID Badge */}
-                                    <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
                                         {rev.productId?.image?.[0] ? (
                                             <img
                                                 src={rev.productId.image[0]}
                                                 alt={rev.productId?.name}
-                                                className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-border shrink-0"
+                                                className="w-14 h-14 rounded-xl object-cover border border-border shrink-0"
                                             />
                                         ) : (
-                                            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-muted flex items-center justify-center text-lg shrink-0">
+                                            <div className="w-14 h-14 rounded-xl bg-muted flex items-center justify-center text-lg shrink-0">
                                                 🍲
                                             </div>
                                         )}
                                         <div className="min-w-0 flex-1 space-y-1">
                                             <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                                <h4 className="font-bold text-sm sm:text-base text-foreground truncate max-w-full">
+                                                <h4 className="font-bold text-base text-foreground truncate max-w-full">
                                                     {rev.productId?.name ||
                                                         'Món ăn'}
                                                 </h4>
@@ -454,8 +595,13 @@ export default function ReviewManagementPage() {
                                                 {/* Order ID Badge */}
                                                 {rev.orderId ? (
                                                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/25 text-[11px] font-semibold max-w-full min-w-0">
-                                                        <Receipt size={12} className="shrink-0" />
-                                                        <span className="shrink-0">Mã đơn:</span>
+                                                        <Receipt
+                                                            size={12}
+                                                            className="shrink-0"
+                                                        />
+                                                        <span className="shrink-0">
+                                                            Mã đơn:
+                                                        </span>
                                                         <strong className="font-mono tracking-wide truncate">
                                                             {rev.orderId}
                                                         </strong>
@@ -466,6 +612,7 @@ export default function ReviewManagementPage() {
                                                                     rev.orderId
                                                                 )
                                                             }
+                                                            aria-label={`Sao chép mã đơn ${rev.orderId}`}
                                                             title="Sao chép mã đơn hàng"
                                                             className="ml-0.5 p-0.5 rounded hover:bg-primary/15 text-primary transition-colors cursor-pointer shrink-0"
                                                         >
@@ -474,7 +621,10 @@ export default function ReviewManagementPage() {
                                                     </span>
                                                 ) : (
                                                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-muted text-muted-foreground border border-border text-[11px] font-medium whitespace-nowrap">
-                                                        <Receipt size={12} className="shrink-0" />
+                                                        <Receipt
+                                                            size={12}
+                                                            className="shrink-0"
+                                                        />
                                                         Mã đơn: Chưa ghi nhận
                                                     </span>
                                                 )}
@@ -505,8 +655,8 @@ export default function ReviewManagementPage() {
                                     </div>
 
                                     {/* Right: Customer Info, Timestamp & Visibility Status */}
-                                    <div className="text-left sm:text-right shrink-0 space-y-1">
-                                        <div className="text-xs sm:text-sm font-bold text-foreground">
+                                    <div className="text-right shrink-0 space-y-1">
+                                        <div className="text-sm font-bold text-foreground">
                                             Khách hàng:{' '}
                                             {rev.userId?.name ||
                                                 'Khách vãng lai'}
@@ -514,7 +664,7 @@ export default function ReviewManagementPage() {
                                         <div className="text-[11px] text-muted-foreground">
                                             {formatTime(rev.createdAt)}
                                         </div>
-                                        <div className="flex sm:justify-end gap-1.5 pt-0.5">
+                                        <div className="flex justify-end gap-1.5 pt-0.5">
                                             {hasReply ? (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25">
                                                     Đã phản hồi
@@ -540,31 +690,43 @@ export default function ReviewManagementPage() {
                                 </div>
 
                                 {/* Review content */}
-                                <div className="text-sm text-foreground/90 leading-relaxed bg-muted/20 p-3.5 rounded-xl border border-border/40 break-words whitespace-pre-wrap">
-                                    "{rev.comment}"
+                                <div className="text-sm text-foreground/90 leading-relaxed sm:bg-muted/20 sm:p-3.5 sm:rounded-xl sm:border sm:border-border/40 break-words whitespace-pre-wrap">
+                                    {rev.comment}
                                 </div>
 
                                 {/* Existing reply if any */}
                                 {hasReply && (
-                                    <div className="p-3.5 sm:p-4 rounded-xl bg-orange-500/10 border-l-4 border-l-orange-500 text-xs space-y-1.5">
-                                        <div className="flex items-center justify-between font-bold text-orange-600">
-                                            <span className="flex items-center gap-1.5">
+                                    <div className="p-3 sm:p-4 rounded-xl bg-primary/5 sm:bg-primary/10 border-l-2 sm:border-l-4 border-l-primary text-xs space-y-1 sm:space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2 font-bold text-primary">
+                                            <span className="flex items-center gap-1.5 min-w-0">
                                                 <CornerDownRight
                                                     size={14}
-                                                    className="shrink-0"
-                                                />{' '}
-                                                Phản hồi từ Nhà hàng (
-                                                {rev.reply.repliedBy?.name ||
-                                                    'Quản lý'}
-                                                )
+                                                    className="hidden sm:inline shrink-0"
+                                                />
+                                                <span className="sm:hidden">
+                                                    Phản hồi từ RestoHub
+                                                </span>
+                                                <span className="hidden sm:inline truncate">
+                                                    Phản hồi từ Nhà hàng (
+                                                    {rev.reply.repliedBy
+                                                        ?.name || 'Quản lý'}
+                                                    )
+                                                </span>
                                             </span>
                                             <span className="font-normal text-muted-foreground text-[11px] shrink-0">
-                                                {formatTime(
-                                                    rev.reply.repliedAt
-                                                )}
+                                                <span className="sm:hidden">
+                                                    {formatReviewDate(
+                                                        rev.reply.repliedAt
+                                                    )}
+                                                </span>
+                                                <span className="hidden sm:inline">
+                                                    {formatTime(
+                                                        rev.reply.repliedAt
+                                                    )}
+                                                </span>
                                             </span>
                                         </div>
-                                        <p className="text-foreground/90 leading-relaxed pl-5 break-words whitespace-pre-wrap">
+                                        <p className="text-[13px] sm:text-xs text-foreground/90 leading-relaxed sm:pl-5 break-words whitespace-pre-wrap">
                                             {rev.reply.comment}
                                         </p>
                                     </div>
@@ -572,17 +734,27 @@ export default function ReviewManagementPage() {
 
                                 {/* Reply action button / form */}
                                 {!isReplying ? (
-                                    <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                                    <div
+                                        className={`flex flex-wrap items-center gap-2 sm:gap-2.5 ${
+                                            !hasReply
+                                                ? 'justify-between sm:justify-end pt-3 border-t border-border/60 sm:pt-1 sm:border-t-0'
+                                                : 'justify-end pt-0.5 sm:pt-1'
+                                        }`}
+                                    >
                                         <Button
                                             size="sm"
                                             variant="outline"
                                             onClick={() =>
                                                 setConfirmToggleReview(rev)
                                             }
-                                            className={`text-xs h-9 px-3.5 flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
+                                            className={`text-xs flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
+                                                !hasReply
+                                                    ? 'order-2 sm:order-1 h-9 px-3.5 has-[>svg]:px-3.5'
+                                                    : 'h-8 sm:h-9 px-3 sm:px-3.5 has-[>svg]:px-3 sm:has-[>svg]:px-3.5'
+                                            } ${
                                                 rev.isHidden
                                                     ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
-                                                    : 'border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10'
+                                                    : 'border-border/80 sm:border-rose-500/30 text-foreground sm:text-rose-600 dark:sm:text-rose-400 hover:bg-muted sm:hover:bg-rose-500/10'
                                             }`}
                                             title={
                                                 rev.isHidden
@@ -592,13 +764,23 @@ export default function ReviewManagementPage() {
                                         >
                                             {rev.isHidden ? (
                                                 <>
-                                                    <Eye size={13} /> Bỏ ẩn đánh
-                                                    giá
+                                                    <Eye size={14} />
+                                                    <span className="sm:hidden">
+                                                        Hiện
+                                                    </span>
+                                                    <span className="hidden sm:inline">
+                                                        Bỏ ẩn đánh giá
+                                                    </span>
                                                 </>
                                             ) : (
                                                 <>
-                                                    <EyeOff size={13} /> Ẩn đánh
-                                                    giá vi phạm
+                                                    <EyeOff size={14} />
+                                                    <span className="sm:hidden">
+                                                        Ẩn
+                                                    </span>
+                                                    <span className="hidden sm:inline">
+                                                        Ẩn đánh giá vi phạm
+                                                    </span>
                                                 </>
                                             )}
                                         </Button>
@@ -613,16 +795,23 @@ export default function ReviewManagementPage() {
                                                     rev.reply?.comment || ''
                                                 );
                                             }}
-                                            className={`text-xs h-9 px-3.5 flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
+                                            className={`text-xs flex items-center gap-1.5 font-semibold rounded-xl cursor-pointer ${
                                                 !hasReply
-                                                    ? 'bg-orange-600 hover:bg-orange-700 text-white shadow-xs'
-                                                    : ''
+                                                    ? 'order-1 sm:order-2 h-9 px-4 sm:px-3.5 has-[>svg]:px-4 sm:has-[>svg]:px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs'
+                                                    : 'h-8 sm:h-9 px-3 sm:px-3.5 has-[>svg]:px-3 sm:has-[>svg]:px-3.5'
                                             }`}
                                         >
                                             <Reply size={14} />
-                                            {hasReply
-                                                ? 'Chỉnh sửa phản hồi'
-                                                : 'Phản hồi đánh giá này'}
+                                            <span className="sm:hidden">
+                                                {hasReply
+                                                    ? 'Sửa phản hồi'
+                                                    : 'Phản hồi'}
+                                            </span>
+                                            <span className="hidden sm:inline">
+                                                {hasReply
+                                                    ? 'Chỉnh sửa phản hồi'
+                                                    : 'Phản hồi đánh giá này'}
+                                            </span>
                                         </Button>
                                     </div>
                                 ) : (
@@ -660,7 +849,7 @@ export default function ReviewManagementPage() {
                                             }
                                             placeholder="Cảm ơn bạn đã phản hồi! Nhà hàng rất vui vì bạn thích món ăn..."
                                             rows={3}
-                                            className="text-xs sm:text-sm rounded-xl bg-background focus:ring-2 focus:ring-orange-500/20"
+                                            className="text-xs sm:text-sm rounded-xl bg-background focus:ring-2 focus:ring-primary/20"
                                         />
 
                                         <div className="flex justify-end gap-2.5">
@@ -681,7 +870,7 @@ export default function ReviewManagementPage() {
                                                 onClick={() =>
                                                     handleSendReply(rev._id)
                                                 }
-                                                className="text-xs h-9 px-4 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-xs cursor-pointer"
+                                                className="text-xs h-9 px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-xs cursor-pointer"
                                             >
                                                 {submittingReply
                                                     ? 'Đang lưu…'
