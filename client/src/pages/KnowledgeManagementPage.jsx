@@ -26,14 +26,21 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 
 const CATEGORY_OPTIONS = [
-    { value: 'policy', label: 'Chính sách & Giờ mở cửa', badge: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30' },
-    { value: 'booking_guide', label: 'Hướng dẫn đặt bàn & Cọc', badge: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
-    { value: 'menu_guide', label: 'Tư vấn thực đơn', badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
-    { value: 'promotion', label: 'Khuyến mãi & Ưu đãi', badge: 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/30' },
-    { value: 'faq', label: 'Câu hỏi thường gặp (FAQ)', badge: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30' },
-    { value: 'other', label: 'Khác', badge: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30' },
+    { value: 'policy', label: 'Chính sách & Giờ mở cửa', shortLabel: 'Chính sách', badge: 'bg-primary/10 text-primary border-primary/25' },
+    { value: 'booking_guide', label: 'Hướng dẫn đặt bàn & Cọc', shortLabel: 'Đặt bàn & Cọc', badge: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
+    { value: 'menu_guide', label: 'Tư vấn thực đơn', shortLabel: 'Thực đơn', badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
+    { value: 'promotion', label: 'Khuyến mãi & Ưu đãi', shortLabel: 'Khuyến mãi', badge: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
+    { value: 'faq', label: 'Câu hỏi thường gặp (FAQ)', shortLabel: 'FAQ', badge: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30' },
+    { value: 'other', label: 'Khác', shortLabel: 'Khác', badge: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30' },
 ];
 
 const CATEGORY_MAP = Object.fromEntries(CATEGORY_OPTIONS.map((c) => [c.value, c]));
@@ -291,6 +298,7 @@ export default function KnowledgeManagementPage() {
         () => [
             {
                 label: 'Tổng tài liệu tri thức',
+                shortLabel: 'Tổng số',
                 value: stats.total,
                 accent: 'text-foreground',
                 bg: 'bg-primary/10 text-primary',
@@ -298,6 +306,7 @@ export default function KnowledgeManagementPage() {
             },
             {
                 label: 'Đang kích hoạt cho AI',
+                shortLabel: 'Đang bật',
                 value: stats.active,
                 accent: 'text-emerald-600 dark:text-emerald-400',
                 bg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
@@ -305,8 +314,9 @@ export default function KnowledgeManagementPage() {
             },
             {
                 label: 'Đang tạm tắt',
+                shortLabel: 'Tạm tắt',
                 value: stats.inactive,
-                accent: 'text-amber-600 dark:text-amber-400',
+                accent: 'text-primary dark:text-amber-400',
                 bg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
                 icon: Power,
             },
@@ -317,69 +327,77 @@ export default function KnowledgeManagementPage() {
     return (
         <div
             data-testid="knowledge-management-page"
-            className="w-full flex flex-col gap-4 pb-6 min-w-0"
+            className="w-full flex flex-col gap-3 sm:gap-4 pb-6 min-w-0"
         >
             {/* Header Card */}
-            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-border/80 rounded-2xl bg-card shadow-xs">
-                <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <Card className="p-3.5 sm:p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-3.5 sm:gap-4 border-border/80 rounded-2xl bg-card shadow-xs">
+                <div className="flex items-start gap-3 min-w-0 w-full md:w-auto">
+                    <div className="w-11 h-11 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-xs">
                         <BookOpen className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                        <h1 className="text-lg sm:text-2xl font-extrabold text-foreground tracking-tight">
+                        <h1 className="text-[17px] sm:text-2xl font-extrabold text-foreground tracking-tight leading-snug">
                             Quản lý Tri thức Chatbot AI
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Cập nhật giờ mở cửa, chính sách đặt cọc, ưu đãi & FAQ động — Chatbot AI tự động đọc ngay lập tức không cần sửa code.
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
+                            <span className="sm:hidden">
+                                Cập nhật giờ mở cửa, đặt cọc, ưu đãi &amp; FAQ động cho trợ lý AI.
+                            </span>
+                            <span className="hidden sm:inline">
+                                Cập nhật giờ mở cửa, chính sách đặt cọc, ưu đãi &amp; FAQ động — Chatbot AI tự động đọc ngay lập tức không cần sửa code.
+                            </span>
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+                <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:w-auto sm:items-center sm:gap-2 shrink-0">
                     <Button
                         type="button"
                         variant="outline"
                         disabled={seeding}
                         onClick={handleSeedDefaults}
-                        className="h-10 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer"
+                        className="h-10 rounded-xl text-[13px] sm:text-sm font-semibold cursor-pointer w-full sm:w-auto"
                     >
                         {seeding ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
                         ) : (
-                            <Sparkles className="w-4 h-4 text-violet-500" />
+                            <Sparkles className="w-4 h-4 text-primary" />
                         )}
-                        <span>Nạp tri thức mẫu</span>
+                        <span className="sm:hidden">Nạp mẫu</span>
+                        <span className="hidden sm:inline">Nạp tri thức mẫu</span>
                     </Button>
                     <Button
                         type="button"
                         data-testid="kb-create-btn"
                         onClick={openCreateModal}
-                        className="h-10 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold text-xs sm:text-sm cursor-pointer shadow-xs"
+                        className="h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-[13px] sm:text-sm cursor-pointer shadow-xs w-full sm:w-auto"
                     >
                         <Plus className="w-4 h-4" />
-                        <span>Thêm tài liệu mới</span>
+                        <span className="sm:hidden">Thêm tài liệu</span>
+                        <span className="hidden sm:inline">Thêm tài liệu mới</span>
                     </Button>
                 </div>
             </Card>
 
             {/* KPI Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
                 {kpiCards.map((item) => {
                     const Icon = item.icon;
                     return (
                         <Card
                             key={item.label}
-                            className="p-4 border-border/80 rounded-2xl bg-card shadow-xs flex flex-row items-center justify-between gap-3"
+                            className="p-3 sm:p-4 border-border/80 rounded-2xl bg-card shadow-xs flex flex-row items-center justify-between gap-2 sm:gap-3 min-w-0"
                         >
-                            <div>
-                                <p className="text-xs font-semibold text-muted-foreground">
-                                    {item.label}
+                            <div className="min-w-0">
+                                <p className="text-[11px] sm:text-xs font-medium sm:font-semibold text-muted-foreground truncate">
+                                    <span className="sm:hidden">{item.shortLabel}</span>
+                                    <span className="hidden sm:inline">{item.label}</span>
                                 </p>
-                                <p className={`text-2xl sm:text-3xl font-black mt-1 ${item.accent}`}>
+                                <p className={`text-2xl sm:text-3xl font-extrabold sm:font-black mt-0.5 sm:mt-1 tabular-nums leading-tight ${item.accent}`}>
                                     {item.value}
                                 </p>
                             </div>
-                            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${item.bg}`}>
+                            <div className={`hidden sm:flex w-11 h-11 rounded-2xl items-center justify-center shrink-0 ${item.bg}`}>
                                 <Icon className="w-5 h-5" />
                             </div>
                         </Card>
@@ -388,52 +406,70 @@ export default function KnowledgeManagementPage() {
             </div>
 
             {/* Search & Filters */}
-            <Card className="p-4 border-border/80 rounded-2xl bg-card shadow-xs">
-                <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+            <Card className="p-3 sm:p-4 border-border/80 rounded-2xl bg-card shadow-xs">
+                <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5 sm:gap-3">
                     <div className="relative flex-1 min-w-0">
                         <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <Input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Tìm theo tiêu đề, nội dung hoặc từ khóa..."
-                            className="pl-9 h-10 rounded-xl bg-background"
+                            placeholder="Tìm tiêu đề, nội dung, từ khóa..."
+                            aria-label="Tìm kiếm tài liệu tri thức"
+                            className="pl-9 h-10 rounded-xl bg-background text-xs sm:text-sm"
                         />
                     </div>
 
-                    <select
-                        value={categoryFilter}
-                        onChange={(e) => setCategoryFilter(e.target.value)}
-                        className="h-10 px-3 rounded-xl border border-border bg-background text-sm text-foreground font-medium outline-none focus:border-primary"
-                    >
-                        <option value="all">Tất cả danh mục</option>
-                        {CATEGORY_OPTIONS.map((c) => (
-                            <option key={c.value} value={c.value}>
-                                {c.label}
-                            </option>
-                        ))}
-                    </select>
+                    <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-3 shrink-0">
+                        <Select
+                            value={categoryFilter}
+                            onValueChange={setCategoryFilter}
+                        >
+                            <SelectTrigger
+                                aria-label="Lọc theo danh mục"
+                                className="w-full md:w-48 data-[size=default]:h-10 rounded-xl bg-background text-xs sm:text-sm font-medium"
+                            >
+                                <SelectValue placeholder="Tất cả danh mục" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Tất cả danh mục</SelectItem>
+                                {CATEGORY_OPTIONS.map((c) => (
+                                    <SelectItem key={c.value} value={c.value}>
+                                        {c.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
 
-                    <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="h-10 px-3 rounded-xl border border-border bg-background text-sm text-foreground font-medium outline-none focus:border-primary"
-                    >
-                        <option value="all">Tất cả trạng thái</option>
-                        <option value="active">Đang bật (Active)</option>
-                        <option value="inactive">Đang tắt (Inactive)</option>
-                    </select>
+                        <Select
+                            value={statusFilter}
+                            onValueChange={setStatusFilter}
+                        >
+                            <SelectTrigger
+                                aria-label="Lọc theo trạng thái"
+                                className="w-full md:w-44 data-[size=default]:h-10 rounded-xl bg-background text-xs sm:text-sm font-medium"
+                            >
+                                <SelectValue placeholder="Tất cả trạng thái" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                                <SelectItem value="active">Đang bật</SelectItem>
+                                <SelectItem value="inactive">Tạm tắt</SelectItem>
+                            </SelectContent>
+                        </Select>
 
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={fetchDocs}
-                        disabled={loading}
-                        className="h-10 px-3.5 rounded-xl cursor-pointer shrink-0"
-                        title="Làm mới danh sách"
-                    >
-                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                    </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={fetchDocs}
+                            disabled={loading}
+                            className="hidden md:inline-flex h-10 px-3.5 rounded-xl cursor-pointer shrink-0"
+                            title="Làm mới danh sách"
+                            aria-label="Làm mới danh sách"
+                        >
+                            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                        </Button>
+                    </div>
                 </div>
             </Card>
 
@@ -445,7 +481,7 @@ export default function KnowledgeManagementPage() {
                 </div>
             ) : docs.length === 0 ? (
                 <Card className="p-8 sm:p-12 text-center border-border/80 rounded-2xl bg-card shadow-xs space-y-3">
-                    <div className="w-14 h-14 rounded-2xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center mx-auto">
+                    <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
                         <BookOpen className="w-7 h-7" />
                     </div>
                     <h2 className="text-base sm:text-lg font-bold text-foreground">
@@ -467,7 +503,7 @@ export default function KnowledgeManagementPage() {
                                 disabled={seeding}
                                 className="rounded-xl cursor-pointer"
                             >
-                                <Sparkles className="w-4 h-4 text-violet-500" />
+                                <Sparkles className="w-4 h-4 text-primary" />
                                 <span>Nạp tri thức mẫu</span>
                             </Button>
                         )}
@@ -490,50 +526,56 @@ export default function KnowledgeManagementPage() {
                             <Card
                                 key={doc._id}
                                 data-testid={`kb-doc-card-${doc._id}`}
-                                className={`p-4 sm:p-5 border rounded-2xl bg-card transition-all ${
+                                className={`p-3.5 sm:p-5 border rounded-2xl bg-card transition-all ${
                                     doc.isActive
                                         ? 'border-border/80 hover:border-primary/40 shadow-xs'
-                                        : 'border-border/50 opacity-75 bg-muted/20'
+                                        : 'border-border/60 bg-card/85 shadow-xs'
                                 }`}
                             >
                                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
                                     <div className="space-y-2 min-w-0 flex-1">
-                                        <div className="flex flex-wrap items-center gap-2">
+                                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                                             <span
-                                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${catMeta.badge}`}
+                                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${catMeta.badge}`}
                                             >
-                                                {catMeta.label}
+                                                <span className="sm:hidden">{catMeta.shortLabel}</span>
+                                                <span className="hidden sm:inline">{catMeta.label}</span>
                                             </span>
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-muted text-foreground border border-border">
-                                                Ưu tiên P{doc.priority || 5}
+                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-muted/70 text-foreground/85 border border-border/80">
+                                                <span className="hidden sm:inline">Ưu tiên&nbsp;</span>P{doc.priority || 5}
                                             </span>
                                             {hasEn && (
-                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25">
+                                                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25">
                                                     <Globe className="w-3 h-3" />
                                                     EN
                                                 </span>
                                             )}
                                             <span
-                                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${
+                                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
                                                     doc.isActive
                                                         ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                                                        : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                                                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
                                                 }`}
                                             >
-                                                {doc.isActive ? 'Đang bật cho AI' : 'Đang tạm tắt'}
+                                                <span className="sm:hidden">
+                                                    {doc.isActive ? 'Đang bật' : 'Tạm tắt'}
+                                                </span>
+                                                <span className="hidden sm:inline">
+                                                    {doc.isActive ? 'Đang bật cho AI' : 'Đang tạm tắt'}
+                                                </span>
                                             </span>
                                         </div>
 
-                                        <h3 className="text-base font-bold text-foreground leading-snug">
+                                        <h3 className="text-[15px] sm:text-base font-bold text-foreground leading-snug">
                                             {doc.title}
                                         </h3>
 
-                                        <p className="text-xs sm:text-sm text-muted-foreground whitespace-pre-line line-clamp-3 leading-relaxed">
+                                        <p className="text-xs sm:text-sm text-muted-foreground whitespace-pre-line line-clamp-2 sm:line-clamp-3 leading-relaxed">
                                             {doc.content}
                                         </p>
 
                                         {Array.isArray(doc.keywords) && doc.keywords.length > 0 && (
-                                            <div className="flex flex-wrap gap-1.5 pt-1">
+                                            <div className="hidden sm:flex flex-wrap gap-1.5 pt-1">
                                                 {doc.keywords.map((kw, idx) => (
                                                     <span
                                                         key={`${kw}-${idx}`}
@@ -546,17 +588,17 @@ export default function KnowledgeManagementPage() {
                                         )}
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-2 shrink-0 lg:self-center pt-2 lg:pt-0 border-t lg:border-t-0 border-border/50">
+                                    <div className="flex items-center gap-2 w-full lg:w-auto shrink-0 lg:self-center pt-3 lg:pt-0 border-t lg:border-t-0 border-border/60">
                                         <Button
                                             type="button"
                                             size="sm"
                                             variant={doc.isActive ? 'outline' : 'default'}
                                             disabled={togglingId === doc._id}
                                             onClick={() => handleToggleActive(doc)}
-                                            className={`h-9 px-3 rounded-xl text-xs font-semibold cursor-pointer ${
+                                            className={`flex-1 lg:flex-none h-10 lg:h-9 px-3 rounded-xl text-xs font-semibold cursor-pointer ${
                                                 doc.isActive
-                                                    ? 'border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10'
-                                                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                                    ? 'border-amber-500/35 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10'
+                                                    : 'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white border-transparent'
                                             }`}
                                         >
                                             {togglingId === doc._id ? (
@@ -572,7 +614,7 @@ export default function KnowledgeManagementPage() {
                                             size="sm"
                                             variant="outline"
                                             onClick={() => openEditModal(doc)}
-                                            className="h-9 px-3 rounded-xl text-xs font-semibold cursor-pointer"
+                                            className="h-10 lg:h-9 px-3.5 has-[>svg]:px-3.5 lg:px-3 lg:has-[>svg]:px-3 rounded-xl text-xs font-semibold cursor-pointer shrink-0"
                                         >
                                             <Edit3 className="w-3.5 h-3.5" />
                                             <span>Sửa</span>
@@ -583,10 +625,11 @@ export default function KnowledgeManagementPage() {
                                             size="sm"
                                             variant="outline"
                                             onClick={() => setDeleteTarget(doc)}
-                                            className="h-9 px-3 rounded-xl text-xs font-semibold text-rose-600 border-rose-500/30 hover:bg-rose-500/10 cursor-pointer"
+                                            aria-label={`Xóa tài liệu ${doc.title}`}
+                                            className="h-10 lg:h-9 w-10 px-0 has-[>svg]:px-0 lg:w-auto lg:px-3 lg:has-[>svg]:px-3 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 cursor-pointer shrink-0"
                                         >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                            <span>Xóa</span>
+                                            <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+                                            <span className="hidden lg:inline">Xóa</span>
                                         </Button>
                                     </div>
                                 </div>
@@ -611,15 +654,15 @@ export default function KnowledgeManagementPage() {
                                 type="button"
                                 disabled={saving}
                                 onClick={() => setModalOpen(false)}
-                                className="absolute -top-3.5 -right-3.5 z-50 w-9 h-9 rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 flex items-center justify-center shadow-xl cursor-pointer"
+                                className="absolute top-3 right-3 sm:-top-3.5 sm:-right-3.5 z-50 w-9 h-9 rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 flex items-center justify-center shadow-md sm:shadow-xl cursor-pointer"
                                 aria-label="Đóng"
                             >
                                 <X className="w-5 h-5" />
                             </button>
 
-                            <Card className="w-full max-h-[calc(100vh-80px)] overflow-y-auto rounded-2xl border border-border/80 bg-card shadow-2xl p-0 gap-0">
-                                <CardHeader className="px-5 sm:px-6 pt-5 pb-3 border-b border-border/60">
-                                    <CardTitle className="text-lg font-extrabold text-foreground">
+                            <Card className="w-full max-h-[90dvh] sm:max-h-[calc(100vh-80px)] overflow-y-auto rounded-2xl border border-border/80 bg-card shadow-2xl p-0 gap-0">
+                                <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 pr-14 sm:pr-6 border-b border-border/60">
+                                    <CardTitle className="text-base sm:text-lg font-extrabold text-foreground leading-snug">
                                         {editingDoc
                                             ? 'Chỉnh sửa tài liệu tri thức'
                                             : 'Thêm tài liệu tri thức cho Chatbot AI'}
@@ -630,7 +673,7 @@ export default function KnowledgeManagementPage() {
                                 </CardHeader>
 
                                 <form onSubmit={handleSubmitForm}>
-                                    <CardContent className="px-5 sm:px-6 py-5 space-y-4">
+                                    <CardContent className="px-4 sm:px-6 py-4 sm:py-5 space-y-4">
                                         <div className="space-y-1.5">
                                             <Label htmlFor="kb-title" className="text-sm font-semibold">
                                                 Tiêu đề <span className="text-rose-500">*</span>
@@ -797,13 +840,13 @@ export default function KnowledgeManagementPage() {
                                             </div>
                                         )}
 
-                                        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border/60">
+                                        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border/60">
                                             <Button
                                                 type="button"
                                                 variant="outline"
                                                 disabled={saving}
                                                 onClick={() => setModalOpen(false)}
-                                                className="h-10 px-4 rounded-xl cursor-pointer"
+                                                className="flex-1 sm:flex-none h-10 px-4 rounded-xl cursor-pointer"
                                             >
                                                 Hủy
                                             </Button>
@@ -811,7 +854,7 @@ export default function KnowledgeManagementPage() {
                                                 type="submit"
                                                 disabled={saving}
                                                 data-testid="kb-submit-btn"
-                                                className="h-10 px-5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold cursor-pointer"
+                                                className="flex-1 sm:flex-none h-10 px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold cursor-pointer"
                                             >
                                                 {saving ? (
                                                     <>
