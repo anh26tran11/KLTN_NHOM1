@@ -41,7 +41,7 @@ export const FeaturesSection = () => {
                     <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-foreground mb-3">
                         {t('home.features.title')}
                     </h2>
-                    <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
+                    <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto min-h-[4.5rem] sm:min-h-0">
                         {t('home.features.subtitle')}
                     </p>
                 </div>

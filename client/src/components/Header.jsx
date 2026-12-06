@@ -136,7 +136,7 @@ export default function Header() {
         <>
             <header className="sticky top-0 z-50 p-2 sm:p-4 text-foreground font-semibold">
                 <div className="max-w-7xl mx-auto w-full">
-                    <div className="flex h-14 sm:h-16 items-center justify-between gap-2 px-3 sm:px-5 lg:px-6 liquid-glass-header rounded-full">
+                    <div className="flex h-14 sm:h-16 items-center justify-between gap-2 px-3 lg:px-4 xl:px-6 liquid-glass-header rounded-full">
                         {/* Brand Logo */}
                         <Link
                             to="/"
@@ -162,8 +162,8 @@ export default function Header() {
                             </span>
                         </Link>
                         {/* Desktop Nav */}
-                        <div className="hidden md:flex items-center gap-1 lg:gap-4 flex-1 justify-center px-1 lg:px-4 min-w-0">
-                            <nav className="flex items-center gap-0.5 lg:gap-2 text-xs lg:text-sm shrink-0">
+                        <div className="hidden md:flex items-center gap-1 lg:gap-2 xl:gap-4 flex-1 justify-center px-0 lg:px-1 xl:px-4 min-w-0">
+                            <nav className="flex items-center gap-0.5 lg:gap-1 xl:gap-2 text-xs lg:text-sm shrink-0">
                                 {links.map((l) => {
                                     const isBookingLink = l.href === '/booking';
                                     const isActiveLink = isBookingLink
@@ -188,10 +188,10 @@ export default function Header() {
                                             key={l.href}
                                             to={l.href}
                                             onClick={handleClick}
-                                            className={`px-2.5 lg:px-3 py-1.5 rounded-full transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                                            className={`px-2 lg:px-3 py-1.5 rounded-full transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
                                                 isBookingLink
-                                                    ? 'min-w-[116px] lg:min-w-[132px]'
-                                                    : 'min-w-[84px] lg:min-w-[96px]'
+                                                    ? 'min-w-[138px] lg:min-w-[164px]'
+                                                    : 'min-w-[98px] lg:min-w-[118px]'
                                             } ${
                                                 isActiveLink
                                                     ? 'bg-primary/15 text-primary font-bold'
@@ -205,16 +205,16 @@ export default function Header() {
                                 })}
                             </nav>
 
-                            <div className="hidden lg:block flex-1 max-w-sm xl:max-w-md min-w-[200px]">
+                            <div className="hidden lg:block flex-1 max-w-sm xl:max-w-md min-w-[140px] xl:min-w-[200px]">
                                 <Search compact />
                             </div>
                         </div>
                         {/* User */}
-                        <div className="hidden md:flex items-center gap-1.5 lg:gap-2.5 shrink-0">
+                        <div className="hidden md:flex items-center gap-1.5 xl:gap-2.5 shrink-0">
                             <LanguageToggle />
                             <ThemeToggle />
 
-                            <div className="flex items-center justify-end gap-1.5 lg:gap-3">
+                            <div className="flex items-center justify-end gap-1.5 xl:gap-3">
                                 {user?._id ? (
                                     <div className="flex items-center gap-1.5 lg:gap-3">
                                         {user.role === 'MANAGER' && (
@@ -265,7 +265,7 @@ export default function Header() {
                                                         </span>
                                                         {user.role ===
                                                             'MANAGER' && (
-                                                            <span className="text-[10px] text-primary font-bold px-1 rounded">
+                                                            <span className="inline-block min-w-[54px] text-[10px] text-primary font-bold px-1 rounded">
                                                                 {t('header.managerBadge')}
                                                             </span>
                                                         )}
@@ -318,7 +318,7 @@ export default function Header() {
                                 ) : (
                                     <button
                                         onClick={redirectToLoginPage}
-                                        className="text-sm font-semibold text-foreground hover:text-primary transition-colors px-2 py-1 whitespace-nowrap min-w-[86px] text-center"
+                                        className="text-xs lg:text-sm font-semibold text-foreground hover:text-primary transition-colors px-2 py-1 whitespace-nowrap min-w-[84px] lg:min-w-[98px] text-center"
                                     >
                                         {t('header.login')}
                                     </button>
@@ -330,7 +330,7 @@ export default function Header() {
                                                 ? () => setOpenCartSection(true)
                                                 : redirectToLoginPage
                                         }
-                                        className="h-9 lg:h-10 min-w-[98px] lg:min-w-[112px] flex items-center justify-center gap-1.5 lg:gap-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-sans font-semibold text-xs lg:text-sm leading-none tracking-normal rounded-full px-3 lg:px-4 shadow-sm hover:shadow-md transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                        className="h-9 lg:h-10 min-w-[104px] lg:min-w-[124px] flex items-center justify-center gap-1.5 lg:gap-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-sans font-semibold text-xs lg:text-sm leading-none tracking-normal rounded-full px-3 lg:px-4 shadow-sm hover:shadow-md transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                                     >
                                         <FaCartPlus
                                             size={15}

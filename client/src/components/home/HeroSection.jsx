@@ -63,7 +63,7 @@ export const HeroSection = () => {
                             size="lg"
                             className="bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700
                         hover:to-amber-700 text-white font-bold px-8 py-6 text-base sm:text-lg rounded-2xl shadow-lg hover:shadow-xl transition-all
-                        duration-300 w-full sm:w-auto h-13 sm:h-14 cursor-pointer"
+                        duration-300 w-full sm:w-auto sm:min-w-[224px] h-13 sm:h-14 cursor-pointer"
                         >
                             <FaUtensils className="mr-2" />
                             {t('home.hero.viewMenu')}
@@ -74,7 +74,7 @@ export const HeroSection = () => {
                                 variant="outline"
                                 className="border-2 border-orange-500/80 dark:border-orange-500/70 text-orange-600
                             dark:text-orange-400 bg-card/70 hover:bg-orange-500/10 dark:hover:bg-orange-500/15 font-bold px-8 py-6 text-base sm:text-lg rounded-2xl shadow-sm hover:shadow-md
-                            transition-all duration-300 w-full sm:w-auto h-13 sm:h-14 cursor-pointer"
+                            transition-all duration-300 w-full sm:w-auto sm:min-w-[224px] h-13 sm:h-14 cursor-pointer"
                             >
                                 <FaCalendarAlt className="mr-2" />
                                 {t('home.hero.bookNow')}

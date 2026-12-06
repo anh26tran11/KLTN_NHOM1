@@ -48,7 +48,7 @@ export function CategoryPanel() {
                 handleExploreClick();
                 scrollToTop();
             }}
-            className="rounded-full bg-primary hover:bg-primary/90 px-7 h-11 text-primary-foreground font-bold shadow-sm hover:shadow-md transition-all cursor-pointer"
+            className="rounded-full bg-primary hover:bg-primary/90 px-7 h-11 min-w-[176px] text-primary-foreground font-bold shadow-sm hover:shadow-md transition-all cursor-pointer"
         >
             {t('home.categories.exploreNow')}
         </Button>
@@ -69,7 +69,7 @@ export function CategoryPanel() {
                             {t('home.categories.badge')}
                         </p>
                     </div>
-                    <h2 className="text-center text-foreground text-2xl sm:text-4xl font-extrabold tracking-tight">
+                    <h2 className="w-full text-center text-foreground text-2xl sm:text-4xl font-extrabold tracking-tight">
                         {t('home.categories.headingPart1')} <span className="text-highlight">{t('home.categories.headingPart2')}</span>
                     </h2>
                     <p className="mt-2 text-sm sm:text-base text-muted-foreground text-center max-w-xl">

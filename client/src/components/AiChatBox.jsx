@@ -1081,7 +1081,7 @@ export default function AiChatBox() {
                                 {chatMode === 'ai' ? (
                                     <button
                                         onClick={handleSwitchToManager}
-                                        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap
+                                        className="flex items-center justify-center gap-1.5 min-w-[132px] px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap
                                                    bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 
                                                    text-white text-[11px] sm:text-xs font-semibold shadow-md shadow-orange-500/40 ring-1 ring-orange-300/60
                                                    hover:shadow-orange-500/60 transition-all duration-200 cursor-pointer active:scale-95"
@@ -1093,7 +1093,7 @@ export default function AiChatBox() {
                                 ) : (
                                     <button
                                         onClick={handleSwitchToAi}
-                                        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap
+                                        className="flex items-center justify-center gap-1.5 min-w-[132px] px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap
                                                    bg-white/20 hover:bg-white/30 text-white text-[11px] sm:text-xs font-medium 
                                                    backdrop-blur transition cursor-pointer active:scale-95 shadow-xs"
                                         title={t('ai.backToAi')}
