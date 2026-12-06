@@ -13,6 +13,7 @@ import {
     UserCheck,
     RotateCcw,
     Clock,
+    AlertCircle,
 } from 'lucide-react';
 
 const QUICK_SUGGESTIONS = [
@@ -171,6 +172,7 @@ export default function AiChatBox() {
     const [chatMode, setChatMode] = useState('ai'); // 'ai' | 'manager'
     const [managerName, setManagerName] = useState('');
     const [adminTyping, setAdminTyping] = useState(false);
+    const [moderationNotice, setModerationNotice] = useState(null);
     const [messages, setMessages] = useState([
         {
             role: 'bot',
@@ -372,6 +374,19 @@ export default function AiChatBox() {
             };
 
             const onChatError = (err) => {
+                if (err?.code === 'CONTENT_VIOLATION') {
+                    setLoading(false);
+                    setModerationNotice({
+                        message:
+                            err.message ||
+                            'Không thể gửi tin nhắn vì chứa từ ngữ phản cảm hoặc vi phạm tiêu chuẩn cộng đồng.',
+                        maskedText: typeof err.maskedText === 'string' ? err.maskedText : '',
+                    });
+                    if (typeof err.maskedText === 'string' && err.maskedText) {
+                        setInput(err.maskedText);
+                    }
+                    return;
+                }
                 joinInFlightRef.current = false;
                 isJoinedRef.current = false;
                 if (err?.code === 'INVALID_TOKEN') {
@@ -534,6 +549,7 @@ export default function AiChatBox() {
             ]);
             setChatMode('ai');
             setManagerName('');
+            setModerationNotice(null);
             sessionActiveRef.current = Boolean(isOpen);
         }
 
@@ -574,6 +590,7 @@ export default function AiChatBox() {
     const handleSend = (messageText) => {
         const text = (messageText || input).trim();
         if (!text) return;
+        setModerationNotice(null);
 
         const senderName = user?.name || 'Khách';
         const socket = socketRef.current || getSocket();
@@ -835,6 +852,33 @@ export default function AiChatBox() {
                                         title="Xem thêm gợi ý"
                                     >
                                         <ChevronRight size={14} />
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Cảnh báo khi tin nhắn vi phạm tiêu chuẩn cộng đồng + hiển thị bản đã ẩn từ bằng dấu * */}
+                            {moderationNotice && (
+                                <div
+                                    role="alert"
+                                    className="mx-3.5 mt-2 px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-200 text-xs flex items-start gap-2 flex-shrink-0"
+                                >
+                                    <AlertCircle size={15} className="mt-0.5 flex-shrink-0 text-rose-600 dark:text-rose-400" />
+                                    <div className="flex-1 min-w-0 space-y-1">
+                                        <p className="font-semibold leading-snug">{moderationNotice.message}</p>
+                                        {moderationNotice.maskedText && (
+                                            <p className="text-[11px] text-rose-600/90 dark:text-rose-300/90 break-words">
+                                                Nội dung đã ẩn từ vi phạm:{' '}
+                                                <span className="font-mono font-semibold">{moderationNotice.maskedText}</span>
+                                            </p>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setModerationNotice(null)}
+                                        aria-label="Đóng thông báo"
+                                        className="text-rose-500 hover:text-rose-700 dark:text-rose-300 p-0.5 cursor-pointer"
+                                    >
+                                        <X size={14} />
                                     </button>
                                 </div>
                             )}

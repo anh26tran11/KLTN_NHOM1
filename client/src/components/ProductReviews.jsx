@@ -29,12 +29,14 @@ export default function ProductReviews({ productId, productName }) {
     const [hoverRating, setHoverRating] = useState(0);
     const [comment, setComment] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [moderationError, setModerationError] = useState('');
 
     // Edit review state
     const [editingReview, setEditingReview] = useState(null);
     const [editRating, setEditRating] = useState(5);
     const [editComment, setEditComment] = useState('');
     const [submittingEdit, setSubmittingEdit] = useState(false);
+    const [editModerationError, setEditModerationError] = useState('');
 
     const fetchReviews = useCallback(async () => {
         if (!productId) return;
@@ -102,6 +104,7 @@ export default function ProductReviews({ productId, productName }) {
 
         try {
             setSubmitting(true);
+            setModerationError('');
             const res = await Axios({
                 ...SummaryApi.create_review,
                 data: {
@@ -115,13 +118,18 @@ export default function ProductReviews({ productId, productName }) {
             if (res.data.success) {
                 toast.success('Cảm ơn bạn đã gửi đánh giá cho món ăn!');
                 setComment('');
+                setModerationError('');
                 setShowForm(false);
                 fetchReviews();
                 fetchCanReview();
             }
         } catch (error) {
             console.error('Error submitting review:', error);
-            toast.error(error.response?.data?.message || 'Không thể gửi đánh giá');
+            const errMsg = error.response?.data?.message || 'Không thể gửi đánh giá';
+            if (error.response?.data?.code === 'CONTENT_VIOLATION') {
+                setModerationError(errMsg);
+            }
+            toast.error(errMsg);
         } finally {
             setSubmitting(false);
         }
@@ -132,6 +140,7 @@ export default function ProductReviews({ productId, productName }) {
         setEditingReview(rev);
         setEditRating(rev.rating || 5);
         setEditComment(rev.comment || '');
+        setEditModerationError('');
     };
 
     const handleUpdateReview = async (e) => {
@@ -144,6 +153,7 @@ export default function ProductReviews({ productId, productName }) {
 
         try {
             setSubmittingEdit(true);
+            setEditModerationError('');
             const res = await Axios({
                 url: SummaryApi.update_review.url.replace(':id', editingReview._id),
                 method: SummaryApi.update_review.method,
@@ -156,12 +166,17 @@ export default function ProductReviews({ productId, productName }) {
             if (res.data.success) {
                 toast.success('Cập nhật đánh giá thành công!');
                 setEditingReview(null);
+                setEditModerationError('');
                 fetchReviews();
                 fetchCanReview();
             }
         } catch (error) {
             console.error('Error updating review:', error);
-            toast.error(error.response?.data?.message || 'Không thể cập nhật đánh giá');
+            const errMsg = error.response?.data?.message || 'Không thể cập nhật đánh giá';
+            if (error.response?.data?.code === 'CONTENT_VIOLATION') {
+                setEditModerationError(errMsg);
+            }
+            toast.error(errMsg);
         } finally {
             setSubmittingEdit(false);
         }
@@ -359,12 +374,21 @@ export default function ProductReviews({ productId, productName }) {
 
                     <Textarea
                         value={comment}
-                        onChange={(e) => setComment(e.target.value)}
+                        onChange={(e) => {
+                            setComment(e.target.value);
+                            if (moderationError) setModerationError('');
+                        }}
                         placeholder="Hãy chia sẻ cảm nhận của bạn về hương vị món ăn, cách trình bày, độ nóng sốt..."
                         rows={3}
                         required
                         className="text-xs sm:text-sm bg-background rounded-xl border border-input focus:ring-2 focus:ring-orange-500"
                     />
+                    {moderationError && (
+                        <div className="flex items-start gap-2 text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2 font-medium">
+                            <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                            <span>{moderationError}</span>
+                        </div>
+                    )}
 
                     <div className="flex justify-end gap-2">
                         <Button
@@ -427,12 +451,21 @@ export default function ProductReviews({ productId, productName }) {
 
                     <Textarea
                         value={editComment}
-                        onChange={(e) => setEditComment(e.target.value)}
+                        onChange={(e) => {
+                            setEditComment(e.target.value);
+                            if (editModerationError) setEditModerationError('');
+                        }}
                         placeholder="Chỉnh sửa nội dung nhận xét của bạn..."
                         rows={3}
                         required
                         className="text-xs sm:text-sm bg-background rounded-xl border border-input focus:ring-2 focus:ring-blue-500"
                     />
+                    {editModerationError && (
+                        <div className="flex items-start gap-2 text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2 font-medium">
+                            <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                            <span>{editModerationError}</span>
+                        </div>
+                    )}
 
                     <div className="flex justify-end gap-2">
                         <Button

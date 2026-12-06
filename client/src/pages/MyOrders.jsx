@@ -68,6 +68,7 @@ const MyOrders = () => {
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState('');
     const [submittingReview, setSubmittingReview] = useState(false);
+    const [reviewModerationError, setReviewModerationError] = useState('');
 
     // Tiến độ món ăn đơn bàn đang hoạt động
     const [activeTableOrder, setActiveTableOrder] = useState(null);
@@ -215,6 +216,7 @@ const MyOrders = () => {
 
         try {
             setSubmittingReview(true);
+            setReviewModerationError('');
             const res = await Axios({
                 ...SummaryApi.create_review,
                 data: {
@@ -229,13 +231,16 @@ const MyOrders = () => {
                 toast.success('Cảm ơn bạn đã gửi đánh giá món ăn!');
                 setReviewingOrder(null);
                 setComment('');
+                setReviewModerationError('');
                 setRating(5);
             }
         } catch (error) {
             console.error('Error reviewing order:', error);
-            toast.error(
-                error.response?.data?.message || 'Không thể gửi đánh giá'
-            );
+            const errMsg = error.response?.data?.message || 'Không thể gửi đánh giá';
+            if (error.response?.data?.code === 'CONTENT_VIOLATION') {
+                setReviewModerationError(errMsg);
+            }
+            toast.error(errMsg);
         } finally {
             setSubmittingReview(false);
         }
@@ -1016,7 +1021,12 @@ const MyOrders = () => {
             {reviewingOrder && (
                 <Dialog
                     open={Boolean(reviewingOrder)}
-                    onOpenChange={(open) => !open && setReviewingOrder(null)}
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setReviewingOrder(null);
+                            setReviewModerationError('');
+                        }
+                    }}
                 >
                     <DialogContent className="max-w-md p-5 sm:p-6 rounded-xl">
                         <DialogHeader>
@@ -1073,12 +1083,20 @@ const MyOrders = () => {
 
                             <Textarea
                                 value={comment}
-                                onChange={(e) => setComment(e.target.value)}
+                                onChange={(e) => {
+                                    setComment(e.target.value);
+                                    if (reviewModerationError) setReviewModerationError('');
+                                }}
                                 placeholder="Hãy chia sẻ cảm nhận của bạn về hương vị món ăn, cách trình bày, độ nóng sốt..."
                                 rows={4}
                                 required
                                 className="text-xs sm:text-sm rounded-xl bg-background"
                             />
+                            {reviewModerationError && (
+                                <div className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2 font-medium">
+                                    {reviewModerationError}
+                                </div>
+                            )}
 
                             <div className="flex justify-end gap-2.5 pt-1">
                                 <Button

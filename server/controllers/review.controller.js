@@ -11,6 +11,7 @@ import {
     parsePagination,
     handleControllerError,
 } from "../utils/validation.js";
+import { moderateReviewContent } from "../utils/contentModeration.js";
 
 const MAX_REVIEW_IMAGES = 5;
 const MAX_COMMENT_LENGTH = 2000;
@@ -135,6 +136,16 @@ export async function createReview(request, response) {
         if (cleanComment.length === 0 || cleanComment.length > MAX_COMMENT_LENGTH) {
             return response.status(400).json({
                 message: `Nội dung nhận xét phải từ 1 đến ${MAX_COMMENT_LENGTH} ký tự`,
+                error: true,
+                success: false,
+            });
+        }
+
+        const moderation = moderateReviewContent(cleanComment);
+        if (!moderation.ok) {
+            return response.status(400).json({
+                message: moderation.message,
+                code: "CONTENT_VIOLATION",
                 error: true,
                 success: false,
             });
@@ -603,6 +614,15 @@ export async function updateReview(request, response) {
             if (cleanComment.length === 0 || cleanComment.length > MAX_COMMENT_LENGTH) {
                 return response.status(400).json({
                     message: `Nội dung nhận xét phải từ 1 đến ${MAX_COMMENT_LENGTH} ký tự`,
+                    error: true,
+                    success: false,
+                });
+            }
+            const moderation = moderateReviewContent(cleanComment);
+            if (!moderation.ok) {
+                return response.status(400).json({
+                    message: moderation.message,
+                    code: "CONTENT_VIOLATION",
                     error: true,
                     success: false,
                 });

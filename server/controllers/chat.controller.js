@@ -14,6 +14,7 @@ import {
     getCookieOptions,
     handleControllerError,
 } from "../utils/validation.js";
+import { moderateChatMessage } from "../utils/contentModeration.js";
 
 const RESTAURANT_OPEN_MINUTES = 8 * 60; // 08:00 (khớp booking.controller.js)
 const RESTAURANT_CLOSE_MINUTES = 22 * 60; // 22:00
@@ -819,6 +820,17 @@ export async function chatController(req, res) {
         if (text.length === 0 || text.length > 1000) {
             return res.status(400).json({
                 message: "Tin nhắn phải có độ dài từ 1 đến 1000 ký tự",
+                error: true,
+                success: false,
+            });
+        }
+
+        const moderation = moderateChatMessage(text);
+        if (!moderation.ok) {
+            return res.status(400).json({
+                message: moderation.message,
+                code: "CONTENT_VIOLATION",
+                maskedText: moderation.maskedText,
                 error: true,
                 success: false,
             });

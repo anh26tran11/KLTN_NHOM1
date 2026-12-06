@@ -10,6 +10,7 @@ import {
 } from "../controllers/supportChat.controller.js";
 import { resolveSocketUser } from "./appSocket.js";
 import { isUuidV4, hashToken, safeEqual } from "../utils/validation.js";
+import { moderateChatMessage } from "../utils/contentModeration.js";
 
 const SUMMARY_FIELDS = {
     conversationId: 1,
@@ -326,6 +327,16 @@ export function registerSupportChatSocket(io) {
                 const trimmedText = data.text.trim();
                 if (trimmedText.length === 0 || trimmedText.length > 1000) {
                     socket.emit("chat:error", { message: "Tin nhắn phải từ 1 đến 1000 ký tự" });
+                    return;
+                }
+
+                const moderation = moderateChatMessage(trimmedText);
+                if (!moderation.ok) {
+                    socket.emit("chat:error", {
+                        code: "CONTENT_VIOLATION",
+                        message: moderation.message,
+                        maskedText: moderation.maskedText,
+                    });
                     return;
                 }
 
