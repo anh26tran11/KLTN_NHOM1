@@ -106,6 +106,20 @@ const bookingSchema = new mongoose.Schema({
         default: null,
         select: false
     },
+    // Public tracking fields (US25 /track/:code — sparse unique for backward compatibility)
+    shareCode: {
+        type: String,
+        default: null,
+        trim: true
+    },
+    shareEnabled: {
+        type: Boolean,
+        default: true
+    },
+    shareCodeUpdatedAt: {
+        type: Date,
+        default: null
+    },
     userId: {
         type: mongoose.Schema.ObjectId,
         ref: 'user',
@@ -148,6 +162,8 @@ bookingSchema.index(
     { tableId: 1, bookingDate: 1, bookingTime: 1 },
     { unique: true, partialFilterExpression: { status: { $in: ['pending', 'confirmed'] } } }
 );
+bookingSchema.index({ shareCode: 1 }, { unique: true, sparse: true });
+bookingSchema.index({ shareCode: 1, shareEnabled: 1 });
 
 const BookingModel = mongoose.model("booking", bookingSchema);
 

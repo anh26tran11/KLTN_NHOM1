@@ -23,8 +23,10 @@ import { Button } from '@/components/ui/button';
 import ViewImage from '@/components/ViewImage';
 import NoData from '@/components/NoData';
 import ProductReviews from '../components/ProductReviews';
+import { useLanguage } from '../context/LanguageContext';
 
 const ProductDisplayPage = () => {
+    const { t, localize } = useLanguage();
     const params = useParams();
     let productId = params?.product?.split('-')?.slice(-1)[0];
     const [data, setData] = useState({
@@ -136,7 +138,7 @@ const ProductDisplayPage = () => {
                     !selectedOptions.find((sel) => sel.optionName === opt.name)
             );
             if (missingOptions.length > 0) {
-                toast.error(`Vui lòng chọn ${missingOptions[0].name}`);
+                toast.error(t('product.selectOptionErr', { option: missingOptions[0].name }));
                 return;
             }
         }
@@ -148,13 +150,11 @@ const ProductDisplayPage = () => {
         }, 0);
         const maxStock = typeof data?.stock === 'number' ? Math.min(data.stock, 999) : 999;
         if (maxStock <= 0) {
-            toast.error('Sản phẩm hiện đã hết hàng');
+            toast.error(t('product.outOfStockToast'));
             return;
         }
         if (existingTotalQty + 1 > maxStock) {
-            toast.error(
-                `Món "${data.name}" đã đạt giới hạn tối đa (${maxStock}) trong giỏ hàng (hiện có ${existingTotalQty})`
-            );
+            toast.error(t('product.maxLimitToast', { max: maxStock }));
             return;
         }
 
@@ -168,7 +168,7 @@ const ProductDisplayPage = () => {
                 },
             });
             if (response.data.success) {
-                toast.success('Đã thêm món vào giỏ hàng');
+                toast.success(t('product.addedToCart'));
                 await fetchCart();
                 navigate('/cart');
             } else {
@@ -312,7 +312,7 @@ const ProductDisplayPage = () => {
                                             : 'border-transparent text-muted-foreground hover:text-foreground'
                                     }`}
                                 >
-                                    Chi tiết
+                                    {t('product.detailTab')}
                                 </button>
                                 <button
                                     onClick={() => setTab('description')}
@@ -322,7 +322,7 @@ const ProductDisplayPage = () => {
                                             : 'border-transparent text-muted-foreground hover:text-foreground'
                                     }`}
                                 >
-                                    Mô tả
+                                    {t('product.descTab')}
                                 </button>
                                 <button
                                     onClick={() => setTab('reviews')}
@@ -332,7 +332,7 @@ const ProductDisplayPage = () => {
                                             : 'border-transparent text-muted-foreground hover:text-foreground'
                                     }`}
                                 >
-                                    Đánh giá
+                                    {t('product.reviewsTab')}
                                 </button>
                             </div>
 
@@ -341,7 +341,7 @@ const ProductDisplayPage = () => {
                                     <div className="text-foreground leading-relaxed break-words flex flex-col gap-3 text-sm">
                                         <div className="flex gap-4">
                                             <span className="font-semibold text-nowrap">
-                                                Danh mục:{' '}
+                                                {t('product.categoryLabel')}{' '}
                                             </span>
                                             <div className="flex flex-wrap gap-2">
                                                 {data?.category &&
@@ -364,13 +364,13 @@ const ProductDisplayPage = () => {
                                                                 }
                                                                 className="hover:underline text-primary font-medium"
                                                             >
-                                                                {cat.name}
+                                                                {localize(cat, 'name')}
                                                             </Link>
                                                         )
                                                     )
                                                 ) : (
                                                     <span className="italic text-muted-foreground break-words">
-                                                        Không có danh mục
+                                                        {t('common.noData')}
                                                     </span>
                                                 )}
                                             </div>
@@ -378,23 +378,22 @@ const ProductDisplayPage = () => {
 
                                         <div className="flex gap-4">
                                             <span className="font-semibold">
-                                                Số lượng còn lại:
+                                                {t('product.statusLabel')}
                                             </span>
-                                            {data.stock}
+                                            {data.stock > 0 ? `${t('product.inStock')} (${data.stock})` : t('product.outOfStock')}
                                         </div>
                                         <div className="flex gap-4">
                                             <span className="font-semibold">
-                                                Đơn vị tính:
+                                                {t('product.unitLabel')}
                                             </span>
-                                            {data.unit}
+                                            {localize(data, 'unit')}
                                         </div>
                                     </div>
                                 )}
                                 {tab === 'description' && (
                                     <div className="text-foreground leading-relaxed break-words space-y-2 text-sm">
-                                        {data?.description &&
-                                        data.description.trim() !== '' ? (
-                                            data.description
+                                        {localize(data, 'description').trim() !== '' ? (
+                                            localize(data, 'description')
                                                 .split('\n')
                                                 .map((line, index) => (
                                                     <div
@@ -406,7 +405,7 @@ const ProductDisplayPage = () => {
                                                 ))
                                         ) : (
                                             <span className="italic text-muted-foreground">
-                                                Sản phẩm này hiện chưa có mô tả.
+                                                {t('product.noDescription')}
                                             </span>
                                         )}
                                     </div>
@@ -447,10 +446,10 @@ const ProductDisplayPage = () => {
 
                 <div className="flex flex-col sm:gap-4 gap-2 mt-6 text-foreground">
                     <h1 className="text-2xl lg:text-3xl font-display font-bold text-highlight">
-                        {data.name}
+                        {localize(data, 'name')}
                     </h1>
                     <p className="text-muted-foreground font-medium sm:text-base text-sm">
-                        {data.unit}
+                        {localize(data, 'unit')}
                     </p>
                     <Divider />
 
@@ -531,12 +530,12 @@ const ProductDisplayPage = () => {
                         {/* Notes Section */}
                         <div className="mb-6">
                             <h3 className="font-semibold mb-2 text-foreground text-sm">
-                                Ghi chú cho món ăn
+                                {t('product.noteLabel')}
                             </h3>
                             <textarea
                                 className="w-full p-3 rounded-xl bg-card border border-border/80 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 text-sm shadow-2xs"
                                 rows="3"
-                                placeholder="Ví dụ: Không hành, ít đá..."
+                                placeholder={t('product.notePlaceholder')}
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}
                             ></textarea>
@@ -544,7 +543,7 @@ const ProductDisplayPage = () => {
 
                         {data.stock === 0 ? (
                             <p className="md:text-2xl text-lg font-bold text-destructive my-2">
-                                Hết hàng
+                                {t('product.outOfStock')}
                             </p>
                         ) : (
                             <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 mt-2 max-w-md">
@@ -557,7 +556,7 @@ const ProductDisplayPage = () => {
                                         className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground px-6
                                 rounded-xl font-bold shadow-xs text-center text-sm cursor-pointer"
                                     >
-                                        {loading ? <Loading /> : 'Mua ngay'}
+                                        {loading ? <Loading /> : t('product.orderNow')}
                                     </Button>
                                 </div>
                             </div>
@@ -566,22 +565,21 @@ const ProductDisplayPage = () => {
 
                     <div className="mt-6 bg-card border border-border/80 p-5 rounded-2xl shadow-xs">
                         <h2 className="font-semibold sm:text-base text-sm text-foreground">
-                            Tại sao nên chọn RestoHub?{' '}
+                            {t('product.whyTitle')}{' '}
                         </h2>
                         <div className="sm:text-sm text-xs divide-y divide-border/60">
                             <div className="flex items-center gap-4 py-3">
                                 <img
                                     src={image1}
-                                    alt="superfast delivery"
+                                    alt="fresh food"
                                     className="sm:w-16 sm:h-16 w-12 h-12 object-cover rounded-xl border border-border/60 flex-shrink-0"
                                 />
                                 <div className="flex flex-col gap-0.5">
                                     <div className="font-semibold text-foreground">
-                                        Thức ăn tươi ngon
+                                        {t('product.why1Title')}
                                     </div>
                                     <p className="text-muted-foreground text-xs sm:text-sm">
-                                        Chất lượng sản phẩm đảm bảo, từ các nhà
-                                        cung cấp uy tín.
+                                        {t('product.why1Desc')}
                                     </p>
                                 </div>
                             </div>
@@ -593,27 +591,25 @@ const ProductDisplayPage = () => {
                                 />
                                 <div className="flex flex-col gap-0.5">
                                     <div className="font-semibold text-foreground">
-                                        Giá tốt & ưu đãi hấp dẫn
+                                        {t('product.why2Title')}
                                     </div>
                                     <p className="text-muted-foreground text-xs sm:text-sm">
-                                        Mua sắm với mức giá cạnh tranh cùng
-                                        nhiều khuyến mãi trực tiếp.
+                                        {t('product.why2Desc')}
                                     </p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-4 py-3">
                                 <img
                                     src={image3}
-                                    alt="Wide Assortment"
+                                    alt="Secure payment"
                                     className="sm:w-16 sm:h-16 w-12 h-12 object-cover rounded-xl border border-border/60 flex-shrink-0"
                                 />
                                 <div className="flex flex-col gap-0.5">
                                     <div className="font-semibold text-foreground">
-                                        Thanh toán an toàn
+                                        {t('product.why3Title')}
                                     </div>
                                     <p className="text-muted-foreground text-xs sm:text-sm">
-                                        Hỗ trợ nhiều phương thức thanh toán bảo
-                                        mật.
+                                        {t('product.why3Desc')}
                                     </p>
                                 </div>
                             </div>
@@ -634,7 +630,7 @@ const ProductDisplayPage = () => {
                                     : 'border-transparent text-muted-foreground'
                             }`}
                         >
-                            Chi tiết
+                            {t('product.detailTab')}
                         </button>
                         <button
                             onClick={() => setTab('description')}
@@ -644,7 +640,7 @@ const ProductDisplayPage = () => {
                                     : 'border-transparent text-muted-foreground'
                             }`}
                         >
-                            Mô tả
+                            {t('product.descTab')}
                         </button>
                         <button
                             onClick={() => setTab('reviews')}
@@ -654,7 +650,7 @@ const ProductDisplayPage = () => {
                                     : 'border-transparent text-muted-foreground'
                             }`}
                         >
-                            Đánh giá
+                            {t('product.reviewsTab')}
                         </button>
                     </div>
 
@@ -663,7 +659,7 @@ const ProductDisplayPage = () => {
                             <div className="text-sm text-foreground leading-relaxed break-words flex flex-col gap-3">
                                 <div className="flex gap-4">
                                     <span className="font-semibold text-nowrap">
-                                        Danh mục:{' '}
+                                        {t('product.categoryLabel')}{' '}
                                     </span>
                                     <div className="flex flex-wrap">
                                         {data?.category &&
@@ -680,35 +676,34 @@ const ProductDisplayPage = () => {
                                                     }
                                                     className="hover:underline text-primary font-medium px-2"
                                                 >
-                                                    {cat.name}
+                                                    {localize(cat, 'name')}
                                                 </Link>
                                             ))
                                         ) : (
                                             <span className="italic text-muted-foreground break-words">
-                                                Không có danh mục
+                                                {t('common.noData')}
                                             </span>
                                         )}
                                     </div>
                                 </div>
                                 <div className="flex gap-4">
                                     <span className="font-semibold">
-                                        Số lượng còn lại:
+                                        {t('product.statusLabel')}
                                     </span>
-                                    {data.stock}
+                                    {data.stock > 0 ? `${t('product.inStock')} (${data.stock})` : t('product.outOfStock')}
                                 </div>
                                 <div className="flex gap-4">
                                     <span className="font-semibold">
-                                        Đơn vị tính:
+                                        {t('product.unitLabel')}
                                     </span>
-                                    {data.unit}
+                                    {localize(data, 'unit')}
                                 </div>
                             </div>
                         )}
                         {tab === 'description' && (
                             <div className="text-foreground leading-relaxed break-words space-y-2 text-sm">
-                                {data?.description &&
-                                data.description.trim() !== '' ? (
-                                    data.description
+                                {localize(data, 'description').trim() !== '' ? (
+                                    localize(data, 'description')
                                         .split('\n')
                                         .map((line, index) => (
                                             <div
@@ -720,7 +715,7 @@ const ProductDisplayPage = () => {
                                         ))
                                 ) : (
                                     <span className="italic text-muted-foreground">
-                                        Sản phẩm này hiện chưa có mô tả.
+                                        {t('product.noDescription')}
                                     </span>
                                 )}
                             </div>
@@ -761,7 +756,7 @@ const ProductDisplayPage = () => {
             flex flex-col gap-4"
             >
                 <h2 className="sm:text-xl text-base font-bold text-highlight font-display">
-                    Sản phẩm tương tự
+                    {t('product.relatedTitle')}
                 </h2>
 
                 <div
@@ -776,7 +771,7 @@ const ProductDisplayPage = () => {
                             <ProductCard key={item._id} data={item} />
                         ))
                     ) : (
-                        <NoData message="Không có sản phẩm tương tự" />
+                        <NoData message={t('common.noData')} />
                     )}
                 </div>
             </div>

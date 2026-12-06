@@ -25,6 +25,7 @@ import {
     LayoutGrid,
     UtensilsCrossed,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 // In-memory cache for instant category and filter switching (0ms delay)
 const isValidObjectId = (id) =>
@@ -36,6 +37,7 @@ const getCacheKey = (catId, subCatId, sort, min, max, targetPage = 1) =>
     }_p${targetPage}`;
 
 const ProductListPage = () => {
+    const { t, localize } = useLanguage();
     const [data, setData] = useState([]);
     const [page, setPage] = useState(1);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -63,7 +65,8 @@ const ProductListPage = () => {
     const categoryParts = params?.category?.split('-');
     const categoryId = categoryParts?.slice(-1)[0];
     const categoryInfo = AllCategory.find((cat) => cat._id === categoryId);
-    const categoryName = categoryInfo ? categoryInfo.name : '';
+    const categoryName = categoryInfo ? localize(categoryInfo, 'name') : '';
+    const categoryRawName = categoryInfo ? categoryInfo.name : '';
 
     const subCategoryParts = params?.subCategory?.split('-');
     const subCategoryId = subCategoryParts?.slice(-1)[0];
@@ -77,7 +80,7 @@ const ProductListPage = () => {
                 : null,
         [AllSubCategory, hasSubCategory, subCategoryId]
     );
-    const subCategoryName = subCategoryInfo ? subCategoryInfo.name : '';
+    const subCategoryName = subCategoryInfo ? localize(subCategoryInfo, 'name') : '';
 
     // Danh sách Danh mục phụ thuộc Danh mục chính đang xem để hiển thị thanh chọn nhanh ở bên trên
     const activeCategorySubCategories = useMemo(() => {
@@ -140,7 +143,7 @@ const ProductListPage = () => {
         const timer = setTimeout(() => {
             if (priceRange.min && priceRange.max && !validatePriceRange()) {
                 AxiosToastError({
-                    message: 'Giá tối thiểu không được lớn hơn giá tối đa',
+                    message: t('product.minGtMaxErr'),
                 });
                 return;
             }
@@ -408,7 +411,7 @@ const ProductListPage = () => {
     };
 
     // Tiêu đề chính phía trên ưu tiên hiển thị theo Danh mục phụ nếu khách đang chọn Danh mục phụ
-    const activeHeadingTitle = subCategoryName || categoryName || 'Thực đơn';
+    const activeHeadingTitle = subCategoryName || categoryName || t('header.menu');
     const hasPriceFilter = Boolean(priceRange.min || priceRange.max);
 
     return (
@@ -424,7 +427,7 @@ const ProductListPage = () => {
                         <span className="flex items-center gap-2 text-primary font-semibold">
                             <UtensilsCrossed className="w-4 h-4" />
                             <span>
-                                Danh mục: {subCategoryName || categoryName}
+                                {t('product.categoryPrefix')} {subCategoryName || categoryName}
                             </span>
                         </span>
                         <ChevronDown
@@ -443,7 +446,7 @@ const ProductListPage = () => {
                         <div className="bg-card border border-border/80 rounded-xl shadow-xs lg:sticky lg:top-24 p-3">
                             <h3 className="font-bold text-sm sm:text-base text-primary hidden lg:flex items-center gap-2 px-3 py-2 border-b border-border/60 mb-2">
                                 <UtensilsCrossed className="w-4 h-4 shrink-0" />
-                                <span>Danh mục thực đơn</span>
+                                <span>{t('product.menuCategories')}</span>
                             </h3>
                             <div className="space-y-1 max-h-[calc(100vh-200px)] overflow-y-auto p-0.5 custom-scrollbar">
                                 {displayCategory.map((s) => {
@@ -507,7 +510,7 @@ const ProductListPage = () => {
                                                         className="w-8 h-8 lg:w-9 lg:h-9 object-cover rounded-lg border border-border/70 shrink-0"
                                                     />
                                                     <span className="text-xs sm:text-sm font-semibold truncate">
-                                                        {s.name}
+                                                        {localize(s, 'name')}
                                                     </span>
                                                 </Link>
 
@@ -592,9 +595,7 @@ const ProductListPage = () => {
                                                                         className="w-6 h-6 object-cover rounded-md border border-border/60 shrink-0"
                                                                     />
                                                                     <span className="text-xs truncate">
-                                                                        {
-                                                                            subCat.name
-                                                                        }
+                                                                        {localize(subCat, 'name')}
                                                                     </span>
                                                                 </Link>
                                                             );
@@ -619,7 +620,7 @@ const ProductListPage = () => {
                                         <div className="flex items-center gap-1 text-xs text-muted-foreground font-medium">
                                             <Link
                                                 to={`/${valideURLConvert(
-                                                    categoryName
+                                                    categoryRawName
                                                 )}-${categoryId}`}
                                                 className="hover:text-primary transition-colors truncate"
                                             >
@@ -637,7 +638,7 @@ const ProductListPage = () => {
                                             {activeHeadingTitle}
                                         </span>
                                         <span className="text-xs sm:text-sm text-muted-foreground font-normal">
-                                            ({totalCount} món)
+                                            ({totalCount} {t('common.dishes')})
                                         </span>
                                     </h1>
                                 </div>
@@ -657,7 +658,7 @@ const ProductListPage = () => {
                                         className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer"
                                     >
                                         <SlidersHorizontal className="w-4 h-4" />
-                                        <span>Lọc giá</span>
+                                        <span>{t('product.priceFilter')}</span>
                                     </Button>
 
                                     <Select
@@ -665,20 +666,20 @@ const ProductListPage = () => {
                                         onValueChange={(val) => setSortBy(val)}
                                     >
                                         <SelectTrigger className="w-full sm:w-44 h-10 rounded-xl bg-background text-xs sm:text-sm font-medium">
-                                            <SelectValue placeholder="Sắp xếp" />
+                                            <SelectValue placeholder={t('search.sort')} />
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="newest">
-                                                Mới nhất
+                                                {t('search.sortNewest')}
                                             </SelectItem>
                                             <SelectItem value="popular">
-                                                Phổ biến nhất
+                                                {t('search.sortPopular')}
                                             </SelectItem>
                                             <SelectItem value="price_asc">
-                                                Giá tăng dần
+                                                {t('search.sortPriceAsc')}
                                             </SelectItem>
                                             <SelectItem value="price_desc">
-                                                Giá giảm dần
+                                                {t('search.sortPriceDesc')}
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
@@ -704,7 +705,9 @@ const ProductListPage = () => {
                                         >
                                             <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
                                             <span>
-                                                Tất cả {categoryInfo.name}
+                                                {t('product.allInCategory', {
+                                                    name: localize(categoryInfo, 'name'),
+                                                })}
                                             </span>
                                         </Link>
 
@@ -747,7 +750,7 @@ const ProductListPage = () => {
                                                             className="w-5 h-5 rounded-md object-cover border border-border/50 shrink-0"
                                                         />
                                                         <span>
-                                                            {subCat.name}
+                                                            {localize(subCat, 'name')}
                                                         </span>
                                                     </Link>
                                                 );
@@ -761,7 +764,7 @@ const ProductListPage = () => {
                                 <div className="p-3.5 sm:p-4 rounded-xl border border-border/80 bg-background/60 space-y-3">
                                     <div className="flex justify-between items-center text-foreground">
                                         <h4 className="font-semibold text-xs sm:text-sm">
-                                            Lọc theo khoảng đơn giá
+                                            {t('product.filterByPrice')}
                                         </h4>
                                         <Button
                                             type="button"
@@ -776,33 +779,33 @@ const ProductListPage = () => {
                                             className="h-8 px-3 rounded-lg text-xs font-medium cursor-pointer"
                                         >
                                             <RotateCcw className="w-3.5 h-3.5" />
-                                            Đặt lại
+                                            {t('common.reset')}
                                         </Button>
                                     </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
                                         <div className="space-y-1">
                                             <label className="block text-xs text-muted-foreground font-medium">
-                                                Giá thấp nhất (VNĐ)
+                                                {t('product.minPrice')}
                                             </label>
                                             <Input
                                                 type="number"
                                                 name="min"
                                                 value={priceRange.min}
                                                 onChange={handlePriceChange}
-                                                placeholder="Từ 0đ"
+                                                placeholder={t('product.minPlaceholder')}
                                                 className="h-10 w-full rounded-xl bg-background text-xs sm:text-sm"
                                             />
                                         </div>
                                         <div className="space-y-1">
                                             <label className="block text-xs text-muted-foreground font-medium">
-                                                Giá cao nhất (VNĐ)
+                                                {t('product.maxPrice')}
                                             </label>
                                             <Input
                                                 type="number"
                                                 name="max"
                                                 value={priceRange.max}
                                                 onChange={handlePriceChange}
-                                                placeholder="Nhập mức giá tối đa"
+                                                placeholder={t('product.maxPlaceholder')}
                                                 className="h-10 w-full rounded-xl bg-background text-xs sm:text-sm"
                                             />
                                         </div>
@@ -828,12 +831,10 @@ const ProductListPage = () => {
                                     <UtensilsCrossed className="w-6 h-6" />
                                 </div>
                                 <h3 className="text-sm sm:text-base font-bold text-foreground">
-                                    Chưa có món ăn nào trong mục "
-                                    {activeHeadingTitle}"
+                                    {t('product.emptyCategory')}
                                 </h3>
                                 <p className="text-xs sm:text-sm text-muted-foreground max-w-sm">
-                                    Hãy chọn loại món khác ở phía trên hoặc điều
-                                    chỉnh lại khoảng giá lọc.
+                                    {activeHeadingTitle}
                                 </p>
                             </div>
                         ) : (
@@ -868,7 +869,7 @@ const ProductListPage = () => {
                     type="button"
                     onClick={scrollToTop}
                     className="fixed bottom-24 sm:bottom-28 right-4 sm:right-8 transition-transform hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-primary bg-primary text-primary-foreground shadow-lg rounded-full p-3 sm:p-3.5 z-50 flex items-center justify-center cursor-pointer"
-                    aria-label="Lên đầu trang"
+                    aria-label={t('search.scrollTop')}
                 >
                     <ArrowUp className="w-4 h-4" />
                 </button>

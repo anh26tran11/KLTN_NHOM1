@@ -7,6 +7,7 @@ import {
     isValidObjectIdStr,
     handleControllerError,
 } from "../utils/validation.js";
+import { sanitizeI18nEn } from "../utils/i18nHelper.js";
 
 const escapeRegex = (str = '') => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -27,7 +28,7 @@ const extractUniqueCategoryIds = (category) => {
 
 export const addSubCategoryController = async (req, res) => {
     try {
-        const { name, image, category } = req.body || {};
+        const { name, image, category, i18n } = req.body || {};
 
         if (typeof name !== 'string' || typeof image !== 'string') {
             return res.status(400).json({
@@ -87,10 +88,12 @@ export const addSubCategoryController = async (req, res) => {
             });
         }
 
+        const safeI18n = sanitizeI18nEn(i18n, ['name']);
         const addSubCategory = new SubCategoryModel({
             name: trimmedName,
             image: image.trim(),
-            category: parsedCats.ids
+            category: parsedCats.ids,
+            ...(safeI18n ? { i18n: safeI18n } : {}),
         });
 
         const saveCategory = await addSubCategory.save();
@@ -129,7 +132,7 @@ export const getSubCategoryController = async (req, res) => {
 
 export const updateSubCategoryController = async (req, res) => {
     try {
-        const { _id, name, image, category } = req.body || {};
+        const { _id, name, image, category, i18n } = req.body || {};
 
         if (!isValidObjectIdStr(_id)) {
             return res.status(400).json({
@@ -269,6 +272,17 @@ export const updateSubCategoryController = async (req, res) => {
             }
 
             updateFields.category = parsedCats.ids;
+        }
+
+        if (i18n !== undefined) {
+            const safeI18n = sanitizeI18nEn(i18n, ['name']);
+            if (safeI18n) {
+                updateFields.i18n = {
+                    en: {
+                        name: safeI18n.en.name !== undefined ? safeI18n.en.name : check.i18n?.en?.name || '',
+                    },
+                };
+            }
         }
 
         if (Object.keys(updateFields).length === 0) {

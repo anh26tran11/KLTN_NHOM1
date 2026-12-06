@@ -446,21 +446,22 @@ export function registerSupportChatSocket(io) {
                     return;
                 }
 
+                const lang = data.lang === "en" ? "en" : "vi";
                 io.to(room).emit("ai:typing", true);
 
                 try {
                     const history = (chat.messages || []).slice(-17, -1);
-                    const aiResult = await generateAiReplyDetailed(trimmedText, history, { user: authUser });
+                    const aiResult = await generateAiReplyDetailed(trimmedText, history, { user: authUser, lang });
                     const safeReply = aiResult.text.slice(0, 4000);
                     const cleanSources =
                         Array.isArray(aiResult.sources) && aiResult.sources.length > 0
-                            ? aiResult.sources.slice(0, 5)
+                            ? aiResult.sources.slice(0, 8)
                             : undefined;
                     const aiNow = new Date();
 
                     const aiMsg = {
                         sender: "ai",
-                        senderName: "Trợ lý AI",
+                        senderName: lang === "en" ? "AI Assistant" : "Trợ lý AI",
                         senderRole: "ai",
                         text: safeReply,
                         ...(cleanSources ? { sources: cleanSources } : {}),
@@ -489,9 +490,12 @@ export function registerSupportChatSocket(io) {
 
                     const fallbackMsg = {
                         sender: "ai",
-                        senderName: "Trợ lý AI",
+                        senderName: lang === "en" ? "AI Assistant" : "Trợ lý AI",
                         senderRole: "ai",
-                        text: "Xin lỗi, hiện tại tôi đang gặp chút sự cố khi phản hồi. Bạn có thể thử lại hoặc nhấn nút 'Chat với quản lý' để được nhân viên hỗ trợ trực tiếp nhé! 🙏",
+                        text:
+                            lang === "en"
+                                ? "Sorry, I ran into a temporary issue replying right now. Please try again or click 'Chat with Manager' for live help! 🙏"
+                                : "Xin lỗi, hiện tại tôi đang gặp chút sự cố khi phản hồi. Bạn có thể thử lại hoặc nhấn nút 'Chat với quản lý' để được nhân viên hỗ trợ trực tiếp nhé! 🙏",
                         createdAt: new Date(),
                     };
                     const updatedFallback = await SupportChat.findOneAndUpdate(

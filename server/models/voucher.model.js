@@ -79,6 +79,12 @@ const voucherSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'user'
     }],
+    i18n: {
+        en: {
+            name: { type: String, default: "", trim: true, maxlength: 200 },
+            description: { type: String, default: "", trim: true, maxlength: 500 },
+        },
+    },
     // createdBy: {
     //     type: mongoose.Schema.Types.ObjectId,
     //     ref: 'user',

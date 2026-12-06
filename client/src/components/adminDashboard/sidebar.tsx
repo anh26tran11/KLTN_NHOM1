@@ -27,6 +27,7 @@ import {
     Send,
     Briefcase,
     X,
+    BookOpen,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -160,6 +161,11 @@ const navigationSections: NavigationSection[] = [
                 name: 'Mã giảm giá',
                 href: '/dashboard/voucher',
                 icon: TicketPercent,
+            },
+            {
+                name: 'Tri thức Chatbot AI',
+                href: '/dashboard/knowledge',
+                icon: BookOpen,
             },
         ],
     },

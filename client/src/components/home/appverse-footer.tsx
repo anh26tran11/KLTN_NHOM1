@@ -17,10 +17,12 @@ import SummaryApi from '../../common/SummaryApi';
 import { DisplayPriceInVND } from '../../utils/DisplayPriceInVND';
 import { pricewithDiscount } from '../../utils/PriceWithDiscount';
 import { valideURLConvert } from '../../utils/valideURLConvert';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface CategoryRef {
     _id: string;
     name: string;
+    i18n?: { en?: { name?: string } };
 }
 
 interface FeaturedProduct {
@@ -34,6 +36,7 @@ interface FeaturedProduct {
     stock: number;
     preparationTime?: number;
     isFeatured?: boolean;
+    i18n?: { en?: { name?: string; description?: string; unit?: string } };
     category?: CategoryRef[];
     options?: Array<{
         name: string;
@@ -42,6 +45,7 @@ interface FeaturedProduct {
 }
 
 export function AppverseFooter() {
+    const { t, localize } = useLanguage();
     const [products, setProducts] = useState<FeaturedProduct[]>([]);
     const [activeIndex, setActiveIndex] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -169,10 +173,12 @@ export function AppverseFooter() {
     const finalPrice = pricewithDiscount(activeProduct.price, discount);
     const slug = valideURLConvert(activeProduct.name);
     const productUrl = `/product/${slug ? `${slug}-` : ''}${activeProduct._id}`;
-    const categoryName = activeProduct.category?.[0]?.name;
+    const productTitle = localize(activeProduct, 'name');
+    const productUnit = localize(activeProduct, 'unit');
+    const categoryName = activeProduct.category?.[0] ? localize(activeProduct.category[0], 'name') : '';
     const descriptionText =
-        activeProduct.description?.trim() ||
-        'Món ngon đặc sắc được chế biến nóng hổi từ nguyên liệu tươi sạch chọn lọc mỗi ngày tại RestoHub.';
+        localize(activeProduct, 'description').trim() ||
+        t('home.featured.defaultDesc');
 
     return (
         <section
@@ -187,7 +193,7 @@ export function AppverseFooter() {
                             <div className="flex flex-wrap items-center gap-2">
                                 <p className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 text-xs tracking-wider text-orange-600 dark:text-orange-400 font-extrabold uppercase">
                                     <Sparkles className="h-3.5 w-3.5" />
-                                    Món Đặc Biệt Hôm Nay
+                                    {t('home.featured.badge')}
                                 </p>
                                 {categoryName && (
                                     <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-muted/80 border border-border/70 text-xs font-semibold text-muted-foreground">
@@ -197,7 +203,7 @@ export function AppverseFooter() {
                                 {activeProduct.preparationTime ? (
                                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-muted/80 border border-border/70 text-xs font-medium text-muted-foreground">
                                         <Clock className="h-3 w-3 text-orange-500" />
-                                        ~{activeProduct.preparationTime} phút
+                                        ~{activeProduct.preparationTime} {t('common.minutes')}
                                     </span>
                                 ) : null}
                             </div>
@@ -208,7 +214,7 @@ export function AppverseFooter() {
                                 className="block group/title w-fit"
                             >
                                 <h3 className="text-2xl font-extrabold leading-snug text-foreground group-hover/title:text-orange-600 dark:group-hover/title:text-amber-400 transition-colors sm:text-3xl">
-                                    {activeProduct.name}
+                                    {productTitle}
                                 </h3>
                             </Link>
 
@@ -226,9 +232,9 @@ export function AppverseFooter() {
                                         {DisplayPriceInVND(activeProduct.price)}
                                     </span>
                                 )}
-                                {activeProduct.unit && (
+                                {productUnit && (
                                     <span className="text-xs sm:text-sm text-muted-foreground font-medium">
-                                        / {activeProduct.unit}
+                                        / {productUnit}
                                     </span>
                                 )}
                             </div>
@@ -251,8 +257,8 @@ export function AppverseFooter() {
                                         <span>
                                             {activeProduct.options &&
                                             activeProduct.options.length > 0
-                                                ? 'Tùy chọn & Gọi món'
-                                                : 'Xem chi tiết món'}
+                                                ? t('home.featured.optionsAndOrder')
+                                                : t('home.featured.viewDetail')}
                                         </span>
                                         <ArrowRight className="h-4 w-4" />
                                     </Button>
@@ -301,8 +307,10 @@ export function AppverseFooter() {
                                     </div>
 
                                     <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">
-                                        {activeIndex + 1}/{products.length} món
-                                        đặc biệt
+                                        {t('home.featured.slideCounter', {
+                                            current: activeIndex + 1,
+                                            total: products.length,
+                                        })}
                                     </span>
                                 </div>
                             )}
@@ -330,14 +338,14 @@ export function AppverseFooter() {
                                     )}
                                     <span className="inline-flex items-center rounded-full bg-amber-400 px-2.5 py-0.5 text-xs uppercase tracking-wider text-stone-950 font-bold shadow-sm">
                                         {discount > 0
-                                            ? 'Hot Deal'
-                                            : 'Món Nổi Bật'}
+                                            ? t('home.featured.hotDeal')
+                                            : t('home.featured.featuredDish')}
                                     </span>
                                 </div>
 
                                 <div className="absolute top-3 right-3">
                                     <span className="inline-flex items-center gap-1 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 px-3 py-1 text-[11px] font-semibold text-white group-hover:bg-orange-600 group-hover:border-orange-500 transition-colors">
-                                        Đặt món
+                                        {t('home.featured.orderDish')}
                                         <ArrowRight className="h-3 w-3" />
                                     </span>
                                 </div>
@@ -345,7 +353,7 @@ export function AppverseFooter() {
                                 <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 space-y-1">
                                     <div className="flex items-end justify-between gap-2">
                                         <h4 className="text-xl sm:text-2xl font-extrabold text-amber-300 group-hover:text-amber-200 transition-colors line-clamp-1">
-                                            {activeProduct.name}
+                                            {productTitle}
                                         </h4>
                                     </div>
                                     <p className="text-xs sm:text-sm text-white/90 leading-relaxed line-clamp-2">

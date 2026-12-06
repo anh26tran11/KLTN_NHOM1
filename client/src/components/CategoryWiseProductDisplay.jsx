@@ -8,8 +8,10 @@ import AxiosToastError from './../utils/AxiosToastError';
 import CardLoading from './CardLoading';
 import GradientText from './GradientText';
 import ProductCard from './product/product-card';
+import { useLanguage } from '../context/LanguageContext';
 
-const CategoryWiseProductDisplay = ({ id, name }) => {
+const CategoryWiseProductDisplay = ({ id, name, displayName }) => {
+    const { t } = useLanguage();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
     const containerRef = useRef();
@@ -77,7 +79,7 @@ const CategoryWiseProductDisplay = ({ id, name }) => {
                         showBorder={false}
                         className="custom-class text-2xl font-bold"
                     >
-                        <p className="p-2">{name}</p>
+                        <p className="p-2">{displayName || name}</p>
                     </GradientText>
                     {/* <h2 className="text-2xl font-bold text-emerald-400">{name}</h2> */}
                     <Link
@@ -85,7 +87,7 @@ const CategoryWiseProductDisplay = ({ id, name }) => {
                         onClick={scrollToTop}
                         className="bg-primary/10 hover:bg-primary hover:text-primary-foreground transition-all duration-200 text-primary font-semibold border border-primary/30 px-4 py-1.5 rounded-full text-sm shrink-0"
                     >
-                        Xem tất cả
+                        {t('common.seeAll')}
                     </Link>
                 </div>
 

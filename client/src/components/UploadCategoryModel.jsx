@@ -19,12 +19,14 @@ import { Input } from './ui/input';
 import Divider from './Divider';
 import GlareHover from './GlareHover';
 import Loading from './Loading';
+import EnglishFieldsSection from './EnglishFieldsSection';
 
 const UploadCategoryModel = ({ close, fetchData }) => {
     const [data, setData] = useState({
         name: '',
         image: '',
         description: '',
+        i18n: { en: { name: '', description: '' } },
     });
 
     const [loading, setLoading] = useState(false);
@@ -175,6 +177,15 @@ const UploadCategoryModel = ({ close, fetchData }) => {
                                 placeholder="Nhập mô tả"
                             />
                         </div>
+
+                        {/* Optional English Translation */}
+                        <EnglishFieldsSection
+                            enData={data.i18n?.en}
+                            fields={['name', 'description']}
+                            onChange={(en) =>
+                                setData((prev) => ({ ...prev, i18n: { ...prev.i18n, en } }))
+                            }
+                        />
 
                         {/* Image Upload */}
                         <div className="space-y-2">

@@ -14,6 +14,7 @@ import {
     verifyAccessTokenUser,
     handleControllerError,
 } from "../utils/validation.js";
+import { sanitizeI18nEn } from "../utils/i18nHelper.js";
 
 // In-memory cache for fast category/product responses
 const productCache = new Map();
@@ -258,7 +259,7 @@ export const addProductController = async (req, res) => {
         const {
             name, image, category, subCategory, unit, stock,
             price, discount, description, more_details, options,
-            publish, status, preparationTime, isFeatured
+            publish, status, preparationTime, isFeatured, i18n
         } = req.body || {};
 
         if (typeof name !== 'string' || !name.trim() || name.trim().length > 200) {
@@ -404,6 +405,7 @@ export const addProductController = async (req, res) => {
             });
         }
 
+        const safeI18n = sanitizeI18nEn(i18n, ['name', 'description', 'unit']);
         const addProduct = new ProductModel({
             name: trimmedName,
             image: parsedImages.images,
@@ -420,6 +422,7 @@ export const addProductController = async (req, res) => {
             ...(status !== undefined && { status }),
             ...(parsedPrepTime !== undefined && { preparationTime: parsedPrepTime }),
             isFeatured: parsedIsFeatured,
+            ...(safeI18n ? { i18n: safeI18n } : {}),
         });
 
         const saveProduct = await addProduct.save();
@@ -1032,6 +1035,15 @@ export const updateProductDetails = async (request, response) => {
             });
         }
 
+        if (has('i18n')) {
+            const safeI18n = sanitizeI18nEn(body.i18n, ['name', 'description', 'unit']);
+            if (safeI18n) {
+                if (safeI18n.en.name !== undefined) updatePayload['i18n.en.name'] = safeI18n.en.name;
+                if (safeI18n.en.description !== undefined) updatePayload['i18n.en.description'] = safeI18n.en.description;
+                if (safeI18n.en.unit !== undefined) updatePayload['i18n.en.unit'] = safeI18n.en.unit;
+            }
+        }
+
         if (categoryIdsToVerify || subCategoryIdsToVerify || updatePayload.publish === true) {
             let effectiveCatIds = categoryIdsToVerify;
             let effectiveSubIds = subCategoryIdsToVerify;
@@ -1178,11 +1190,16 @@ export const searchProduct = async (request, response) => {
         }
 
         const searchPattern = buildVietnameseSearchRegex(trimmedSearch);
+        const rawEscaped = escapeRegex(trimmedSearch);
         const query = {
             publish: true,
             isDeleted: { $ne: true },
             subCategory: { $in: validSubIds },
-            name: { $regex: searchPattern, $options: 'i' },
+            $or: [
+                { name: { $regex: searchPattern, $options: 'i' } },
+                { 'i18n.en.name': { $regex: rawEscaped, $options: 'i' } },
+                { 'i18n.en.description': { $regex: rawEscaped, $options: 'i' } },
+            ],
         };
 
         if (priceRange.min !== null || priceRange.max !== null) {

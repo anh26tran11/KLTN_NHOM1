@@ -8,7 +8,13 @@ import bookingEmailTemplate from "../utils/bookingEmailTemplate.js";
 import { getUniquePaymentCode, getTestAmount } from "./order.controller.js";
 import sepayConfig, { generateVietQR } from "../config/sepay.js";
 import NotificationModel from "../models/notification.model.js";
-import { emitBookingUpdated, emitNotification, emitTableOrderUpdated } from "../socket/appSocket.js";
+import { emitBookingUpdated, emitNotification, emitTableOrderUpdated, emitPublicTrackingUpdated, emitPublicTrackingRevoked } from "../socket/appSocket.js";
+import {
+    generateShareCode,
+    isValidShareCode,
+    sanitizePublicTrackingPayload,
+    loadActiveTableOrderForBooking,
+} from "../utils/publicTracking.js";
 import {
     isValidEmail,
     normalizeVNPhone,
@@ -441,6 +447,9 @@ export async function createBookingController(request, response) {
                             specialRequests: cleanSpecialRequests,
                             userId: bookingUserId,
                             cancelTokenHash,
+                            shareCode: generateShareCode(),
+                            shareEnabled: true,
+                            shareCodeUpdatedAt: new Date(),
                             createdBy: isStaffCreator ? 'staff' : 'customer',
                             status: 'pending',
                             depositAmount,
@@ -691,6 +700,16 @@ export async function getAllBookingsController(request, response) {
             BookingModel.countDocuments()
         ]);
 
+        // Lazy-generate shareCode for legacy bookings so staff can immediately share/preview tracking links
+        for (const b of bookings) {
+            if (!b.shareCode) {
+                b.shareCode = generateShareCode();
+                b.shareEnabled = true;
+                b.shareCodeUpdatedAt = new Date();
+                await b.save().catch(() => {});
+            }
+        }
+
         return response.status(200).json({
             message: "Lấy danh sách đặt bàn thành công",
             data: bookings,
@@ -730,6 +749,16 @@ export async function getMyBookingsController(request, response) {
         const bookings = await BookingModel.find({ $or: queryOr })
             .populate('tableId', 'tableNumber capacity location')
             .sort({ bookingDate: -1, bookingTime: -1 });
+
+        // Lazy-generate shareCode for legacy bookings created before US25
+        for (const b of bookings) {
+            if (!b.shareCode) {
+                b.shareCode = generateShareCode();
+                b.shareEnabled = true;
+                b.shareCodeUpdatedAt = new Date();
+                await b.save().catch(() => {});
+            }
+        }
 
         return response.status(200).json({
             message: "Lấy lịch sử đặt bàn cá nhân thành công",
@@ -777,6 +806,13 @@ export async function getBookingByIdController(request, response) {
                 error: true,
                 success: false
             });
+        }
+
+        if (!booking.shareCode) {
+            booking.shareCode = generateShareCode();
+            booking.shareEnabled = true;
+            booking.shareCodeUpdatedAt = new Date();
+            await booking.save().catch(() => {});
         }
 
         return response.status(200).json({
@@ -1865,5 +1901,177 @@ export async function getBookingReportData(request, response) {
         });
     } catch (error) {
         return handleControllerError(response, error, "Lỗi khi lấy báo cáo đặt bàn");
+    }
+}
+
+const PUBLIC_TRACK_NOT_FOUND_MSG =
+    "Không tìm thấy thông tin đặt bàn hoặc liên kết theo dõi đã hết hiệu lực";
+
+// Public tracking endpoint: GET /api/booking/track/:code (US25 — no login, strict PII whitelist, unified 404 anti-enumeration)
+export async function getPublicBookingTrackingController(request, response) {
+    try {
+        await expireStalePendingBookings();
+
+        const rawCode = typeof request.params?.code === "string" ? request.params.code.trim() : "";
+        if (!isValidShareCode(rawCode)) {
+            return response.status(404).json({
+                message: PUBLIC_TRACK_NOT_FOUND_MSG,
+                error: true,
+                success: false,
+            });
+        }
+
+        const booking = await BookingModel.findOne({
+            shareCode: rawCode,
+            shareEnabled: true,
+        })
+            .populate("tableId", "tableNumber capacity location")
+            .select("_id shareCode shareEnabled status bookingDate bookingTime numberOfGuests tableId depositAmount depositPaid createdAt updatedAt")
+            .lean();
+
+        if (!booking) {
+            return response.status(404).json({
+                message: PUBLIC_TRACK_NOT_FOUND_MSG,
+                error: true,
+                success: false,
+            });
+        }
+
+        const activeTableOrder = await loadActiveTableOrderForBooking(booking._id);
+        const safePayload = sanitizePublicTrackingPayload(booking, activeTableOrder);
+
+        return response.status(200).json({
+            message: "Lấy thông tin theo dõi đặt bàn công khai thành công",
+            data: safePayload,
+            error: false,
+            success: true,
+        });
+    } catch (error) {
+        return handleControllerError(response, error, "Lỗi khi tra cứu đặt bàn công khai");
+    }
+}
+
+// Toggle shareEnabled on a booking: PATCH /api/booking/:id/share (owner or staff)
+export async function toggleBookingShareController(request, response) {
+    try {
+        const { id } = request.params || {};
+        if (!isValidObjectIdStr(id)) {
+            return response.status(400).json({
+                message: "ID đặt bàn không hợp lệ",
+                error: true,
+                success: false,
+            });
+        }
+
+        const booking = await BookingModel.findById(id)
+            .select("+cancelTokenHash")
+            .populate("tableId", "tableNumber capacity location");
+        if (!booking) {
+            return response.status(404).json({
+                message: "Không tìm thấy đặt bàn",
+                error: true,
+                success: false,
+            });
+        }
+
+        if (!canAccessBooking(booking, request.user)) {
+            return response.status(403).json({
+                message: "Bạn không có quyền quản lý liên kết chia sẻ của đặt bàn này",
+                error: true,
+                success: false,
+            });
+        }
+
+        if (!booking.shareCode) {
+            booking.shareCode = generateShareCode();
+            booking.shareCodeUpdatedAt = new Date();
+        }
+
+        const nextEnabled =
+            typeof request.body?.shareEnabled === "boolean"
+                ? request.body.shareEnabled
+                : !booking.shareEnabled;
+        booking.shareEnabled = nextEnabled;
+        await booking.save();
+
+        if (nextEnabled) {
+            const activeOrder = await loadActiveTableOrderForBooking(booking._id);
+            emitPublicTrackingUpdated(booking, activeOrder);
+        } else {
+            emitPublicTrackingRevoked(booking.shareCode);
+        }
+
+        return response.status(200).json({
+            message: nextEnabled
+                ? "Đã bật liên kết theo dõi đặt bàn công khai"
+                : "Đã tắt liên kết theo dõi đặt bàn công khai",
+            data: {
+                _id: booking._id,
+                shareCode: booking.shareCode,
+                shareEnabled: booking.shareEnabled,
+                shareCodeUpdatedAt: booking.shareCodeUpdatedAt,
+            },
+            error: false,
+            success: true,
+        });
+    } catch (error) {
+        return handleControllerError(response, error, "Không thể cập nhật trạng thái chia sẻ đặt bàn");
+    }
+}
+
+// Regenerate shareCode to immediately revoke old link: POST /api/booking/:id/share/regenerate
+export async function regenerateBookingShareCodeController(request, response) {
+    try {
+        const { id } = request.params || {};
+        if (!isValidObjectIdStr(id)) {
+            return response.status(400).json({
+                message: "ID đặt bàn không hợp lệ",
+                error: true,
+                success: false,
+            });
+        }
+
+        const booking = await BookingModel.findById(id)
+            .select("+cancelTokenHash")
+            .populate("tableId", "tableNumber capacity location");
+        if (!booking) {
+            return response.status(404).json({
+                message: "Không tìm thấy đặt bàn",
+                error: true,
+                success: false,
+            });
+        }
+
+        if (!canAccessBooking(booking, request.user)) {
+            return response.status(403).json({
+                message: "Bạn không có quyền tạo lại mã chia sẻ cho đặt bàn này",
+                error: true,
+                success: false,
+            });
+        }
+
+        const oldCode = booking.shareCode;
+        booking.shareCode = generateShareCode();
+        booking.shareEnabled = true;
+        booking.shareCodeUpdatedAt = new Date();
+        await booking.save();
+
+        if (oldCode) {
+            emitPublicTrackingRevoked(oldCode);
+        }
+
+        return response.status(200).json({
+            message: "Đã tạo mới liên kết theo dõi công khai (liên kết cũ đã bị thu hồi)",
+            data: {
+                _id: booking._id,
+                shareCode: booking.shareCode,
+                shareEnabled: booking.shareEnabled,
+                shareCodeUpdatedAt: booking.shareCodeUpdatedAt,
+            },
+            error: false,
+            success: true,
+        });
+    } catch (error) {
+        return handleControllerError(response, error, "Không thể tạo mới liên kết theo dõi");
     }
 }

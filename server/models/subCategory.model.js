@@ -19,6 +19,11 @@ const subCategorySchema = new mongoose.Schema({
             ref: "category",
         }
     ],
+    i18n: {
+        en: {
+            name: { type: String, default: "", trim: true, maxlength: 100 },
+        },
+    },
     isDeleted: {
         type: Boolean,
         default: false

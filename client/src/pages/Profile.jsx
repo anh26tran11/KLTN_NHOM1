@@ -29,6 +29,7 @@ import ViewImage from '@/components/ViewImage';
 import ConfirmBox from '@/components/ConfirmBox';
 import { getSocket } from '@/utils/socket';
 import { isRestaurantStaff } from '@/utils/routePermissions';
+import BookingShareCard from '@/components/BookingShareCard';
 
 const Profile = () => {
     const user = useSelector((state) => state?.user);
@@ -824,6 +825,22 @@ const Profile = () => {
                                                             )}
                                                         </div>
                                                     </div>
+
+                                                    {b.shareCode && (
+                                                        <BookingShareCard
+                                                            compact
+                                                            booking={b}
+                                                            onBookingUpdated={(updated) =>
+                                                                setMyBookings((prev) =>
+                                                                    prev.map((item) =>
+                                                                        item._id === b._id
+                                                                            ? { ...item, ...updated }
+                                                                            : item
+                                                                    )
+                                                                )
+                                                            }
+                                                        />
+                                                    )}
                                             </div>
                                         );
                                     })}

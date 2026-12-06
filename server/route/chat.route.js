@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
     chatController,
+    planMenuController,
     extractChatClientToken,
     canAccessSupportChat,
     resolveOptionalRequestUser,
@@ -12,6 +13,9 @@ const chatRouter = Router();
 
 // Public route — không cần đăng nhập (ownership enforced if conversationId exists)
 chatRouter.post("/message", chatController);
+
+// AI Party / Budget Menu Planner (PB22 / US22 — live MongoDB Product & Voucher, server-side math)
+chatRouter.post("/plan-menu", planMenuController);
 
 // Lấy lịch sử hội thoại cho khách hàng (yêu cầu JWT chủ sở hữu / MANAGER hoặc clientToken hợp lệ)
 chatRouter.get("/conversation/:conversationId", async (req, res) => {

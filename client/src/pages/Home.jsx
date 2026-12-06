@@ -6,9 +6,11 @@ import { LogoMarquee } from '../components/home/logo-marquee';
 import { AppverseFooter } from '../components/home/appverse-footer';
 import { HeroSection } from '../components/home/HeroSection';
 import { FeaturesSection } from '../components/home/FeaturesSection';
+import { useLanguage } from '../context/LanguageContext';
 
 const Home = () => {
     const categoryData = useSelector((state) => state.product.allCategory);
+    const { t, localize } = useLanguage();
 
     return (
         <div className="relative min-h-screen">
@@ -33,11 +35,10 @@ const Home = () => {
                     <div className="container mx-auto px-4">
                         <div className="text-center mb-10">
                             <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-                                Thực Đơn Của Chúng Tôi
+                                {t('home.menuSection.title')}
                             </h2>
                             <p className="text-foreground/80 max-w-2xl mx-auto">
-                                Khám phá các món ăn đa dạng, được chế biến từ
-                                nguyên liệu tươi ngon
+                                {t('home.menuSection.subtitle')}
                             </p>
                         </div>
 
@@ -51,6 +52,7 @@ const Home = () => {
                                         }
                                         id={c?._id}
                                         name={c?.name}
+                                        displayName={localize(c, 'name')}
                                     />
                                 );
                             })}

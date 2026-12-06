@@ -33,10 +33,13 @@ import defaultAvatar from '../assets/defaultAvatar.png';
 import Search from './Search';
 import { valideURLConvert } from '@/utils/valideURLConvert';
 import { ThemeToggle } from './theme-toggle';
+import LanguageToggle from './LanguageToggle';
+import { useLanguage } from '../context/LanguageContext';
 import { useSupportChat } from '../contexts/SupportChatContext';
 import NotificationBell from './NotificationBell';
 
 export default function Header() {
+    const { t } = useLanguage();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const user = useSelector((state) => state?.user);
     const { unreadCount } = useSupportChat();
@@ -52,12 +55,12 @@ export default function Header() {
                   }`
                 : '/products',
             icon: <FaBoxOpen size={14} className="" />,
-            label: 'Thực đơn',
+            label: t('header.menu'),
         },
         {
             href: '/booking',
             icon: <FaCalendarAlt size={14} className="" />,
-            label: 'Đặt bàn trước',
+            label: t('header.booking'),
         },
     ];
 
@@ -169,7 +172,8 @@ export default function Header() {
                                           !location.pathname.startsWith('/booking') &&
                                           !location.pathname.startsWith('/cart') &&
                                           !location.pathname.startsWith('/checkout') &&
-                                          !location.pathname.startsWith('/search');
+                                          !location.pathname.startsWith('/search') &&
+                                          !location.pathname.startsWith('/track');
                                     const handleClick = (e) => {
                                         if (isBookingLink && !user?._id) {
                                             e.preventDefault();
@@ -202,7 +206,8 @@ export default function Header() {
                             </div>
                         </div>
                         {/* User */}
-                        <div className="hidden md:flex items-center gap-1.5 lg:gap-3 shrink-0">
+                        <div className="hidden md:flex items-center gap-1.5 lg:gap-2.5 shrink-0">
+                            <LanguageToggle />
                             <ThemeToggle />
 
                             <div className="flex items-center justify-end gap-1.5 lg:gap-3">
@@ -212,7 +217,7 @@ export default function Header() {
                                             <Link
                                                 to="/dashboard/support-chat"
                                                 className="relative p-2 rounded-full hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground"
-                                                title="Hỗ trợ khách hàng"
+                                                title={t('header.supportTooltip')}
                                             >
                                                 <MessageSquare className="h-5 w-5" />
                                                 {unreadCount > 0 && (
@@ -257,7 +262,7 @@ export default function Header() {
                                                         {user.role ===
                                                             'MANAGER' && (
                                                             <span className="text-[10px] text-primary font-bold px-1 rounded">
-                                                                Quản lý
+                                                                {t('header.managerBadge')}
                                                             </span>
                                                         )}
                                                     </div>
@@ -309,9 +314,9 @@ export default function Header() {
                                 ) : (
                                     <button
                                         onClick={redirectToLoginPage}
-                                        className="text-sm font-semibold text-foreground hover:text-primary transition-colors px-2 py-1"
+                                        className="text-sm font-semibold text-foreground hover:text-primary transition-colors px-2 py-1 whitespace-nowrap"
                                     >
-                                        Đăng nhập
+                                        {t('header.login')}
                                     </button>
                                 )}
                                 {user?.role !== 'MANAGER' && (
@@ -339,7 +344,7 @@ export default function Header() {
                                             </span>
                                         ) : (
                                             <span className="leading-none">
-                                                Giỏ hàng
+                                                {t('header.cart')}
                                             </span>
                                         )}
                                     </button>
@@ -348,18 +353,19 @@ export default function Header() {
                         </div>
                         {/* Mobile Nav */}
                         <div className="flex items-center gap-1 sm:gap-1.5 md:hidden">
+                            <LanguageToggle compact />
                             <button
                                 onClick={() => navigate('/search')}
                                 className="p-2 rounded-full hover:bg-muted/80 text-foreground transition-colors cursor-pointer"
-                                title="Tìm kiếm món ăn"
-                                aria-label="Tìm kiếm món ăn"
+                                title={t('header.searchTooltip')}
+                                aria-label={t('header.searchTooltip')}
                             >
                                 <FaSearch size={15} />
                             </button>
                             <button
                                 onClick={() => navigate('/cart')}
                                 className="relative p-2 rounded-full hover:bg-muted/80 text-foreground transition-colors cursor-pointer"
-                                title="Xem giỏ hàng"
+                                title={t('header.cartTooltip')}
                             >
                                 <FaCartPlus size={17} />
                                 {cartItem && cartItem[0] && (
@@ -382,7 +388,7 @@ export default function Header() {
                                     >
                                         <Menu className="h-5 w-5" />
                                         <span className="sr-only">
-                                            Open menu
+                                            {t('header.openMenu')}
                                         </span>
                                     </Button>
                                 </SheetTrigger>
@@ -503,7 +509,7 @@ export default function Header() {
                                                                 {user.role ===
                                                                     'MANAGER' && (
                                                                     <span className="text-[10px] text-primary font-bold">
-                                                                        Quản lý
+                                                                        {t('header.managerBadge')}
                                                                     </span>
                                                                 )}
                                                             </div>
@@ -564,7 +570,7 @@ export default function Header() {
                                                     }}
                                                     className="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-medium rounded-xl px-6 py-2.5 shadow-sm hover:shadow-md transition-all"
                                                 >
-                                                    Đăng nhập
+                                                    {t('header.login')}
                                                 </button>
                                             )}
                                         </div>

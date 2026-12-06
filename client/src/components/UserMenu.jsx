@@ -28,6 +28,7 @@ import {
     ShoppingBag,
     LogOut,
     Briefcase,
+    BookOpen,
 } from 'lucide-react';
 import defaultAvatar from '@/assets/defaultAvatar.png';
 import { useGlobalContext } from '../provider/GlobalProvider';
@@ -109,7 +110,7 @@ const UserMenu = ({ close }) => {
             path.includes('/notification-management')
         ) {
             next.hr = true;
-        } else if (path.includes('/voucher')) {
+        } else if (path.includes('/voucher') || path.includes('/knowledge')) {
             next.marketing = true;
         } else {
             next.restaurant = true;
@@ -395,6 +396,11 @@ const UserMenu = ({ close }) => {
                                 to="/dashboard/voucher"
                                 label="Quản lý Mã giảm giá"
                                 icon={TicketPercent}
+                            />
+                            <MenuLink
+                                to="/dashboard/knowledge"
+                                label="Tri thức Chatbot AI"
+                                icon={BookOpen}
                             />
                             <MenuLink
                                 to="/dashboard/support-chat"

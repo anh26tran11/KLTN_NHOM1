@@ -15,7 +15,10 @@ import {
     createBookingPaymentSession,
     getBookingReportData,
     resendBookingDepositEmailController,
-    getMyBookingsController
+    getMyBookingsController,
+    getPublicBookingTrackingController,
+    toggleBookingShareController,
+    regenerateBookingShareCodeController
 } from "../controllers/booking.controller.js";
 
 const bookingRouter = Router();
@@ -39,6 +42,17 @@ const resendDepositEmailLimiter = createRateLimiter({
     keyGenerator: (req) => `${req.userId || req.ip || req.socket?.remoteAddress || "unknown"}`,
     message: "Bạn đã gửi lại email đặt cọc quá nhiều lần. Vui lòng thử lại sau."
 });
+
+const publicTrackingLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 25,
+    message: "Quá nhiều yêu cầu tra cứu đặt bàn. Vui lòng thử lại sau 1 phút."
+});
+
+// Public booking tracking endpoint (US25 /track/:code — NO auth required, anti-enumeration 404, strict PII whitelist)
+bookingRouter.get('/track/:code', publicTrackingLimiter, getPublicBookingTrackingController);
+bookingRouter.patch('/:id/share', auth, toggleBookingShareController);
+bookingRouter.post('/:id/share/regenerate', auth, regenerateBookingShareCodeController);
 
 bookingRouter.post('/create', bookingCreateIpLimiter, bookingCreatePhoneLimiter, createBookingController);
 bookingRouter.post('/resend-deposit-email', auth, resendDepositEmailLimiter, resendBookingDepositEmailController);

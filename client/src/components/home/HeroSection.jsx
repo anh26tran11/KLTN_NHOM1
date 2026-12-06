@@ -5,8 +5,10 @@ import { FaUtensils, FaCalendarAlt } from 'react-icons/fa';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { valideURLConvert } from '@/utils/valideURLConvert';
+import { useLanguage } from '@/context/LanguageContext';
 
 export const HeroSection = () => {
+    const { t } = useLanguage();
     const categoryData = useSelector((state) => state.product.allCategory);
     const navigate = useNavigate();
 
@@ -41,14 +43,13 @@ export const HeroSection = () => {
                     {/* Main Heading */}
                     <div className="space-y-3 sm:space-y-4">
                         <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold text-foreground leading-tight">
-                            Chào mừng đến với{' '}
+                            {t('home.hero.welcomePrefix')}{' '}
                             <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 to-amber-600">
                                 RestoHub Restaurant
                             </span>
                         </h1>
                         <p className="text-base sm:text-lg md:text-xl text-foreground/80 font-semibold max-w-2xl mx-auto">
-                            Trải nghiệm ẩm thực tuyệt vời với thực đơn đa dạng,
-                            đặt bàn dễ dàng và phục vụ chu đáo tại bàn
+                            {t('home.hero.subtitle')}
                         </p>
                     </div>
 
@@ -65,7 +66,7 @@ export const HeroSection = () => {
                         duration-300 w-full sm:w-auto h-13 sm:h-14 cursor-pointer"
                         >
                             <FaUtensils className="mr-2" />
-                            Xem Thực Đơn
+                            {t('home.hero.viewMenu')}
                         </Button>
                         <Link to="/booking" className="w-full sm:w-auto">
                             <Button
@@ -76,7 +77,7 @@ export const HeroSection = () => {
                             transition-all duration-300 w-full sm:w-auto h-13 sm:h-14 cursor-pointer"
                             >
                                 <FaCalendarAlt className="mr-2" />
-                                Đặt Bàn Ngay
+                                {t('home.hero.bookNow')}
                             </Button>
                         </Link>
                     </div>
@@ -88,7 +89,7 @@ export const HeroSection = () => {
                                 100+
                             </div>
                             <div className="text-xs sm:text-sm md:text-base text-muted-foreground font-medium mt-1">
-                                Món ăn
+                                {t('home.hero.statsDishes')}
                             </div>
                         </div>
                         <div className="text-center p-3 rounded-2xl bg-card/60 border border-border/60 shadow-2xs">
@@ -96,7 +97,7 @@ export const HeroSection = () => {
                                 4.9★
                             </div>
                             <div className="text-xs sm:text-sm md:text-base text-muted-foreground font-medium mt-1">
-                                Đánh giá
+                                {t('home.hero.statsRating')}
                             </div>
                         </div>
                         <div className="text-center p-3 rounded-2xl bg-card/60 border border-border/60 shadow-2xs">
@@ -104,7 +105,7 @@ export const HeroSection = () => {
                                 24/7
                             </div>
                             <div className="text-xs sm:text-sm md:text-base text-muted-foreground font-medium mt-1">
-                                Phục vụ
+                                {t('home.hero.statsService')}
                             </div>
                         </div>
                     </div>

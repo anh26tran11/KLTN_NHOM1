@@ -6,6 +6,7 @@ import TableModel from "../models/table.model.js";
 import BookingModel from "../models/booking.model.js";
 import TableOrderModel from "../models/tableOrder.model.js";
 import { parseVNDate } from "./validation.js";
+import { localizeField } from "./i18nHelper.js";
 
 const SLOT_DURATION_MINUTES = 120;
 const RESTAURANT_OPEN_MINUTES = 8 * 60;
@@ -190,7 +191,7 @@ function getRecentAssistantText(history = []) {
         .join(" ");
 }
 
-async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMode = "relevance", maxPrice = null } = {}) {
+async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMode = "relevance", maxPrice = null, lang = "vi" } = {}) {
     // Ensure Category model is registered before populate
     void CategoryModel;
 
@@ -199,8 +200,8 @@ async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMo
         publish: true,
         status: { $ne: "out_of_stock" },
     })
-        .populate("category", "name")
-        .select("name image category price discount description isFeatured preparationTime unit")
+        .populate("category", "name i18n")
+        .select("name image category price discount description isFeatured preparationTime unit i18n")
         .lean();
 
     if (!products.length) {
@@ -235,20 +236,22 @@ async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMo
         const discount = Math.min(Math.max(Number(p.discount || 0), 0), 100);
         const finalPrice = discount > 0 ? Math.round(price * (1 - discount / 100)) : price;
         const categoryNames = Array.isArray(p.category)
-            ? p.category.map((c) => c?.name).filter(Boolean)
+            ? p.category.map((c) => localizeField(c, "name", lang) || c?.name).filter(Boolean)
             : [];
         const review = reviewMap.get(id) || { averageRating: 0, reviewCount: 0 };
         const image = Array.isArray(p.image) ? p.image[0] || "" : p.image || "";
+        const displayName = localizeField(p, "name", lang) || p.name;
+        const displayDesc = localizeField(p, "description", lang) || p.description || "";
 
         return {
             type: "product",
             id,
-            name: p.name,
-            category: categoryNames.join(", ") || "Thực đơn",
+            name: displayName,
+            category: categoryNames.join(", ") || (lang === "en" ? "Menu" : "Thực đơn"),
             price,
             finalPrice,
             discount,
-            description: String(p.description || "").replace(/\s+/g, " ").trim().slice(0, 120),
+            description: String(displayDesc).replace(/\s+/g, " ").trim().slice(0, 120),
             isFeatured: Boolean(p.isFeatured),
             preparationTime: p.preparationTime || 15,
             image,
@@ -325,13 +328,13 @@ async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMo
     };
 }
 
-async function lookupVouchersTool(now = new Date()) {
+async function lookupVouchersTool(now = new Date(), lang = "vi") {
     const vouchers = await VoucherModel.find({
         isActive: true,
         startDate: { $lte: now },
         endDate: { $gte: now },
     })
-        .select("code name description discountType discountValue minOrderValue maxDiscount endDate usageLimit usageCount isFirstTimeCustomer")
+        .select("code name description i18n discountType discountValue minOrderValue maxDiscount endDate usageLimit usageCount isFirstTimeCustomer")
         .sort({ discountValue: -1 })
         .limit(12)
         .lean();
@@ -341,11 +344,11 @@ async function lookupVouchersTool(now = new Date()) {
         .slice(0, 6)
         .map((v) => ({
             code: v.code,
-            name: v.name,
+            name: localizeField(v, "name", lang) || v.name,
             discountLabel:
                 v.discountType === "percentage"
-                    ? `Giảm ${v.discountValue}%${v.maxDiscount ? ` (tối đa ${formatVnd(v.maxDiscount)})` : ""}`
-                    : `Giảm ${formatVnd(v.discountValue)}`,
+                    ? `${lang === "en" ? "Off" : "Giảm"} ${v.discountValue}%${v.maxDiscount ? ` (${lang === "en" ? "max" : "tối đa"} ${formatVnd(v.maxDiscount)})` : ""}`
+                    : `${lang === "en" ? "Off" : "Giảm"} ${formatVnd(v.discountValue)}`,
             minOrderValue: Number(v.minOrderValue || 0),
             isFirstTimeCustomer: Boolean(v.isFirstTimeCustomer),
             endDateFormatted: new Date(v.endDate).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
@@ -552,7 +555,7 @@ async function lookupMyStatusTool(authUser) {
 }
 
 // ─── Run Planned DB Tools in Parallel ────────────────────────────────────────
-export async function runChatTools(plan, text, { user = null, history = [], now = new Date(), timeContext = null, parsedDate = null, parsedTime = null, guestCount = null } = {}) {
+export async function runChatTools(plan, text, { user = null, history = [], now = new Date(), timeContext = null, parsedDate = null, parsedTime = null, guestCount = null, lang = "vi" } = {}) {
     const tasks = [];
     const results = {};
 
@@ -563,6 +566,7 @@ export async function runChatTools(plan, text, { user = null, history = [], now 
                 excludeSeen: plan.excludeSeen,
                 priceMode: plan.priceMode,
                 maxPrice: plan.maxPrice,
+                lang,
             })
                 .then((data) => {
                     results.menu = data;
@@ -575,7 +579,7 @@ export async function runChatTools(plan, text, { user = null, history = [], now 
 
     if (plan.tools.includes("voucher_lookup")) {
         tasks.push(
-            lookupVouchersTool(now)
+            lookupVouchersTool(now, lang)
                 .then((data) => {
                     results.vouchers = data;
                 })

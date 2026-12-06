@@ -8,6 +8,7 @@ import { Provider } from 'react-redux';
 import { store } from './store/store.js';
 import { ThemeProvider } from '@/components/adminDashboard/theme-provider';
 import { GoogleOAuthProvider } from '@react-oauth/google';
+import { LanguageProvider } from './context/LanguageContext.jsx';
 
 // Measure reserved scrollbar gutter when no modal overlay is active to prevent horizontal shift on modal open
 const MODAL_OVERLAY_SELECTOR =
@@ -25,9 +26,11 @@ createRoot(document.getElementById('root')).render(
     // <StrictMode>
     <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
         <Provider store={store}>
-            <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-                <RouterProvider router={router} />
-            </ThemeProvider>
+            <LanguageProvider>
+                <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+                    <RouterProvider router={router} />
+                </ThemeProvider>
+            </LanguageProvider>
         </Provider>
     </GoogleOAuthProvider>
     // </StrictMode>,

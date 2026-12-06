@@ -243,9 +243,53 @@ const SummaryApi = {
         url: '/api/chat/message',
         method: 'post'
     },
+    chat_plan_menu: {
+        url: '/api/chat/plan-menu',
+        method: 'post'
+    },
     get_chat_conversation: {
         url: '/api/chat/conversation/:id',
         method: 'get'
+    },
+
+    // Public Booking Tracking (US25)
+    public_booking_track: {
+        url: '/api/booking/track/:code',
+        method: 'get'
+    },
+    toggle_booking_share: {
+        url: '/api/booking/:id/share',
+        method: 'patch'
+    },
+    regenerate_booking_share: {
+        url: '/api/booking/:id/share/regenerate',
+        method: 'post'
+    },
+
+    // Dynamic Chatbot Knowledge Base (US26 - MANAGER only)
+    knowledge_list: {
+        url: '/api/knowledge',
+        method: 'get'
+    },
+    knowledge_create: {
+        url: '/api/knowledge',
+        method: 'post'
+    },
+    knowledge_update: {
+        url: '/api/knowledge/:id',
+        method: 'put'
+    },
+    knowledge_toggle: {
+        url: '/api/knowledge/:id/toggle',
+        method: 'patch'
+    },
+    knowledge_delete: {
+        url: '/api/knowledge/:id',
+        method: 'delete'
+    },
+    knowledge_seed: {
+        url: '/api/knowledge/seed',
+        method: 'post'
     },
 
     // Support Chat (Admin REST)

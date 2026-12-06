@@ -1,49 +1,48 @@
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import {
-    FaShippingFast,
     FaCalendarCheck,
     FaLeaf,
     FaAward,
 } from 'react-icons/fa';
-
-const features = [
-    {
-        icon: FaCalendarCheck,
-        title: 'Đặt Bàn Online',
-        description:
-            'Đặt bàn dễ dàng, nhanh chóng chỉ với vài thao tác đơn giản',
-        color: 'text-blue-600 dark:text-blue-400',
-        bgColor: 'bg-blue-500/10 border border-blue-500/20',
-    },
-    {
-        icon: FaLeaf,
-        title: 'Nguyên Liệu Tươi',
-        description: 'Cam kết sử dụng nguyên liệu tươi ngon, an toàn vệ sinh',
-        color: 'text-emerald-600 dark:text-emerald-400',
-        bgColor: 'bg-emerald-500/10 border border-emerald-500/20',
-    },
-    {
-        icon: FaAward,
-        title: 'Chất Lượng Đảm Bảo',
-        description: 'Đội ngũ đầu bếp chuyên nghiệp, phục vụ tận tâm',
-        color: 'text-amber-600 dark:text-amber-400',
-        bgColor: 'bg-amber-500/10 border border-amber-500/20',
-    },
-];
+import { useLanguage } from '@/context/LanguageContext';
 
 export const FeaturesSection = () => {
+    const { t } = useLanguage();
+    const features = [
+        {
+            icon: FaCalendarCheck,
+            title: t('home.features.f1Title'),
+            description: t('home.features.f1Desc'),
+            color: 'text-blue-600 dark:text-blue-400',
+            bgColor: 'bg-blue-500/10 border border-blue-500/20',
+        },
+        {
+            icon: FaLeaf,
+            title: t('home.features.f2Title'),
+            description: t('home.features.f2Desc'),
+            color: 'text-emerald-600 dark:text-emerald-400',
+            bgColor: 'bg-emerald-500/10 border border-emerald-500/20',
+        },
+        {
+            icon: FaAward,
+            title: t('home.features.f3Title'),
+            description: t('home.features.f3Desc'),
+            color: 'text-amber-600 dark:text-amber-400',
+            bgColor: 'bg-amber-500/10 border border-amber-500/20',
+        },
+    ];
+
     return (
         <section className="py-12 sm:py-16">
             <div className="container mx-auto px-4">
                 {/* Section Header */}
                 <div className="text-center mb-10 sm:mb-12">
                     <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-foreground mb-3">
-                        Tại Sao Chọn Chúng Tôi?
+                        {t('home.features.title')}
                     </h2>
                     <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
-                        Chúng tôi cam kết mang đến trải nghiệm ẩm thực tuyệt vời
-                        nhất cho khách hàng
+                        {t('home.features.subtitle')}
                     </p>
                 </div>
 

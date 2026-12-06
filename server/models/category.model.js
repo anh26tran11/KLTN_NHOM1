@@ -18,6 +18,12 @@ const categorySchema = new mongoose.Schema({
         default: "",
         trim: true,
     },
+    i18n: {
+        en: {
+            name: { type: String, default: "", trim: true, maxlength: 100 },
+            description: { type: String, default: "", trim: true, maxlength: 500 },
+        },
+    },
     isDeleted: {
         type: Boolean,
         default: false

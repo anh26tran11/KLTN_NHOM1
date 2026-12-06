@@ -12,8 +12,10 @@ import { setAllCategory } from '@/store/productSlice';
 import Axios from '@/utils/Axios';
 import SummaryApi from '@/common/SummaryApi';
 import toast from 'react-hot-toast';
+import { useLanguage } from '@/context/LanguageContext';
 
 export function CategoryPanel() {
+    const { t, localize } = useLanguage();
     const loadingCategory = useSelector(
         (state) => state.product.loadingCategory
     );
@@ -48,7 +50,7 @@ export function CategoryPanel() {
             }}
             className="rounded-full bg-primary hover:bg-primary/90 px-7 h-11 text-primary-foreground font-bold shadow-sm hover:shadow-md transition-all cursor-pointer"
         >
-            Khám phá ngay
+            {t('home.categories.exploreNow')}
         </Button>
     );
 
@@ -64,14 +66,14 @@ export function CategoryPanel() {
                             height={26}
                         />
                         <p className="text-xs sm:text-sm uppercase tracking-[0.2em] text-highlight font-extrabold">
-                            Danh mục đặc sắc
+                            {t('home.categories.badge')}
                         </p>
                     </div>
                     <h2 className="text-center text-foreground text-2xl sm:text-4xl font-extrabold tracking-tight">
-                        Ẩm Thực Tinh Hoa • <span className="text-highlight">Hương Vị Đẳng Cấp</span>
+                        {t('home.categories.headingPart1')} <span className="text-highlight">{t('home.categories.headingPart2')}</span>
                     </h2>
                     <p className="mt-2 text-sm sm:text-base text-muted-foreground text-center max-w-xl">
-                        Chọn danh mục yêu thích để khám phá các món ngon được chế biến nóng hổi mỗi ngày
+                        {t('home.categories.subtitle')}
                     </p>
                     <div className="mt-5">{buttonNew}</div>
 
@@ -130,10 +132,10 @@ export function CategoryPanel() {
                                                 }
                                             >
                                                 <PhoneCard
-                                                    title={category.name}
+                                                    title={localize(category, 'name')}
                                                     sub={
-                                                        category.description ||
-                                                        'Khám phá ngay'
+                                                        localize(category, 'description') ||
+                                                        t('home.categories.defaultSub')
                                                     }
                                                     imageSrc={category.image}
                                                 />

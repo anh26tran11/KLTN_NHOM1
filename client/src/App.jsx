@@ -21,28 +21,31 @@ import LiquidEther from './components/LiquidEther';
 import AiChatBox from './components/AiChatBox';
 import Loading from './components/Loading';
 import { SupportChatProvider } from './contexts/SupportChatContext';
+import { useLanguage } from './context/LanguageContext';
 import {
     getDefaultWorkspaceByRole,
     isRestaurantStaff,
 } from './utils/routePermissions';
 
 const ROUTE_TITLE_RULES = [
-    { match: (p) => p === '/', title: 'Trang chủ' },
-    { match: (p) => p.startsWith('/search'), title: 'Tìm kiếm món ăn' },
-    { match: (p) => p.startsWith('/products') || p.startsWith('/product/'), title: 'Thực đơn' },
-    { match: (p) => p.startsWith('/booking'), title: 'Đặt bàn trước' },
-    { match: (p) => p === '/ai-chat', title: 'Trợ lý AI' },
-    { match: (p) => p.startsWith('/cart'), title: 'Giỏ hàng' },
-    { match: (p) => p.startsWith('/checkout') || p.startsWith('/payment/'), title: 'Thanh toán' },
-    { match: (p) => p.startsWith('/login'), title: 'Đăng nhập' },
-    { match: (p) => p.startsWith('/register'), title: 'Đăng ký' },
+    { match: (p) => p === '/', titleKey: 'titles.home' },
+    { match: (p) => p.startsWith('/search'), titleKey: 'titles.search' },
+    { match: (p) => p.startsWith('/products') || p.startsWith('/product/'), titleKey: 'titles.menu' },
+    { match: (p) => p.startsWith('/booking'), titleKey: 'titles.booking' },
+    { match: (p) => p.startsWith('/track/'), titleKey: 'titles.tracking' },
+    { match: (p) => p === '/ai-chat', titleKey: 'titles.aiChat' },
+    { match: (p) => p.startsWith('/cart'), titleKey: 'titles.cart' },
+    { match: (p) => p.startsWith('/checkout') || p.startsWith('/payment/'), titleKey: 'titles.checkout' },
+    { match: (p) => p.startsWith('/login'), titleKey: 'titles.login' },
+    { match: (p) => p.startsWith('/register'), titleKey: 'titles.register' },
+    { match: (p) => p.startsWith('/dashboard/knowledge'), title: 'Tri thức Chatbot AI' },
     { match: (p) => p.startsWith('/dashboard/report'), title: 'Báo cáo & Thống kê' },
     { match: (p) => p.startsWith('/dashboard/kitchen'), title: 'Màn hình bếp' },
     { match: (p) => p.startsWith('/dashboard/table-orders'), title: 'Gọi món tại bàn' },
     { match: (p) => p.startsWith('/dashboard/booking'), title: 'Quản lý đặt bàn' },
     { match: (p) => p.startsWith('/dashboard/bill'), title: 'Quản lý hóa đơn' },
     { match: (p) => p.startsWith('/dashboard/category'), title: 'Quản lý danh mục' },
-    { match: (p) => p.startsWith('/dashboard/subcategory'), title: 'Danh mục phụ' },
+    { match: (p) => p.startsWith('/dashboard/subcategory') || p.startsWith('/dashboard/sub-category'), title: 'Danh mục phụ' },
     { match: (p) => p.startsWith('/dashboard/product'), title: 'Quản lý món ăn' },
     { match: (p) => p.startsWith('/dashboard/table'), title: 'Quản lý bàn' },
     { match: (p) => p.startsWith('/dashboard/voucher'), title: 'Quản lý voucher' },
@@ -60,6 +63,7 @@ function App() {
     const user = useSelector((state) => state.user);
     const location = useLocation();
     const { resolvedTheme } = useTheme();
+    const { t, language } = useLanguage();
     const isDark = resolvedTheme === 'dark';
     const etherColors = isDark
         ? ['#2b1e16', '#3d2a1d', '#523826']
@@ -78,13 +82,15 @@ function App() {
         '/dashboard',
     ].some((path) => location.pathname.startsWith(path));
     const isFullScreenChat = location.pathname === '/ai-chat';
+    const isPublicTrackingRoute = location.pathname.startsWith('/track/');
 
     // Tự động cuộn lên đầu trang & cập nhật tiêu đề tab trình duyệt khi chuyển route
     useEffect(() => {
         window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
         const matched = ROUTE_TITLE_RULES.find((rule) => rule.match(location.pathname));
-        document.title = matched ? `${matched.title} · RestoHub` : 'RestoHub Restaurant';
-    }, [location.pathname]);
+        const resolvedTitle = matched?.titleKey ? t(matched.titleKey) : matched?.title;
+        document.title = resolvedTitle ? `${resolvedTitle} · RestoHub` : 'RestoHub Restaurant';
+    }, [location.pathname, language, t]);
 
     useEffect(() => {
         (async () => {
@@ -126,7 +132,7 @@ function App() {
         })();
     }, [dispatch]);
 
-    const isCustomerRoute = !hideLayout && !dashBoardLayout;
+    const isCustomerRoute = !hideLayout && !dashBoardLayout && !isPublicTrackingRoute;
     const hasAccessToken = Boolean(localStorage.getItem('accesstoken'));
 
     // Chờ hydrate thông tin người dùng nếu đã có token để không nháy giao diện trang chủ khách hàng đối với nhân sự

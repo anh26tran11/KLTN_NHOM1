@@ -11,6 +11,7 @@ import { DisplayPriceInVND } from '../../utils/DisplayPriceInVND';
 import { MdAccessTime } from 'react-icons/md';
 import { Link } from 'react-router-dom';
 import AddToCartButton from '../AddToCartButton';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface Product {
     _id: string;
@@ -20,6 +21,7 @@ interface Product {
     discount: number;
     price: number;
     stock: number;
+    i18n?: { en?: { name?: string; description?: string; unit?: string } };
 }
 
 interface ProductCardProps {
@@ -27,6 +29,8 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ data }: ProductCardProps) {
+    const { localize } = useLanguage();
+    const displayName = localize(data, 'name');
     const [isHovered, setIsHovered] = useState(false);
     const url = `/product/${data.name.toLowerCase().replace(/\s+/g, '-')}-${
         data._id
@@ -60,7 +64,7 @@ export function ProductCard({ data }: ProductCardProps) {
                     <div className="relative w-full aspect-square sm:aspect-[4/3] overflow-hidden bg-muted/30 shrink-0">
                         <img
                             src={data.image[0]}
-                            alt={data.name}
+                            alt={displayName}
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
 
@@ -76,10 +80,10 @@ export function ProductCard({ data }: ProductCardProps) {
                     <CardContent className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between gap-2.5 sm:gap-3 text-foreground">
                         <div className="space-y-1.5">
                             <h3
-                                title={data.name}
+                                title={displayName}
                                 className="font-semibold text-sm sm:text-base leading-snug line-clamp-2 h-10 sm:h-11 text-foreground group-hover:text-primary transition-colors"
                             >
-                                {data.name}
+                                {displayName}
                             </h3>
 
                             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-1 min-w-0">

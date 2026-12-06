@@ -46,9 +46,10 @@ export const routePermissions = {
     '/dashboard/review-management': ['MANAGER'],
     '/dashboard/notification-management': ['MANAGER'],
 
-    // Reports & Vouchers
+    // Reports & Vouchers & AI Knowledge Base
     '/dashboard/voucher': ['MANAGER'],
     '/dashboard/support-chat': ['MANAGER'],
+    '/dashboard/knowledge': ['MANAGER'],
 
     // Employee Features
     '/dashboard/notifications': ['MANAGER', 'WAITER', 'CHEF', 'CASHIER', 'USER'],

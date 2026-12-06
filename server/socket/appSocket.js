@@ -8,6 +8,11 @@ import {
     hashToken,
     safeEqual,
 } from "../utils/validation.js";
+import {
+    isValidShareCode,
+    sanitizePublicTrackingPayload,
+    loadActiveTableOrderForBooking,
+} from "../utils/publicTracking.js";
 
 let ioInstance = null;
 
@@ -261,6 +266,30 @@ export function initAppSocket(io) {
                 socket.emit("payment:error", { message: "Không thể tham gia phòng thanh toán" });
             }
         });
+
+        // Public tracking room join (/track/:code — no login required, strictly validates shareCode & shareEnabled)
+        socket.on("track:join", async (payload) => {
+            try {
+                const data = payload && typeof payload === "object" ? payload : {};
+                if (!allowSocketEvent(socket, "track:join")) return;
+                const rawCode = typeof data.shareCode === "string" ? data.shareCode.trim() : "";
+                if (!isValidShareCode(rawCode)) return;
+
+                const booking = await BookingModel.findOne({
+                    shareCode: rawCode,
+                    shareEnabled: true,
+                })
+                    .select("_id shareCode")
+                    .lean();
+                if (!booking) return;
+
+                leaveRoomsMatching(socket, (room) => room.startsWith("track:"));
+                socket.join(`track:${rawCode}`);
+                socket.emit("track:joined", { shareCode: rawCode });
+            } catch (err) {
+                console.error("[AppSocket] track:join error:", err?.message || err);
+            }
+        });
     });
 }
 
@@ -392,6 +421,19 @@ export function emitTableOrderUpdated(orderData) {
             evictTableRoomCustomers(orderData.tableNumber);
         }
     }
+
+    // Sync live dish progress to public /track/:code viewers if TableOrder links to a Booking
+    if (orderData?.bookingId) {
+        BookingModel.findById(orderData.bookingId)
+            .populate("tableId", "tableNumber capacity location")
+            .lean()
+            .then((booking) => {
+                if (booking?.shareCode && booking.shareEnabled !== false) {
+                    emitPublicTrackingUpdated(booking, orderData);
+                }
+            })
+            .catch(() => {});
+    }
 }
 
 export function emitOrderPaid(orderData) {
@@ -424,6 +466,37 @@ export function emitBookingUpdated(bookingData) {
         tableId: bookingData?.tableId?._id || bookingData?.tableId || null,
         status: bookingData?.status || null,
     });
+
+    if (bookingData?.shareCode && bookingData.shareEnabled !== false) {
+        loadActiveTableOrderForBooking(bookingData._id)
+            .then((activeOrder) => emitPublicTrackingUpdated(bookingData, activeOrder))
+            .catch(() => emitPublicTrackingUpdated(bookingData, null));
+    }
+}
+
+export function emitPublicTrackingUpdated(bookingData, activeTableOrder = null) {
+    if (!ioInstance || !bookingData?.shareCode) return;
+    if (bookingData.shareEnabled === false) {
+        emitPublicTrackingRevoked(bookingData.shareCode);
+        return;
+    }
+    const safe = sanitizePublicTrackingPayload(bookingData, activeTableOrder);
+    if (safe) {
+        ioInstance.to(`track:${bookingData.shareCode}`).emit("tracking:updated", safe);
+    }
+}
+
+export function emitPublicTrackingRevoked(shareCode) {
+    if (!ioInstance || !shareCode) return;
+    const room = `track:${shareCode}`;
+    ioInstance.to(room).emit("tracking:revoked", { revoked: true });
+    const roomSockets = ioInstance.sockets?.adapter?.rooms?.get(room);
+    if (roomSockets) {
+        for (const sid of [...roomSockets]) {
+            const s = ioInstance.sockets.sockets.get(sid);
+            if (s) s.leave(room);
+        }
+    }
 }
 
 export function emitBookingDepositPaid(bookingData) {
@@ -450,5 +523,9 @@ export function emitBookingDepositPaid(bookingData) {
     }
     if (publicTarget) {
         publicTarget.emit("booking:deposit_paid", publicPayload);
+    }
+
+    if (bookingData?.shareCode && bookingData.shareEnabled !== false) {
+        emitPublicTrackingUpdated(bookingData, null);
     }
 }

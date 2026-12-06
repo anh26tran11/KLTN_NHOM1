@@ -12,6 +12,7 @@ import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
 import { Mail, QrCode, CheckCircle2, Clock, Copy } from 'lucide-react';
 import PaymentQrImage from './PaymentQrImage';
+import BookingShareCard from './BookingShareCard';
 import {
     usePaymentConfig,
     formatBankDisplayName,
@@ -450,6 +451,14 @@ const ViewBookingDetails = ({ close, data }) => {
                     </div>
 
                     <Divider />
+
+                    {/* Public Tracking Link (US25) */}
+                    {data?._id && (
+                        <>
+                            <BookingShareCard booking={data} />
+                            <Divider />
+                        </>
+                    )}
 
                     {/* Timestamps */}
                     <div className="grid grid-cols-2 gap-4 text-xs text-muted-foreground">

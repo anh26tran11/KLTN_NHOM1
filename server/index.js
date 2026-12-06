@@ -24,6 +24,7 @@ import chatRouter from './route/chat.route.js';
 import supportChatRouter from './route/supportChat.route.js';
 import notificationRouter from './route/notification.route.js';
 import reviewRouter from './route/review.route.js';
+import knowledgeRouter from './route/knowledge.route.js';
 import { registerSupportChatSocket } from "./socket/supportChat.socket.js";
 import { initAppSocket } from "./socket/appSocket.js";
 import {
@@ -145,6 +146,7 @@ app.use('/api/chat', chatRouter);
 app.use('/api/support', supportChatRouter);
 app.use('/api/notification', notificationRouter);
 app.use('/api/review', reviewRouter);
+app.use('/api/knowledge', knowledgeRouter);
 
 // Catch-all JSON 404 handler (avoids Express default HTML error page)
 app.use((req, res) => {

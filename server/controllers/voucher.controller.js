@@ -10,6 +10,7 @@ import {
     handleControllerError,
     toCleanString,
 } from '../utils/validation.js';
+import { sanitizeI18nEn } from '../utils/i18nHelper.js';
 
 const VALID_DISCOUNT_TYPES = ['percentage', 'fixed'];
 const MAX_BULK_IDS = 200;
@@ -111,6 +112,7 @@ const pickSafeVoucher = (voucher, calculatedDiscount) => ({
     applyForAllProducts: Boolean(voucher.applyForAllProducts),
     products: voucher.products || [],
     categories: voucher.categories || [],
+    i18n: voucher.i18n || {},
     ...(calculatedDiscount !== undefined ? { calculatedDiscount } : {}),
 });
 
@@ -323,6 +325,7 @@ export const addVoucerController = async (req, res) => {
             });
         }
 
+        const safeI18n = sanitizeI18nEn(req.body?.i18n, ['name', 'description']);
         const effectiveApplyAll = applyForAllProducts !== undefined ? applyForAllProducts : true;
         const voucherData = {
             code: normalizedCode,
@@ -340,6 +343,7 @@ export const addVoucerController = async (req, res) => {
             applyForAllProducts: effectiveApplyAll,
             products: effectiveApplyAll ? [] : validatedProducts,
             categories: effectiveApplyAll ? [] : validatedCategories,
+            ...(safeI18n ? { i18n: safeI18n } : {}),
         };
 
         const addVoucher = new VoucherModel(voucherData);
@@ -629,6 +633,18 @@ export const updateVoucherController = async (req, res) => {
             if (check.applyForAllProducts === false) {
                 if (products !== undefined) updateData.products = products;
                 if (categories !== undefined) updateData.categories = categories;
+            }
+        }
+
+        if (req.body?.i18n !== undefined) {
+            const safeI18n = sanitizeI18nEn(req.body.i18n, ['name', 'description']);
+            if (safeI18n) {
+                updateData.i18n = {
+                    en: {
+                        name: safeI18n.en.name !== undefined ? safeI18n.en.name : check.i18n?.en?.name || '',
+                        description: safeI18n.en.description !== undefined ? safeI18n.en.description : check.i18n?.en?.description || '',
+                    },
+                };
             }
         }
 

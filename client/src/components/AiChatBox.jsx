@@ -3,6 +3,10 @@ import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getSocket } from '../utils/socket';
+import Axios from '../utils/Axios';
+import SummaryApi from '../common/SummaryApi';
+import { useLanguage } from '../context/LanguageContext';
+import LanguageToggle from './LanguageToggle';
 import {
     Bot,
     X,
@@ -17,16 +21,38 @@ import {
     AlertCircle,
     Star,
     UtensilsCrossed,
+    ChefHat,
+    Loader2,
+    Check,
 } from 'lucide-react';
 
-const QUICK_SUGGESTIONS = [
-    '🍲 Gợi ý món cho 2 người',
-    '🥗 Có món chay hoặc ăn kiêng không?',
-    '📅 Làm sao để đặt bàn trước?',
-    '💳 Thanh toán SePay VietQR ra sao?',
-    '🚫 Nhà hàng có mang về hay giao hàng không?',
-    '🎁 Các voucher ưu đãi hiện có',
+const DIETARY_KEYS = [
+    'vegetarian',
+    'non_spicy',
+    'no_seafood',
+    'no_beef',
+    'no_pork',
+    'light_healthy',
 ];
+
+const OCCASION_KEYS = [
+    'family',
+    'couple',
+    'friends',
+    'birthday',
+    'business',
+    'casual',
+];
+
+const BUDGET_PRESETS = [
+    { label: '300k', value: 300000 },
+    { label: '500k', value: 500000 },
+    { label: '800k', value: 800000 },
+    { label: '1.2tr', value: 1200000 },
+    { label: '2tr', value: 2000000 },
+];
+
+const GUEST_PRESETS = [2, 4, 6, 8];
 
 const GUEST_STORAGE_KEY = 'restohub_chat_conv_guest';
 const GUEST_TOKEN_KEY = 'restohub_chat_token_guest';
@@ -46,13 +72,13 @@ function formatChatText(text) {
         .replace(/\*/g, '');
 }
 
-function formatVndCompact(value) {
+function formatVndCompact(value, fallbackLabel = 'Liên hệ') {
     const num = Number(value || 0);
-    if (!Number.isFinite(num) || num <= 0) return 'Liên hệ';
+    if (!Number.isFinite(num) || num <= 0) return fallbackLabel;
     return `${Math.round(num).toLocaleString('vi-VN')}đ`;
 }
 
-function ChatBubble({ msg, onSelectProduct }) {
+function ChatBubble({ msg, onSelectProduct, t }) {
     const isUser = msg.role === 'user' || msg.senderRole === 'customer';
     const isAdmin = msg.senderRole === 'admin';
     const isSystem = msg.senderRole === 'system';
@@ -121,8 +147,8 @@ function ChatBubble({ msg, onSelectProduct }) {
                                 }`}
                             >
                                 {isAdmin
-                                    ? `Quản lý • ${msg.senderName || 'RestoHub'}`
-                                    : 'Trợ lý AI RestoHub'}
+                                    ? `${t('ai.managerTitle')} • ${msg.senderName || 'RestoHub'}`
+                                    : t('ai.title')}
                             </span>
                         </div>
                     )}
@@ -152,17 +178,24 @@ function ChatBubble({ msg, onSelectProduct }) {
                                     </div>
                                 )}
                                 <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-orange-600 dark:group-hover:text-amber-400 transition-colors">
-                                        {item.name}
-                                    </p>
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-orange-600 dark:group-hover:text-amber-400 transition-colors">
+                                            {item.name}
+                                        </p>
+                                        {Number(item.quantity) > 1 && (
+                                            <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-violet-500/15 text-violet-700 dark:text-violet-300">
+                                                x{item.quantity}
+                                            </span>
+                                        )}
+                                    </div>
                                     <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 mt-0.5">
                                         <span className="text-xs font-bold text-orange-600 dark:text-amber-400">
-                                            {formatVndCompact(item.finalPrice ?? item.price)}
+                                            {formatVndCompact(item.finalPrice ?? item.price, t('common.contactPrice'))}
                                         </span>
                                         {item.discount > 0 && item.price > (item.finalPrice ?? item.price) && (
                                             <>
                                                 <span className="text-[10px] text-slate-400 line-through">
-                                                    {formatVndCompact(item.price)}
+                                                    {formatVndCompact(item.price, t('common.contactPrice'))}
                                                 </span>
                                                 <span className="text-[10px] font-semibold px-1 py-0.2 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400">
                                                     -{item.discount}%
@@ -220,7 +253,7 @@ function ChatBubble({ msg, onSelectProduct }) {
     );
 }
 
-function TypingIndicator({ isManager = false, managerName = '' }) {
+function TypingIndicator({ isManager = false, managerName = '', t }) {
     return (
         <div className="flex gap-2.5 items-end mb-3.5">
             <div
@@ -240,8 +273,8 @@ function TypingIndicator({ isManager = false, managerName = '' }) {
                 <div className="flex items-center gap-2.5">
                     <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
                         {isManager
-                            ? `Quản lý ${managerName ? managerName + ' ' : ''}đang nhập...`
-                            : 'Trợ lý AI đang suy nghĩ...'}
+                            ? t('ai.typingManager', { name: managerName || '' }).replace(/\s+/g, ' ').trim()
+                            : t('ai.typingAi')}
                     </span>
                     <div className="flex gap-1 items-center">
                         <span
@@ -273,6 +306,13 @@ export default function AiChatBox() {
     const user = useSelector((state) => state.user);
     const location = useLocation();
     const navigate = useNavigate();
+    const { t, language } = useLanguage();
+    const languageRef = useRef(language);
+    languageRef.current = language;
+
+    const quickSuggestions = Array.isArray(t('ai.quickSuggestions'))
+        ? t('ai.quickSuggestions')
+        : [];
 
     const [isOpen, setIsOpen] = useState(false);
     const isFullScreenRoute = location.pathname === '/ai-chat';
@@ -284,13 +324,34 @@ export default function AiChatBox() {
     const [managerName, setManagerName] = useState('');
     const [adminTyping, setAdminTyping] = useState(false);
     const [moderationNotice, setModerationNotice] = useState(null);
+
+    // Feature 1: Quick-select AI Budget Menu / Party Planner state
+    const [showPlanner, setShowPlanner] = useState(false);
+    const [plannerGuests, setPlannerGuests] = useState('4');
+    const [plannerBudget, setPlannerBudget] = useState('600000');
+    const [plannerHardCap, setPlannerHardCap] = useState(true);
+    const [plannerDietary, setPlannerDietary] = useState([]);
+    const [plannerOccasion, setPlannerOccasion] = useState('family');
+    const [plannerNote, setPlannerNote] = useState('');
+    const [plannerError, setPlannerError] = useState('');
+    const [planning, setPlanning] = useState(false);
+
     const [messages, setMessages] = useState([
         {
             role: 'bot',
             senderRole: 'ai',
-            text: 'Xin chào! 👋 Tôi là Trợ lý AI của RestoHub. Tôi có thể tư vấn món ăn phù hợp theo sở thích, hướng dẫn đặt bàn trước và giải đáp chính sách nhà hàng. Bạn cần hỗ trợ gì hôm nay?',
+            isWelcome: true,
+            text: t('ai.welcome'),
         },
     ]);
+
+    useEffect(() => {
+        setMessages((prev) =>
+            prev.length === 1 && prev[0]?.isWelcome
+                ? [{ ...prev[0], text: t('ai.welcome') }]
+                : prev
+        );
+    }, [language, t]);
 
     const isOpenRef = useRef(isChatVisible);
     isOpenRef.current = isChatVisible;
@@ -481,6 +542,7 @@ export default function AiChatBox() {
                             conversationId,
                             text: item.text,
                             senderName: item.senderName,
+                            lang: item.lang || languageRef.current,
                             ...(token ? { token } : {}),
                         });
                     });
@@ -658,7 +720,8 @@ export default function AiChatBox() {
                 {
                     role: 'bot',
                     senderRole: 'ai',
-                    text: 'Xin chào! 👋 Tôi là Trợ lý AI của RestoHub. Tôi có thể tư vấn món ăn phù hợp theo sở thích, hướng dẫn đặt bàn trước và giải đáp chính sách nhà hàng. Bạn cần hỗ trợ gì hôm nay?',
+                    isWelcome: true,
+                    text: t('ai.welcome'),
                 },
             ]);
             setChatMode('ai');
@@ -711,7 +774,7 @@ export default function AiChatBox() {
         socketRef.current = socket;
 
         if (!conversationIdRef.current || !isJoinedRef.current || !socket.connected) {
-            pendingMessagesRef.current.push({ text, senderName });
+            pendingMessagesRef.current.push({ text, senderName, lang: languageRef.current });
             sessionActiveRef.current = true;
             connectAndJoin(user?.name || 'Khách vãng lai', user?._id || null);
             setInput('');
@@ -723,10 +786,94 @@ export default function AiChatBox() {
             conversationId: conversationIdRef.current,
             text,
             senderName,
+            lang: languageRef.current,
             ...(token ? { token } : {}),
         });
 
         setInput('');
+    };
+
+    const togglePlannerDietary = (tag) => {
+        setPlannerDietary((prev) =>
+            prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]
+        );
+    };
+
+    const handlePlanMenuSubmit = async (e) => {
+        e.preventDefault();
+        if (planning) return;
+        setPlannerError('');
+        setModerationNotice(null);
+
+        const guests = Number(plannerGuests);
+        const budget = Number(String(plannerBudget).replace(/[^\d]/g, ''));
+
+        if (!Number.isInteger(guests) || guests < 1 || guests > 20) {
+            setPlannerError(t('ai.plannerInvalidGuests'));
+            return;
+        }
+        if (!Number.isFinite(budget) || budget < 50000 || budget > 50000000) {
+            setPlannerError(t('ai.plannerInvalidBudget'));
+            return;
+        }
+
+        try {
+            setPlanning(true);
+            const res = await Axios({
+                ...SummaryApi.chat_plan_menu,
+                data: {
+                    guests,
+                    budget,
+                    hardCap: plannerHardCap,
+                    dietary: plannerDietary,
+                    occasion: plannerOccasion,
+                    customNote: plannerNote.trim(),
+                    conversationId: conversationIdRef.current || undefined,
+                    clientToken: clientTokenRef.current || undefined,
+                    customerName: user?.name || 'Khách',
+                    lang: languageRef.current,
+                },
+            });
+
+            if (res.data?.success && res.data?.data) {
+                const { userSummary, reply, sources } = res.data.data;
+                const nowIso = new Date().toISOString();
+                setMessages((prev) => [
+                    ...prev,
+                    {
+                        _id: `plan-u-${Date.now()}`,
+                        role: 'user',
+                        senderRole: 'customer',
+                        senderName: user?.name || 'Khách',
+                        text: userSummary,
+                        createdAt: nowIso,
+                    },
+                    {
+                        _id: `plan-a-${Date.now() + 1}`,
+                        role: 'bot',
+                        senderRole: 'ai',
+                        senderName: t('ai.title'),
+                        text: reply,
+                        sources: Array.isArray(sources) ? sources : [],
+                        createdAt: nowIso,
+                    },
+                ]);
+                setShowPlanner(false);
+                setPlannerNote('');
+            }
+        } catch (error) {
+            const resp = error?.response?.data;
+            if (resp?.code === 'CONTENT_VIOLATION') {
+                setModerationNotice({
+                    message: resp.message,
+                    maskedText: resp.maskedText || '',
+                });
+            } else {
+                setPlannerError(resp?.message || t('common.errorGeneric'));
+            }
+        } finally {
+            setPlanning(false);
+        }
     };
 
     const handleKeyDown = (e) => {
@@ -791,7 +938,8 @@ export default function AiChatBox() {
                                    shadow-2xl shadow-orange-500/30 ring-2 ring-white/20
                                    flex items-center justify-center cursor-pointer
                                    hover:scale-105 active:scale-95 transition-transform duration-150"
-                        title="Trợ lý AI & Hỗ trợ RestoHub"
+                        data-testid="ai-chat-launcher"
+                        title={t('ai.openChatTooltip')}
                     >
                         <Bot className="w-5 h-5 sm:w-6 sm:h-6" />
                         {/* Huy hiệu số tin nhắn chưa đọc nổi bật */}
@@ -861,8 +1009,8 @@ export default function AiChatBox() {
                                 <div className="min-w-0">
                                     <p className="text-white font-semibold text-xs sm:text-sm leading-tight truncate">
                                         {chatMode === 'manager'
-                                            ? `Quản lý ${managerName ? managerName : 'Nhà hàng'}`
-                                            : 'Trợ lý AI'}
+                                            ? `${t('ai.managerTitle')} ${managerName || 'RestoHub'}`
+                                            : t('ai.headerTitleAi')}
                                     </p>
                                     <div className="flex items-center gap-1.5 mt-0.5">
                                         <span
@@ -874,8 +1022,8 @@ export default function AiChatBox() {
                                         />
                                         <p className="text-white/80 text-[11px] font-normal truncate">
                                             {chatMode === 'manager'
-                                                ? 'Hỗ trợ trực tiếp'
-                                                : 'Trả lời 24/7'}
+                                                ? t('ai.statusManager')
+                                                : t('ai.statusOnline')}
                                         </p>
                                     </div>
                                 </div>
@@ -883,6 +1031,12 @@ export default function AiChatBox() {
 
                             {/* Header Action Buttons */}
                             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                                {isFullScreenRoute && (
+                                    <LanguageToggle
+                                        compact
+                                        className="bg-white/15 border-white/25 text-white hover:bg-white/25"
+                                    />
+                                )}
                                 {/* Nút Kết nối Quản lý (với hiệu ứng Glow nhẹ) */}
                                 {chatMode === 'ai' ? (
                                     <button
@@ -891,10 +1045,10 @@ export default function AiChatBox() {
                                                    bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 
                                                    text-white text-[11px] sm:text-xs font-semibold shadow-md shadow-orange-500/40 ring-1 ring-orange-300/60
                                                    hover:shadow-orange-500/60 transition-all duration-200 cursor-pointer active:scale-95"
-                                        title="Kết nối trực tiếp với Quản lý nhà hàng"
+                                        title={t('ai.switchToManager')}
                                     >
                                         <Headphones size={13} className="shrink-0" />
-                                        <span>Kết nối Quản lý</span>
+                                        <span>{t('ai.switchToManager')}</span>
                                     </button>
                                 ) : (
                                     <button
@@ -902,10 +1056,10 @@ export default function AiChatBox() {
                                         className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap
                                                    bg-white/20 hover:bg-white/30 text-white text-[11px] sm:text-xs font-medium 
                                                    backdrop-blur transition cursor-pointer active:scale-95 shadow-xs"
-                                        title="Quay lại trò chuyện với Trợ lý AI"
+                                        title={t('ai.backToAi')}
                                     >
                                         <Bot size={13} className="shrink-0" />
-                                        <span>Quay lại AI</span>
+                                        <span>{t('ai.backToAi')}</span>
                                     </button>
                                 )}
 
@@ -914,7 +1068,8 @@ export default function AiChatBox() {
                                     <button
                                         onClick={handleClose}
                                         className="w-7 h-7 rounded-full hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition cursor-pointer active:scale-90"
-                                        title="Thu nhỏ / Đóng chat"
+                                        title={t('ai.closeAria')}
+                                        aria-label={t('ai.closeAria')}
                                     >
                                         <X size={17} />
                                     </button>
@@ -933,42 +1088,248 @@ export default function AiChatBox() {
                                     <ChatBubble
                                         key={msg._id || i}
                                         msg={msg}
+                                        t={t}
                                         onSelectProduct={(url) => {
                                             if (!isFullScreenRoute) setIsOpen(false);
                                             navigate(url);
                                         }}
                                     />
                                 ))}
-                                {loading && <TypingIndicator isManager={false} />}
+                                {(loading || planning) && (
+                                    <TypingIndicator isManager={false} t={t} />
+                                )}
                                 {adminTyping && (
                                     <TypingIndicator
                                         isManager={true}
                                         managerName={managerName}
+                                        t={t}
                                     />
                                 )}
                                 <div ref={messagesEndRef} />
                             </div>
 
-                            {/* Quick Prompts: Thiết kế Horizontal Scroll kèm 2 nút điều hướng Trái/Phải */}
+                            {/* Feature 1: Inline AI Party / Budget Menu Planner Panel */}
+                            {chatMode === 'ai' && showPlanner && (
+                                <form
+                                    data-testid="ai-planner-form"
+                                    onSubmit={handlePlanMenuSubmit}
+                                    className="px-3.5 py-3 bg-white dark:bg-[#1c2333] border-t border-violet-300/60 dark:border-violet-800/70 space-y-2.5 max-h-[60%] overflow-y-auto flex-shrink-0 shadow-inner"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <p className="text-xs font-extrabold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                                                <ChefHat size={14} className="shrink-0" />
+                                                <span>{t('ai.plannerTitle')}</span>
+                                            </p>
+                                            <p className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                                                {t('ai.plannerSubtitle')}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPlanner(false)}
+                                            className="p-1 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer shrink-0"
+                                            aria-label={t('common.close')}
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                    </div>
+
+                                    {/* Guests + Budget Row */}
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div className="space-y-1">
+                                            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                {t('ai.guestsLabel')} (1–20)
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                max={20}
+                                                data-testid="planner-guests-input"
+                                                value={plannerGuests}
+                                                onChange={(e) => setPlannerGuests(e.target.value)}
+                                                className="w-full h-8 px-2.5 rounded-lg border border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-[#151b28] text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-violet-500"
+                                            />
+                                            <div className="flex gap-1">
+                                                {GUEST_PRESETS.map((g) => (
+                                                    <button
+                                                        key={g}
+                                                        type="button"
+                                                        onClick={() => setPlannerGuests(String(g))}
+                                                        className={`flex-1 py-0.5 rounded text-[10px] font-bold border cursor-pointer transition-colors ${
+                                                            String(plannerGuests) === String(g)
+                                                                ? 'bg-violet-600 text-white border-violet-600'
+                                                                : 'bg-stone-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-stone-200 dark:border-slate-700'
+                                                        }`}
+                                                    >
+                                                        {g}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                {t('ai.budgetLabel')}
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min={50000}
+                                                max={50000000}
+                                                step={50000}
+                                                data-testid="planner-budget-input"
+                                                value={plannerBudget}
+                                                onChange={(e) => setPlannerBudget(e.target.value)}
+                                                className="w-full h-8 px-2.5 rounded-lg border border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-[#151b28] text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none focus:border-violet-500"
+                                            />
+                                            <div className="flex gap-1 flex-wrap">
+                                                {BUDGET_PRESETS.map((b) => (
+                                                    <button
+                                                        key={b.value}
+                                                        type="button"
+                                                        onClick={() => setPlannerBudget(String(b.value))}
+                                                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer transition-colors ${
+                                                            Number(plannerBudget) === b.value
+                                                                ? 'bg-orange-500 text-white border-orange-500'
+                                                                : 'bg-stone-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-stone-200 dark:border-slate-700'
+                                                        }`}
+                                                    >
+                                                        {b.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Dietary Chips */}
+                                    <div className="space-y-1">
+                                        <span className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                            {t('ai.dietaryLabel')}
+                                        </span>
+                                        <div className="flex flex-wrap gap-1">
+                                            {DIETARY_KEYS.map((tag) => {
+                                                const active = plannerDietary.includes(tag);
+                                                return (
+                                                    <button
+                                                        key={tag}
+                                                        type="button"
+                                                        onClick={() => togglePlannerDietary(tag)}
+                                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border transition-colors cursor-pointer ${
+                                                            active
+                                                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                                                : 'bg-stone-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-stone-200 dark:border-slate-700 hover:border-emerald-400'
+                                                        }`}
+                                                    >
+                                                        {active && <Check size={10} />}
+                                                        <span>{t(`ai.dietary.${tag}`)}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    {/* Occasion Chips */}
+                                    <div className="space-y-1">
+                                        <span className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                            {t('ai.occasionLabel')}
+                                        </span>
+                                        <div className="flex flex-wrap gap-1">
+                                            {OCCASION_KEYS.map((occ) => (
+                                                <button
+                                                    key={occ}
+                                                    type="button"
+                                                    onClick={() => setPlannerOccasion(occ)}
+                                                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border transition-colors cursor-pointer ${
+                                                        plannerOccasion === occ
+                                                            ? 'bg-violet-600 text-white border-violet-600'
+                                                            : 'bg-stone-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-stone-200 dark:border-slate-700 hover:border-violet-400'
+                                                    }`}
+                                                >
+                                                    {t(`ai.occasion.${occ}`)}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Strict Budget Cap Checkbox */}
+                                    <label className="flex items-center gap-2 text-[11px] text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={plannerHardCap}
+                                            onChange={(e) => setPlannerHardCap(e.target.checked)}
+                                            className="accent-violet-600 w-3.5 h-3.5 rounded cursor-pointer"
+                                        />
+                                        <span className="font-medium leading-tight">
+                                            {t('ai.hardCapLabel')}
+                                        </span>
+                                    </label>
+
+                                    {/* Optional Note */}
+                                    <input
+                                        type="text"
+                                        value={plannerNote}
+                                        onChange={(e) => setPlannerNote(e.target.value)}
+                                        placeholder={t('ai.notePlaceholder')}
+                                        maxLength={250}
+                                        className="w-full h-8 px-2.5 rounded-lg border border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-[#151b28] text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:border-violet-500"
+                                    />
+
+                                    {plannerError && (
+                                        <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                            {plannerError}
+                                        </p>
+                                    )}
+
+                                    <button
+                                        type="submit"
+                                        disabled={planning}
+                                        data-testid="planner-submit-btn"
+                                        className="w-full h-9 rounded-xl bg-gradient-to-r from-violet-600 via-indigo-600 to-orange-500 hover:brightness-105 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer disabled:opacity-60"
+                                    >
+                                        {planning ? (
+                                            <>
+                                                <Loader2 size={14} className="animate-spin" />
+                                                <span>{t('ai.generatingBtn')}</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Sparkles size={14} />
+                                                <span>{t('ai.generateBtn')}</span>
+                                            </>
+                                        )}
+                                    </button>
+                                </form>
+                            )}
+
+                            {/* Quick Prompts + AI Planner Toggle Pill */}
                             {chatMode === 'ai' && (
                                 <div className="px-2.5 py-1.5 bg-[#fcfbf9] dark:bg-[#181d2a] border-t border-stone-200/60 dark:border-slate-800/60 flex items-center gap-1 relative select-none flex-shrink-0">
-                                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1 flex-shrink-0 pl-1 mr-0.5">
-                                        <Sparkles size={12} /> Gợi ý:
-                                    </span>
+                                    <button
+                                        type="button"
+                                        data-testid="ai-planner-toggle"
+                                        onClick={() => setShowPlanner((prev) => !prev)}
+                                        className={`flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-full border transition-all cursor-pointer active:scale-95 ${
+                                            showPlanner
+                                                ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                                                : 'bg-gradient-to-r from-violet-500/15 to-orange-500/15 text-violet-700 dark:text-violet-300 border-violet-400/50 hover:from-violet-500/25 hover:to-orange-500/25'
+                                        }`}
+                                    >
+                                        <Sparkles size={12} />
+                                        <span>{t('ai.plannerToggle')}</span>
+                                    </button>
 
                                     {/* Nút cuộn sang trái */}
                                     <button
                                         type="button"
                                         onClick={() => scrollQuickPrompts('left')}
                                         disabled={!canScrollLeft}
-                                        aria-label="Cuộn sang trái"
+                                        aria-label="Scroll left"
                                         className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all 
                                             ${
                                                 canScrollLeft
                                                     ? 'bg-white dark:bg-[#202738] text-slate-700 dark:text-slate-200 hover:text-orange-500 hover:border-orange-400 border border-stone-200/90 dark:border-slate-700/80 shadow-xs cursor-pointer active:scale-90 hover:scale-105'
                                                     : 'opacity-20 cursor-not-allowed text-slate-400 dark:text-slate-600'
                                             }`}
-                                        title="Xem gợi ý trước"
                                     >
                                         <ChevronLeft size={14} />
                                     </button>
@@ -980,7 +1341,7 @@ export default function AiChatBox() {
                                         onWheel={handleQuickPromptsWheel}
                                         className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden py-0.5"
                                     >
-                                        {QUICK_SUGGESTIONS.map((s, idx) => (
+                                        {quickSuggestions.map((s, idx) => (
                                             <button
                                                 key={idx}
                                                 type="button"
@@ -1004,14 +1365,13 @@ export default function AiChatBox() {
                                         type="button"
                                         onClick={() => scrollQuickPrompts('right')}
                                         disabled={!canScrollRight}
-                                        aria-label="Cuộn sang phải"
+                                        aria-label="Scroll right"
                                         className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all 
                                             ${
                                                 canScrollRight
                                                     ? 'bg-white dark:bg-[#202738] text-slate-700 dark:text-slate-200 hover:text-orange-500 hover:border-orange-400 border border-stone-200/90 dark:border-slate-700/80 shadow-xs cursor-pointer active:scale-90 hover:scale-105'
                                                     : 'opacity-20 cursor-not-allowed text-slate-400 dark:text-slate-600'
                                             }`}
-                                        title="Xem thêm gợi ý"
                                     >
                                         <ChevronRight size={14} />
                                     </button>
@@ -1061,8 +1421,8 @@ export default function AiChatBox() {
                                         onKeyDown={handleKeyDown}
                                         placeholder={
                                             chatMode === 'manager'
-                                                ? 'Nhập tin nhắn gửi Quản lý nhà hàng...'
-                                                : 'Hỏi AI về món ăn, khẩu phần, đặt bàn...'
+                                                ? t('ai.inputPlaceholderManager')
+                                                : t('ai.inputPlaceholder')
                                         }
                                         rows={1}
                                         className="block flex-1 min-h-8 resize-none bg-transparent text-sm text-slate-800 dark:text-slate-100 

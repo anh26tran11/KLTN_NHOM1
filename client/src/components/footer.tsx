@@ -11,6 +11,7 @@ import {
     MapPin,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
 
 interface FooterContent {
     tagline: string;
@@ -18,12 +19,12 @@ interface FooterContent {
 }
 
 const defaultContent: FooterContent = {
-    tagline:
-        'Trải nghiệm ẩm thực đẳng cấp với những món ăn được chế biến từ nguyên liệu tươi ngon nhất. Phục vụ tận tâm, chất lượng đảm bảo.',
+    tagline: '',
     copyright: '© 2025 — RestoHub Restaurant',
 };
 
 export function Footer() {
+    const { t, language } = useLanguage();
     const [content, setContent] = useState<FooterContent>(defaultContent);
 
     useEffect(() => {
@@ -54,14 +55,14 @@ export function Footer() {
                                 </span>
                             </div>
                             <p className="max-w-md text-sm text-muted-foreground leading-relaxed">
-                                {content.tagline}
+                                {language === 'en' ? t('footer.tagline') : (content.tagline || t('footer.tagline'))}
                             </p>
                         </div>
 
                         {/* Quick Links */}
                         <div>
                             <h5 className="mb-3 text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">
-                                Khám Phá
+                                {t('footer.explore')}
                             </h5>
                             <ul className="space-y-2.5 text-sm text-foreground/85">
                                 <li>
@@ -69,7 +70,7 @@ export function Footer() {
                                         to="/"
                                         className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
                                     >
-                                        Trang Chủ
+                                        {t('footer.home')}
                                     </Link>
                                 </li>
                                 <li>
@@ -77,7 +78,7 @@ export function Footer() {
                                         to="/products"
                                         className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
                                     >
-                                        Thực Đơn Nhà Hàng
+                                        {t('footer.menu')}
                                     </Link>
                                 </li>
                                 <li>
@@ -85,7 +86,7 @@ export function Footer() {
                                         to="/booking"
                                         className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
                                     >
-                                        Đặt Bàn Trực Tuyến
+                                        {t('footer.onlineBooking')}
                                     </Link>
                                 </li>
                                 <li>
@@ -93,7 +94,7 @@ export function Footer() {
                                         to="/search"
                                         className="hover:text-orange-600 dark:hover:text-orange-400 transition-colors"
                                     >
-                                        Tìm Kiếm Món Ăn
+                                        {t('footer.searchDishes')}
                                     </Link>
                                 </li>
                             </ul>
@@ -103,7 +104,7 @@ export function Footer() {
                         <div className="space-y-4">
                             <div>
                                 <h5 className="mb-3 text-xs font-bold uppercase tracking-widest text-orange-600 dark:text-orange-400">
-                                    Liên Hệ & Kết Nối
+                                    {t('footer.contact')}
                                 </h5>
                                 <div className="space-y-2.5 text-sm text-foreground/85">
                                     <div className="flex items-center gap-2.5">
@@ -156,7 +157,7 @@ export function Footer() {
                     {/* Bottom bar */}
                     <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-border/70 pt-6 text-xs text-muted-foreground sm:flex-row">
                         <p>{content.copyright}</p>
-                        <p>Phục vụ tận tâm • Nguyên liệu tươi sạch mỗi ngày</p>
+                        <p>{t('footer.bottomRight')}</p>
                     </div>
                 </div>
             </footer>

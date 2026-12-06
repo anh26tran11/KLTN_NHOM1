@@ -25,6 +25,7 @@ import { Input } from './ui/input';
 import Divider from './Divider';
 import GlareHover from './GlareHover';
 import Loading from './Loading';
+import EnglishFieldsSection from './EnglishFieldsSection';
 import { Textarea } from './ui/textarea';
 import {
     Select,
@@ -50,6 +51,7 @@ const UploadProductModel = ({ close, fetchData }) => {
         status: 'available',
         preparationTime: 15,
         isFeatured: false,
+        i18n: { en: { name: '', description: '', unit: '' } },
     });
 
     const [loading, setLoading] = useState(false);
@@ -939,6 +941,14 @@ const UploadProductModel = ({ close, fetchData }) => {
                             <IoAddCircleOutline size={18} />
                             Thêm trường tùy chỉnh
                         </Button>
+
+                        <EnglishFieldsSection
+                            enData={data.i18n?.en}
+                            fields={['name', 'unit', 'description']}
+                            onChange={(en) =>
+                                setData((prev) => ({ ...prev, i18n: { ...prev.i18n, en } }))
+                            }
+                        />
 
                         <Divider />
                         {/* Submit & Cancel Buttons */}

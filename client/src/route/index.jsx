@@ -44,6 +44,8 @@ import NotificationsPage from '../pages/NotificationsPage';
 import NotificationManagementPage from '../pages/NotificationManagementPage';
 import ReviewManagementPage from '../pages/ReviewManagementPage';
 import UserManagementPage from '../pages/UserManagementPage';
+import PublicTrackingPage from '../pages/PublicTrackingPage';
+import KnowledgeManagementPage from '../pages/KnowledgeManagementPage';
 import { getDefaultWorkspaceByRole } from '../utils/routePermissions';
 
 const DashboardIndexRedirect = () => {
@@ -86,6 +88,10 @@ const router = createBrowserRouter([
             {
                 path: 'booking/success',
                 element: <BookingSuccessPage />,
+            },
+            {
+                path: 'track/:code',
+                element: <PublicTrackingPage />,
             },
             {
                 path: 'login',
@@ -280,6 +286,14 @@ const router = createBrowserRouter([
                         element: (
                             <ManagerPermission>
                                 <ReviewManagementPage />
+                            </ManagerPermission>
+                        ),
+                    },
+                    {
+                        path: 'knowledge',
+                        element: (
+                            <ManagerPermission>
+                                <KnowledgeManagementPage />
                             </ManagerPermission>
                         ),
                     },

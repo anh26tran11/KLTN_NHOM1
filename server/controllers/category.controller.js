@@ -7,12 +7,13 @@ import {
     isValidObjectIdStr,
     handleControllerError,
 } from '../utils/validation.js';
+import { sanitizeI18nEn } from '../utils/i18nHelper.js';
 
 const escapeRegex = (str = '') => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const addCategoryController = async (req, res) => {
     try {
-        const { name, description, image } = req.body || {};
+        const { name, description, image, i18n } = req.body || {};
 
         if (typeof name !== 'string' || typeof image !== 'string') {
             return res.status(400).json({
@@ -71,10 +72,12 @@ export const addCategoryController = async (req, res) => {
             });
         }
 
+        const safeI18n = sanitizeI18nEn(i18n, ['name', 'description']);
         const addCategory = new CategoryModel({
             name: trimmedName,
             image: image.trim(),
             description: trimmedDescription,
+            ...(safeI18n ? { i18n: safeI18n } : {}),
         });
 
         const saveCategory = await addCategory.save();
@@ -108,7 +111,7 @@ export const getCategoryController = async (req, res) => {
 
 export const updateCategoryController = async (req, res) => {
     try {
-        const { _id, name, description, image } = req.body || {};
+        const { _id, name, description, image, i18n } = req.body || {};
 
         if (!isValidObjectIdStr(_id)) {
             return res.status(400).json({
@@ -191,6 +194,18 @@ export const updateCategoryController = async (req, res) => {
                 });
             }
             updateFields.image = image.trim();
+        }
+
+        if (i18n !== undefined) {
+            const safeI18n = sanitizeI18nEn(i18n, ['name', 'description']);
+            if (safeI18n) {
+                updateFields.i18n = {
+                    en: {
+                        name: safeI18n.en.name !== undefined ? safeI18n.en.name : check.i18n?.en?.name || '',
+                        description: safeI18n.en.description !== undefined ? safeI18n.en.description : check.i18n?.en?.description || '',
+                    },
+                };
+            }
         }
 
         if (Object.keys(updateFields).length === 0) {

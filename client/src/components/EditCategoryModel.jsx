@@ -19,6 +19,7 @@ import { Input } from './ui/input';
 import Divider from './Divider';
 import GlareHover from './GlareHover';
 import Loading from './Loading';
+import EnglishFieldsSection from './EnglishFieldsSection';
 
 const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
     const [data, setData] = useState({
@@ -26,6 +27,12 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
         name: CategoryData.name,
         image: CategoryData.image,
         description: CategoryData.description,
+        i18n: {
+            en: {
+                name: CategoryData?.i18n?.en?.name || '',
+                description: CategoryData?.i18n?.en?.description || '',
+            },
+        },
     });
 
     const [loading, setLoading] = useState(false);
@@ -177,6 +184,15 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                                 placeholder="Nhập mô tả"
                             />
                         </div>
+
+                        {/* Optional English Translation */}
+                        <EnglishFieldsSection
+                            enData={data.i18n?.en}
+                            fields={['name', 'description']}
+                            onChange={(en) =>
+                                setData((prev) => ({ ...prev, i18n: { ...prev.i18n, en } }))
+                            }
+                        />
 
                         {/* Image Upload */}
                         <div className="space-y-2">

@@ -25,6 +25,7 @@ import { Input } from './ui/input';
 import Divider from './Divider';
 import GlareHover from './GlareHover';
 import Loading from './Loading';
+import EnglishFieldsSection from './EnglishFieldsSection';
 import { Textarea } from './ui/textarea';
 import {
     Select,
@@ -52,6 +53,13 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
         status: propsData.status || 'available',
         preparationTime: propsData.preparationTime || 15,
         isFeatured: propsData.isFeatured || false,
+        i18n: {
+            en: {
+                name: propsData?.i18n?.en?.name || '',
+                description: propsData?.i18n?.en?.description || '',
+                unit: propsData?.i18n?.en?.unit || '',
+            },
+        },
     });
 
     const [loading, setLoading] = useState(false);
@@ -919,6 +927,14 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                             <IoAddCircleOutline size={18} />
                             Thêm trường tùy chỉnh
                         </Button>
+
+                        <EnglishFieldsSection
+                            enData={data.i18n?.en}
+                            fields={['name', 'unit', 'description']}
+                            onChange={(en) =>
+                                setData((prev) => ({ ...prev, i18n: { ...prev.i18n, en } }))
+                            }
+                        />
 
                         <Divider />
                         {/* Submit & Cancel Buttons */}

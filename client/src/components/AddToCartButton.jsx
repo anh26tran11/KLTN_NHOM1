@@ -11,8 +11,10 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { ShoppingCart } from 'lucide-react';
 import { updateCartItemQuantity, removeFromCart } from '../store/cartProduct';
+import { useLanguage } from '../context/LanguageContext';
 
 const AddToCartButton = ({ data, cartItemRow = null }) => {
+    const { t } = useLanguage();
     const { fetchCartItem, updateCartItem, deleteCartItem } =
         useGlobalContext();
     const dispatch = useDispatch();
@@ -63,14 +65,12 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
         // Kiểm tra tồn kho & tổng số lượng cộng dồn hiện có trong giỏ cho cùng sản phẩm
         const effectiveMax = getEffectiveMax();
         if (effectiveMax <= 0) {
-            toast.error('Sản phẩm đã hết hàng');
+            toast.error(t('product.outOfStockToast'));
             return;
         }
         const totalInCart = getSiblingQty(null);
         if (totalInCart + 1 > effectiveMax) {
-            toast.error(
-                `Món này đã đạt giới hạn tối đa (${effectiveMax}) trong giỏ hàng (hiện có ${totalInCart})`
-            );
+            toast.error(t('product.maxLimitToast', { max: effectiveMax }));
             return;
         }
 
@@ -283,14 +283,14 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
         }
 
         if (parsedQty < 1) {
-            toast.error('Số lượng sản phẩm tối thiểu là 1');
+            toast.error(t('product.minQtyToast'));
             setInputValue(String(qty));
             return;
         }
 
         const effectiveMax = getEffectiveMax();
         if (effectiveMax <= 0) {
-            toast.error('Sản phẩm đã hết hàng');
+            toast.error(t('product.outOfStockToast'));
             setInputValue(String(qty));
             return;
         }
@@ -385,7 +385,7 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
                         onClick={decreaseQty}
                         variant="ghost"
                         size="icon"
-                        aria-label="Giảm số lượng"
+                        aria-label={t('product.decreaseQty')}
                         className="h-full w-9 sm:w-10 shrink-0 text-foreground hover:bg-muted/80 rounded-none cursor-pointer"
                         disabled={loading}
                     >
@@ -396,7 +396,7 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
                         type="text"
                         inputMode="numeric"
                         pattern="[0-9]*"
-                        aria-label="Số lượng sản phẩm"
+                        aria-label={t('product.qtyInputAria')}
                         value={inputValue}
                         onChange={handleQuantityInputChange}
                         onFocus={(e) => {
@@ -418,7 +418,7 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
                         onClick={increaseQty}
                         variant="ghost"
                         size="icon"
-                        aria-label="Tăng số lượng"
+                        aria-label={t('product.increaseQty')}
                         className="h-full w-9 sm:w-10 shrink-0 text-foreground hover:bg-muted/80 rounded-none cursor-pointer"
                         disabled={loading}
                     >
@@ -438,7 +438,7 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
                         <span className="flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm font-bold whitespace-nowrap">
                             <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                             <span>
-                                {data?.stock <= 0 ? 'Hết hàng' : 'Thêm vào giỏ'}
+                                {data?.stock <= 0 ? t('product.outOfStock') : t('product.addToCart')}
                             </span>
                         </span>
                     )}

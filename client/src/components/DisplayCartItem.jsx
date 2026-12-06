@@ -12,8 +12,10 @@ import imageEmpty from '../assets/empty_cart.webp';
 import Divider from './Divider';
 import { valideURLConvert } from '../utils/valideURLConvert';
 import GlareHover from './GlareHover';
+import { useLanguage } from '../context/LanguageContext';
 
 const DisplayCartItem = ({ close }) => {
+    const { t, localize } = useLanguage();
     const { notDiscountTotalPrice, totalPrice, totalQty } = useGlobalContext();
     const cartItem = useSelector((state) => state.cartItem.cart);
     const user = useSelector((state) => state.user);
@@ -27,7 +29,7 @@ const DisplayCartItem = ({ close }) => {
             }
             return;
         }
-        toast.error('Vui lòng đăng nhập để đặt món');
+        toast.error(t('cart.loginToOrder'));
     };
 
     const scrollToTop = () => {
@@ -46,7 +48,7 @@ const DisplayCartItem = ({ close }) => {
             >
                 <div className="flex items-center pb-3 gap-3 justify-between border-b border-border/60">
                     <h2 className="font-bold text-highlight font-display text-lg">
-                        Giỏ hàng ({totalQty})
+                        {t('cart.drawerTitle', { count: totalQty })}
                     </h2>
                     <div className="flex items-center gap-3">
                         <Link
@@ -54,7 +56,7 @@ const DisplayCartItem = ({ close }) => {
                             onClick={close}
                             className="flex items-center gap-1 text-primary hover:underline text-sm font-semibold"
                         >
-                            Xem tất cả
+                            {t('common.seeAll')}
                             <span>
                                 <FaCaretRight className="text-xs" />
                             </span>
@@ -62,7 +64,7 @@ const DisplayCartItem = ({ close }) => {
                         <button
                             type="button"
                             onClick={close}
-                            aria-label="Đóng giỏ hàng"
+                            aria-label={t('cart.closeAria')}
                             className="h-8 w-8 rounded-full hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                         >
                             ✕
@@ -82,7 +84,7 @@ const DisplayCartItem = ({ close }) => {
                         <div className="flex flex-col h-full overflow-hidden">
                             {(notDiscountTotalPrice - totalPrice > 0) && (
                                 <div className="flex items-center justify-between px-3.5 py-2 bg-primary/10 border border-primary/20 text-xs font-semibold rounded-xl text-primary mb-3">
-                                    <p>Tiết kiệm được:</p>
+                                    <p>{t('cart.savedLabel')}</p>
                                     <p className="font-bold">
                                         {DisplayPriceInVND(
                                             notDiscountTotalPrice - totalPrice
@@ -124,10 +126,10 @@ const DisplayCartItem = ({ close }) => {
                                             </div>
                                             <div className="flex-1 min-w-0 text-xs sm:text-sm flex flex-col gap-0.5">
                                                 <p className="font-semibold text-foreground truncate">
-                                                    {item?.productId?.name}
+                                                    {localize(item?.productId, 'name')}
                                                 </p>
                                                 <p className="text-muted-foreground text-xs">
-                                                    {item?.productId?.unit}
+                                                    {localize(item?.productId, 'unit')}
                                                 </p>
                                                 <p className="font-bold text-primary">
                                                     {DisplayPriceInVND(
@@ -160,11 +162,11 @@ const DisplayCartItem = ({ close }) => {
 
                             <div className="bg-background/80 border border-border/70 p-3.5 rounded-xl mt-3 space-y-1.5 text-xs sm:text-sm">
                                 <div className="flex justify-between text-muted-foreground">
-                                    <span>Tổng số lượng:</span>
-                                    <span>{totalQty} món</span>
+                                    <span>{t('cart.totalQty')}</span>
+                                    <span>{totalQty} {t('common.dishes')}</span>
                                 </div>
                                 <div className="flex justify-between font-bold text-foreground pt-1 border-t border-border/60">
-                                    <span>Tổng cộng:</span>
+                                    <span>{t('cart.totalLabel')}</span>
                                     <span className="text-primary text-base font-bold">
                                         {DisplayPriceInVND(totalPrice)}
                                     </span>
@@ -175,18 +177,18 @@ const DisplayCartItem = ({ close }) => {
                         <div className="h-full flex flex-col justify-center items-center gap-4 py-8">
                             <img
                                 src={imageEmpty}
-                                alt="Giỏ hàng trống"
+                                alt={t('cart.emptyMsg')}
                                 className="w-40 h-40 object-contain opacity-60"
                             />
                             <p className="text-muted-foreground text-sm font-medium">
-                                Giỏ hàng của bạn đang trống
+                                {t('cart.emptyMsg')}
                             </p>
                             <Link
                                 onClick={close}
                                 to={'/'}
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground px-6 py-2.5 rounded-xl font-semibold shadow-xs transition-all hover:scale-105 active:scale-95 text-sm"
                             >
-                                Mua sắm ngay!
+                                {t('cart.shopNow')}
                             </Link>
                         </div>
                     )}
@@ -202,7 +204,7 @@ const DisplayCartItem = ({ close }) => {
                         <button
                             className="flex items-center gap-1 font-semibold"
                         >
-                            Tiến hành đặt món
+                            {t('cart.proceedOrder')}
                             <FaCaretRight className="text-sm" />
                         </button>
                     </div>

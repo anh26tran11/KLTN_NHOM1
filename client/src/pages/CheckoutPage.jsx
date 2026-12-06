@@ -15,8 +15,10 @@ import GlareHover from '@/components/GlareHover';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import BestVoucherSuggestion from '../components/BestVoucherSuggestion';
+import { useLanguage } from '../context/LanguageContext';
 
 const CheckoutPage = () => {
+    const { t, localize } = useLanguage();
     const { reloadAfterPayment } = useGlobalContext();
     const [showConfirmModal, setShowConfirmModal] = useState({
         show: false,
@@ -298,7 +300,7 @@ const CheckoutPage = () => {
     // Handle apply voucher
     const handleApplyVoucher = async () => {
         if (!voucherCode.trim()) {
-            setVoucherError('Vui lòng nhập mã giảm giá');
+            setVoucherError(t('checkout.emptyVoucherErr'));
             return;
         }
 
@@ -339,10 +341,10 @@ const CheckoutPage = () => {
                     regular: formattedVoucher,
                 }));
                 setVoucherCode(''); // Clear input after successful application
-                toast.success('Áp dụng mã giảm giá thành công');
+                toast.success(t('checkout.appliedToast'));
             } else {
                 setVoucherError(
-                    response.data.message || 'Mã giảm giá không hợp lệ'
+                    response.data.message || t('checkout.invalidVoucher')
                 );
             }
         } catch (error) {
@@ -817,7 +819,7 @@ const CheckoutPage = () => {
             <Card className="p-4 sm:p-6 mb-4 sm:mb-6 flex flex-row items-center justify-between gap-4 border-border/80 bg-card rounded-2xl shadow-xs">
                 <CardHeader className="p-0">
                     <CardTitle className="text-lg sm:text-2xl text-highlight font-bold uppercase tracking-wide">
-                        {isOrderingMore ? `Gọi thêm món · Bàn ${tableNumber}` : 'Đặt món tại bàn'}
+                        {isOrderingMore ? `${t('checkout.title')} · #${tableNumber}` : t('checkout.title')}
                     </CardTitle>
                 </CardHeader>
             </Card>
@@ -981,21 +983,21 @@ const CheckoutPage = () => {
                 </div>
                 <div className="w-full liquid-glass flex flex-col gap-3 shadow-xs px-3 sm:px-4 pt-3 pb-5 rounded-2xl border border-border/70">
                     <h3 className="sm:text-lg text-sm font-bold px-1 py-2">
-                        Đơn hàng
+                        {t('checkout.title')}
                     </h3>
                     <div className="liquid-glass-2 rounded-xl sm:px-4 px-2 py-3 grid gap-3 border border-border/60">
                         <div>
                             <h3 className="font-bold sm:text-base text-sm text-primary py-1">
-                                Danh sách sản phẩm
+                                {t('checkout.orderItemsTitle')}
                             </h3>
                             {filteredItems.length === 0 ? (
-                                <p className="text-foreground">Giỏ hàng trống</p>
+                                <p className="text-foreground">{t('cart.emptyMsg')}</p>
                             ) : (
                                 filteredItems.map((item) => {
                                     const product = item.productId || {};
                                     const name =
-                                        product.name ||
-                                        'Sản phẩm không xác định';
+                                        localize(product, 'name') ||
+                                        t('common.unknownName');
                                     // Get the first available image from the product
                                     const getProductImage = (product) => {
                                         try {
@@ -1153,7 +1155,7 @@ const CheckoutPage = () => {
                                             <div className="flex-1 relative">
                                                 <Input
                                                     type="text"
-                                                    placeholder="Nhập mã giảm giá"
+                                                    placeholder={t('checkout.voucherPlaceholder')}
                                                     className="h-10 bg-background border-border"
                                                     spellCheck={false}
                                                     value={voucherCode}
@@ -1194,7 +1196,7 @@ const CheckoutPage = () => {
                                                 className="px-4 h-10 bg-primary text-primary-foreground sm:text-sm text-xs font-semibold rounded-xl hover:bg-primary/90
                                             focus:outline-none focus:ring-2 focus:ring-primary/30 whitespace-nowrap shadow-xs transition-colors"
                                             >
-                                                Áp dụng
+                                                {t('checkout.applyVoucher')}
                                             </button>
                                         </div>
                                         {voucherError && (
@@ -1310,7 +1312,7 @@ const CheckoutPage = () => {
                                                     />
                                                 </svg>
                                                 <p className="flex items-center gap-1 sm:text-sm text-xs font-semibold">
-                                                    Chọn hoặc nhập mã giảm giá
+                                                    {t('checkout.viewVouchers')}
                                                 </p>
                                                 {availableVouchers.active
                                                     ?.length > 0 && (
@@ -1659,13 +1661,13 @@ const CheckoutPage = () => {
                                 </div>
                             <Divider />
                             <div className="flex justify-between sm:text-sm text-xs">
-                                <p>Tạm tính:</p>
+                                <p>{t('checkout.subtotal')}:</p>
                                 <p>{DisplayPriceInVND(filteredTotalPrice)}</p>
                             </div>
 
                             {selectedVouchers && voucherDiscount > 0 && (
                                 <div className="flex justify-between sm:text-sm text-xs">
-                                    <p className="">Giảm giá:</p>
+                                    <p className="">{t('checkout.discount')}:</p>
                                     <p className="text-primary font-semibold">
                                         -{DisplayPriceInVND(voucherDiscount)}
                                     </p>
@@ -1677,7 +1679,7 @@ const CheckoutPage = () => {
                                 className="font-semibold flex items-center justify-between gap-4 border-t border-border pt-3
                             mt-2 text-foreground"
                             >
-                                <p className="font-bold sm:text-base text-sm">Tổng cộng:</p>
+                                <p className="font-bold sm:text-base text-sm">{t('checkout.totalPay')}:</p>
                                 <p className="text-primary font-bold sm:text-xl text-lg">
                                     {DisplayPriceInVND(finalTotal)}
                                 </p>
@@ -1715,10 +1717,8 @@ const CheckoutPage = () => {
                                 >
                                     {loading ? (
                                         <Loading />
-                                    ) : isOrderingMore ? (
-                                        '🍳 Xác nhận gọi thêm món (Gửi tới bếp)'
                                     ) : (
-                                        '🍽️ Đặt món ngay (Gửi tới bếp)'
+                                        `🍽️ ${t('checkout.placeOrder')}`
                                     )}
                                 </Button>
                             </GlareHover>

@@ -86,6 +86,13 @@ const productSchema = new mongoose.Schema({
             ]
         }
     ],
+    i18n: {
+        en: {
+            name: { type: String, default: "", trim: true, maxlength: 200 },
+            description: { type: String, default: "", trim: true },
+            unit: { type: String, default: "", trim: true, maxlength: 50 },
+        },
+    },
     isDeleted: {
         type: Boolean,
         default: false,
@@ -112,6 +119,7 @@ productSchema.index({ subCategory: 1 });
 productSchema.index({ isDeleted: 1, publish: 1, status: 1 });
 productSchema.index({ publish: 1 });
 productSchema.index({ price: 1 });
+productSchema.index({ "i18n.en.name": 1 });
 productSchema.index({ createdAt: -1 });
 
 const ProductModel = mongoose.model("product", productSchema)

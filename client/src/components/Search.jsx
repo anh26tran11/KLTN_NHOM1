@@ -4,8 +4,10 @@ import { IoSearch } from 'react-icons/io5';
 import { GiReturnArrow } from 'react-icons/gi';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import useMobile from '../hooks/useMobile';
+import { useLanguage } from '../context/LanguageContext';
 
 const Search = ({ compact = false, className = '' }) => {
+    const { t, language } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
     const [isSearchPage, setIsSearchPage] = useState(false);
@@ -68,16 +70,17 @@ const Search = ({ compact = false, className = '' }) => {
                             className="w-full h-full flex items-center font-medium text-muted-foreground"
                         >
                             <TypeAnimation
+                                key={language}
                                 sequence={[
-                                    'Tìm kiếm "thịt bò..."',
+                                    t('search.seq1'),
                                     1000,
-                                    'Tìm kiếm "hải sản..."',
+                                    t('search.seq2'),
                                     1000,
-                                    'Tìm kiếm "lẩu nấm..."',
+                                    t('search.seq3'),
                                     1000,
-                                    'Tìm kiếm "món khai vị..."',
+                                    t('search.seq4'),
                                     1000,
-                                    'Tìm kiếm "combo gia đình..."',
+                                    t('search.seq5'),
                                     1000,
                                 ]}
                                 wrapper="span"
@@ -90,7 +93,7 @@ const Search = ({ compact = false, className = '' }) => {
                         <div className="relative w-full h-full outline-none flex items-center">
                             <input
                                 type="text"
-                                placeholder="Bạn muốn tìm món ăn gì hôm nay?"
+                                placeholder={t('search.placeholder')}
                                 autoFocus={true}
                                 className="w-full h-full bg-transparent outline-none text-foreground placeholder:text-muted-foreground text-sm font-medium"
                                 defaultValue={searchText}

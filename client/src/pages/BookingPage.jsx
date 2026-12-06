@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import SummaryApi from '../common/SummaryApi';
 import Axios from '../utils/Axios';
 import AxiosToastError from '../utils/AxiosToastError';
+import { useLanguage } from '../context/LanguageContext';
+import BookingShareCard from '../components/BookingShareCard';
 import {
     Card,
     CardContent,
@@ -154,7 +156,10 @@ const formatCountdown = (seconds) => {
 
 const BookingPage = () => {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const { t } = useLanguage();
     const user = useSelector((state) => state.user);
+    const [aiPrefillNotice, setAiPrefillNotice] = useState(false);
 
     const [nowTick, setNowTick] = useState(() => getVietnamNowParts());
 
@@ -224,6 +229,28 @@ const BookingPage = () => {
             }));
         }
     }, [user]);
+
+    // Pre-fill guest count & menu note when navigated from AI Menu Planner (/booking?guests=...&note=...)
+    useEffect(() => {
+        const rawGuests = searchParams.get('guests');
+        const rawNote = searchParams.get('note');
+        if (!rawGuests && !rawNote) return;
+
+        const updates = {};
+        if (rawGuests) {
+            const parsed = Number(rawGuests);
+            if (Number.isInteger(parsed) && parsed >= 1) {
+                updates.numberOfGuests = String(Math.min(10, Math.max(1, parsed)));
+            }
+        }
+        if (rawNote && rawNote.trim()) {
+            updates.specialRequests = rawNote.trim().slice(0, 600);
+        }
+        if (Object.keys(updates).length > 0) {
+            setFormData((prev) => ({ ...prev, ...updates }));
+            setAiPrefillNotice(true);
+        }
+    }, [searchParams]);
 
     // Kiểm tra hợp lệ thông tin liên hệ
     const isNameValid = formData.customerName.trim().length >= 2;
@@ -299,7 +326,7 @@ const BookingPage = () => {
         }
 
         if (current >= 10) {
-            toast.error('Đặt bàn trực tuyến hỗ trợ tối đa 10 người/lần đặt');
+            toast.error(t('booking.maxGuestsErr'));
             return;
         }
 
@@ -363,9 +390,10 @@ const BookingPage = () => {
                             }));
                             if (matched.status === 'full') {
                                 toast.error(
-                                    `Khung giờ ${matched.time} vừa hết bàn phù hợp cho ${
-                                        isGuestsValid ? parsedGuests : 1
-                                    } khách. Vui lòng chọn khung giờ khác!`
+                                    t('booking.slotFullErr', {
+                                        time: matched.time,
+                                        guests: isGuestsValid ? parsedGuests : 1,
+                                    })
                                 );
                             }
                         }
@@ -612,10 +640,7 @@ const BookingPage = () => {
                     }
                     setIsDepositPaid(true);
                     setDepositExpired(false);
-                    toast.success(
-                        '🎉 Đã nhận đủ tiền cọc giữ bàn qua SePay! Đặt bàn của bạn đã được xác nhận!',
-                        { duration: 7000 }
-                    );
+                    toast.success(t('booking.depositPaidToast'), { duration: 7000 });
                 } else if (res.data?.success && res.data?.status === 'cancelled') {
                     try {
                         sessionStorage.removeItem(`restohub_booking_cancel_${code}`);
@@ -624,10 +649,7 @@ const BookingPage = () => {
                     }
                     setDepositExpired(true);
                 } else if (!silent) {
-                    toast(
-                        'Hệ thống chưa ghi nhận giao dịch. Nếu bạn vừa chuyển khoản, vui lòng chờ 5–10 giây nhé!',
-                        { icon: '⏳' }
-                    );
+                    toast(t('booking.depositNotFoundToast'), { icon: '⏳' });
                 }
             } catch (error) {
                 if (
@@ -639,9 +661,7 @@ const BookingPage = () => {
                     return;
                 }
                 if (!silent) {
-                    toast.error(
-                        'Không thể kiểm tra trạng thái thanh toán lúc này'
-                    );
+                    toast.error(t('booking.depositCheckErr'));
                 }
             } finally {
                 if (!silent && isMountedRef.current) setCheckingDeposit(false);
@@ -1424,6 +1444,18 @@ const BookingPage = () => {
                             </div>
                         )}
 
+                        {/* Link theo dõi công khai cho người đi cùng (US25) */}
+                        {createdBooking?.shareCode && !depositExpired && (
+                            <BookingShareCard
+                                booking={createdBooking}
+                                onBookingUpdated={(updated) =>
+                                    setCreatedBooking((prev) =>
+                                        prev ? { ...prev, ...updated } : prev
+                                    )
+                                }
+                            />
+                        )}
+
                         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-1">
                             {user?._id && (
                                 <Button
@@ -1437,7 +1469,7 @@ const BookingPage = () => {
                                     className="h-11 px-5 rounded-xl font-semibold cursor-pointer"
                                 >
                                     <History className="w-4 h-4" />
-                                    <span>Xem lịch sử đặt bàn</span>
+                                    <span>{t('booking.viewHistory')}</span>
                                 </Button>
                             )}
                             <Button
@@ -1445,7 +1477,7 @@ const BookingPage = () => {
                                 onClick={handleNewBooking}
                                 className="h-11 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold px-6 rounded-xl shadow-sm cursor-pointer"
                             >
-                                <span>Đặt bàn mới</span>
+                                <span>{t('booking.bookAnother')}</span>
                                 <ArrowRight className="w-4 h-4" />
                             </Button>
                         </div>
@@ -1469,12 +1501,10 @@ const BookingPage = () => {
                             <span>Đặt chỗ trực tuyến • RestoHub</span>
                         </div>
                         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-highlight">
-                            Đặt bàn trực tuyến
+                            {t('booking.title')}
                         </h1>
                         <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                            Chọn khung giờ trống và vị trí bàn yêu thích trước
-                            khi đến để nhà hàng chuẩn bị chu đáo nhất cho bữa ăn
-                            của bạn.
+                            {t('booking.subtitle')}
                         </p>
                     </div>
 
@@ -1555,6 +1585,22 @@ const BookingPage = () => {
                 </div>
             </div>
 
+            {aiPrefillNotice && (
+                <div className="mb-5 rounded-2xl border border-violet-500/35 bg-violet-500/10 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm text-violet-900 dark:text-violet-200">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                        <span className="font-medium">{t('booking.aiPrefillBanner')}</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setAiPrefillNotice(false)}
+                        className="text-xs font-semibold opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
+
             <form
                 onSubmit={handleSubmit}
                 noValidate
@@ -1572,7 +1618,7 @@ const BookingPage = () => {
                                     </div>
                                     <div>
                                         <CardTitle className="text-base sm:text-lg font-bold text-foreground">
-                                            1. Thông tin khách hàng
+                                            {t('booking.contactTitle')}
                                         </CardTitle>
                                         <CardDescription className="text-xs sm:text-sm mt-0.5">
                                             Thông tin liên hệ để nhà hàng xác
@@ -1602,7 +1648,7 @@ const BookingPage = () => {
                                         htmlFor="customerName"
                                         className="text-sm font-semibold text-foreground inline-block"
                                     >
-                                        Họ và tên{' '}
+                                        {t('booking.fullName')}{' '}
                                         <span className="text-red-500">*</span>
                                     </Label>
                                     <div className="relative">
@@ -1618,14 +1664,13 @@ const BookingPage = () => {
                                             }
                                             aria-invalid={showNameError}
                                             className="h-11 pl-10 rounded-xl bg-background/50"
-                                            placeholder="Nguyễn Văn A"
+                                            placeholder={t('booking.fullNamePlaceholder')}
                                             required
                                         />
                                     </div>
                                     {showNameError && (
                                         <p className="text-xs text-rose-500 font-medium">
-                                            Vui lòng nhập họ và tên tối thiểu 2
-                                            ký tự
+                                            {t('booking.nameErr')}
                                         </p>
                                     )}
                                 </div>
@@ -1635,7 +1680,7 @@ const BookingPage = () => {
                                         htmlFor="phone"
                                         className="text-sm font-semibold text-foreground inline-block"
                                     >
-                                        Số điện thoại{' '}
+                                        {t('booking.phone')}{' '}
                                         <span className="text-red-500">*</span>
                                     </Label>
                                     <div className="relative">
@@ -1649,14 +1694,13 @@ const BookingPage = () => {
                                             onBlur={() => handleBlur('phone')}
                                             aria-invalid={showPhoneError}
                                             className="h-11 pl-10 rounded-xl bg-background/50"
-                                            placeholder="0912 345 678"
+                                            placeholder={t('booking.phonePlaceholder')}
                                             required
                                         />
                                     </div>
                                     {showPhoneError && (
                                         <p className="text-xs text-rose-500 font-medium">
-                                            Số điện thoại gồm 10–11 chữ số, bắt
-                                            đầu bằng số 0
+                                            {t('booking.phoneErr')}
                                         </p>
                                     )}
                                 </div>
@@ -1667,7 +1711,7 @@ const BookingPage = () => {
                                             htmlFor="email"
                                             className="text-sm font-semibold text-foreground"
                                         >
-                                            Email nhận xác nhận
+                                            {t('booking.email')}
                                         </Label>
                                         <span className="text-[11px] text-muted-foreground">
                                             Nhận vé đặt bàn & mã VietQR qua hộp
@@ -1690,8 +1734,7 @@ const BookingPage = () => {
                                     </div>
                                     {showEmailError && (
                                         <p className="text-xs text-rose-500 font-medium">
-                                            Địa chỉ email chưa đúng định dạng
-                                            (ví dụ: ten@gmail.com)
+                                            {t('booking.emailErr')}
                                         </p>
                                     )}
                                 </div>
@@ -1708,7 +1751,7 @@ const BookingPage = () => {
                                 </div>
                                 <div>
                                     <CardTitle className="text-base sm:text-lg font-bold text-foreground">
-                                        2. Thông tin đặt bàn
+                                        {t('booking.scheduleTitle')}
                                     </CardTitle>
                                     <CardDescription className="text-xs sm:text-sm mt-0.5">
                                         Chọn số lượng khách, ngày giờ còn trống
@@ -2315,7 +2358,7 @@ const BookingPage = () => {
                                     </div>
                                     <div>
                                         <CardTitle className="text-base sm:text-lg font-bold text-foreground">
-                                            3. Yêu cầu đặc biệt
+                                            {t('booking.noteTitle')}
                                         </CardTitle>
                                         <CardDescription className="text-xs sm:text-sm mt-0.5">
                                             Ghi chú thêm để nhân viên chuẩn bị
@@ -2331,7 +2374,10 @@ const BookingPage = () => {
 
                         <CardContent className="px-5 sm:px-6 py-5 sm:py-6 space-y-3.5">
                             <div className="flex items-center gap-2 flex-wrap">
-                                {SPECIAL_REQUEST_SUGGESTIONS.map((item) => {
+                                {(Array.isArray(t('booking.suggestions'))
+                                    ? t('booking.suggestions')
+                                    : SPECIAL_REQUEST_SUGGESTIONS
+                                ).map((item) => {
                                     const active = (
                                         formData.specialRequests || ''
                                     ).includes(item);
@@ -2362,7 +2408,7 @@ const BookingPage = () => {
                                 onChange={handleChange}
                                 rows={3}
                                 className="resize-none rounded-2xl bg-background/50"
-                                placeholder="Ví dụ: Cần 1 ghế em bé, bàn góc yên tĩnh, trang trí kỷ niệm..."
+                                placeholder={t('booking.specialPlaceholder')}
                             />
                         </CardContent>
                     </Card>
@@ -2552,11 +2598,11 @@ const BookingPage = () => {
                                 {loading ? (
                                     <span className="inline-flex items-center gap-2">
                                         <Loader2 className="w-5 h-5 animate-spin" />
-                                        <span>Đang xử lý giữ bàn...</span>
+                                        <span>{t('booking.submitting')}</span>
                                     </span>
                                 ) : (
                                     <span className="inline-flex items-center gap-2">
-                                        <span>Đặt bàn ngay</span>
+                                        <span>{t('booking.submitBtn')}</span>
                                         <ArrowRight className="w-4 h-4" />
                                     </span>
                                 )}

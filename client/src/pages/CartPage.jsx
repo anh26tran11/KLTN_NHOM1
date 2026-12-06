@@ -23,8 +23,10 @@ import { valideURLConvert } from '../utils/valideURLConvert';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import GlareHover from '@/components/GlareHover';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '../context/LanguageContext';
 
 const CartPage = () => {
+    const { t, localize } = useLanguage();
     const { cart } = useSelector((state) => state.cartItem);
     const [selectedItems, setSelectedItems] = useState([]);
     const navigate = useNavigate();
@@ -130,7 +132,7 @@ const CartPage = () => {
             if (response.data.success) {
                 dispatch(removeFromCart(id));
                 await fetchCartItem();
-                toast.success('Đã xóa sản phẩm');
+                toast.success(t('cart.deletedToast'));
             } else {
                 toast.error(response.data.message);
             }
@@ -151,7 +153,7 @@ const CartPage = () => {
             dispatch(removeSelectedItemsFromCart(selectedItems));
             setSelectedItems([]);
             await fetchCartItem();
-            toast.success('Đã xóa các sản phẩm được chọn');
+            toast.success(t('cart.deletedSelectedToast'));
             setOpenConfirmBoxDelete(false);
         } catch (error) {
             toast.error('Lỗi khi xóa sản phẩm: ' + error.message);
@@ -162,7 +164,7 @@ const CartPage = () => {
         setLoading(true);
         try {
             if (selectedItems.length === 0) {
-                toast.error('Vui lòng chọn sản phẩm.');
+                toast.error(t('cart.selectItemErr'));
                 return;
             }
             navigate('/checkout', { state: { selectedItems } });
@@ -190,7 +192,7 @@ const CartPage = () => {
             meta: { className: 'sm:w-fit max-w-[35px]' },
         },
         {
-            header: 'Sản phẩm',
+            header: t('cart.productCol'),
             accessorKey: 'productId.name',
             cell: ({ row }) => (
                 <div className="flex items-center gap-2 sm:gap-4 sm:h-auto h-auto py-2">
@@ -204,7 +206,7 @@ const CartPage = () => {
                             scrollToTop();
                         }}
                         src={row.original.productId?.image?.[0] || ''}
-                        alt={row.original.productId?.name || ''}
+                        alt={localize(row.original.productId, 'name') || ''}
                         className="sm:w-16 w-10 h-16 flex-shrink-0 object-cover rounded cursor-pointer hover:opacity-80 transition-opacity"
                         onError={(e) => {
                             e.target.src = '/placeholder-image.jpg';
@@ -212,8 +214,8 @@ const CartPage = () => {
                     />
                     <div className="flex flex-col gap-1 w-full">
                         <p className="font-semibold w-full line-clamp-2">
-                            {row.original.productId?.name ||
-                                'Tên không xác định'}
+                            {localize(row.original.productId, 'name') ||
+                                t('common.unknownName')}
                         </p>
                         {/* Display Options */}
                         {row.original.selectedOptions &&
@@ -236,7 +238,7 @@ const CartPage = () => {
                         {/* Display Notes */}
                         {row.original.notes && (
                             <p className="text-xs text-muted-foreground italic">
-                                Ghi chú: {row.original.notes}
+                                {t('cart.notePrefix')} {row.original.notes}
                             </p>
                         )}
                     </div>
@@ -245,17 +247,17 @@ const CartPage = () => {
             meta: { className: 'text-left max-w-48' },
         },
         {
-            header: 'Đơn vị',
+            header: t('cart.unitCol'),
             accessorKey: 'productId.unit',
             cell: ({ row }) => (
                 <p className="font-semibold w-full line-clamp-1">
-                    {row.original.productId?.unit || ''}
+                    {localize(row.original.productId, 'unit') || ''}
                 </p>
             ),
             meta: { className: 'text-center max-w-24 hidden sm:table-cell' },
         },
         {
-            header: 'Số lượng',
+            header: t('cart.qtyCol'),
             accessorKey: 'quantity',
             cell: ({ row }) => (
                 <div className="flex items-center justify-center mx-auto w-28 sm:w-32">
@@ -265,7 +267,7 @@ const CartPage = () => {
             meta: { className: 'w-32 sm:w-36' },
         },
         {
-            header: 'Giá',
+            header: t('cart.priceCol'),
             accessorKey: 'price',
             cell: ({ row }) => {
                 const optionsPrice =
@@ -310,7 +312,7 @@ const CartPage = () => {
             ),
             meta: { className: 'text-center w-12' },
         },
-    ], [selectedItems, toggleSelect, navigate, handleRemoveItem]);
+    ], [selectedItems, toggleSelect, navigate, handleRemoveItem, t, localize]);
 
     return (
         <section className="container mx-auto min-h-[80vh] px-2 sm:px-4 py-4 sm:py-6 text-foreground">
@@ -325,7 +327,7 @@ const CartPage = () => {
                     </span>
                     <CardHeader className="p-0">
                         <CardTitle className="text-lg sm:text-2xl text-highlight font-bold uppercase tracking-wide">
-                            Giỏ hàng của bạn
+                            {t('cart.title')}
                         </CardTitle>
                     </CardHeader>
                 </div>
@@ -338,7 +340,7 @@ const CartPage = () => {
                         onClick={() => navigate('/')}
                         className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 py-2.5 rounded-xl shadow-xs"
                     >
-                        Mua sắm ngay!
+                        {t('cart.shopNow')}
                     </Button>
                 </div>
             ) : (
@@ -397,7 +399,7 @@ const CartPage = () => {
                                         <div className="flex-1 min-w-0 space-y-1">
                                             <div className="flex items-start justify-between gap-2">
                                                 <p className="font-semibold text-sm text-foreground leading-snug line-clamp-2">
-                                                    {product?.name || 'Tên không xác định'}
+                                                    {localize(product, 'name') || t('common.unknownName')}
                                                 </p>
                                                 <button
                                                     type="button"
@@ -466,8 +468,7 @@ const CartPage = () => {
                     >
                         <div className="min-w-0">
                             <p className="font-bold text-foreground text-xs sm:text-sm">
-                                Tổng cộng ({selectedItems.length} sản phẩm đã
-                                chọn):
+                                {t('cart.totalSelected', { count: selectedItems.length })}
                             </p>
                             {hasDiscount > 0 && (
                                 <p className="line-through text-xs text-muted-foreground">
@@ -492,7 +493,7 @@ const CartPage = () => {
                                     onChange={selectAll}
                                     className="accent-primary w-4 h-4 rounded cursor-pointer"
                                 />
-                                <span>Chọn tất cả</span>
+                                <span>{t('cart.selectAll')}</span>
                             </label>
                             {selectedItems.length > 0 && (
                                 <button
@@ -501,7 +502,7 @@ const CartPage = () => {
                                     }
                                     className="text-destructive hover:underline font-semibold text-xs sm:text-sm"
                                 >
-                                    Xóa ({selectedItems.length})
+                                    {t('cart.deleteSelected', { count: selectedItems.length })}
                                 </button>
                             )}
                         </div>
@@ -511,14 +512,14 @@ const CartPage = () => {
                                 className="rounded-xl font-semibold hidden sm:inline-flex"
                                 onClick={() => navigate('/')}
                             >
-                                Tiếp tục mua sắm
+                                {t('cart.continueShopping')}
                             </Button>
                             <Button
                                 onClick={goToCheckout}
                                 disabled={selectedItems.length === 0}
                                 className="w-full sm:w-auto h-11 sm:h-10 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl px-6 shadow-xs hover:shadow-md transition-all duration-200"
                             >
-                                {loading ? <Loading /> : 'Đặt hàng'}
+                                {loading ? <Loading /> : t('cart.checkoutBtn')}
                             </Button>
                         </div>
                     </div>
@@ -530,10 +531,10 @@ const CartPage = () => {
                     confirm={handleRemoveSelectedItems}
                     cancel={() => setOpenConfirmBoxDelete(false)}
                     close={() => setOpenConfirmBoxDelete(false)}
-                    title="Xóa sản phẩm"
-                    message="Bạn có chắc chắn muốn xóa sản phẩm này?"
-                    confirmText="Xác nhận"
-                    cancelText="Hủy"
+                    title={t('cart.confirmDeleteTitle')}
+                    message={t('cart.confirmDeleteMsg')}
+                    confirmText={t('common.confirm')}
+                    cancelText={t('common.cancel')}
                 />
             )}
         </section>

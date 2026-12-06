@@ -23,8 +23,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useLanguage } from '../context/LanguageContext';
 
 const SearchPage = () => {
+    const { t, localize } = useLanguage();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
     const [page, setPage] = useState(1);
@@ -246,25 +248,25 @@ const SearchPage = () => {
         <div className="mb-6 bg-card border border-border/80 text-foreground p-5 rounded-2xl mt-3 shadow-xs">
             <div className="flex items-center justify-between mb-4">
                 <h2 className="uppercase text-highlight font-display font-bold text-sm sm:text-base">
-                    Bộ lọc
+                    {t('search.filterTitle')}
                 </h2>
                 <button
                     onClick={resetFilters}
                     className="hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-all text-xs font-medium border border-border/80 px-3 py-1.5 rounded-xl shadow-2xs"
                 >
                     <RiResetLeftFill />
-                    Đặt lại
+                    {t('common.reset')}
                 </button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-4 text-foreground">
                 <div className="flex items-center gap-2.5 sm:text-sm text-xs">
-                    <Label htmlFor="minPrice">Giá từ</Label>
+                    <Label htmlFor="minPrice">{t('search.priceFrom')}</Label>
                     <Input
                         type="text"
                         name="minPrice"
                         value={filters.minPrice}
                         onChange={handleFilterChange}
-                        placeholder="Thấp nhất"
+                        placeholder={t('search.min')}
                         className="w-24 text-sm border-border/80 focus:border-primary focus:ring-1 focus:ring-primary/30 rounded-xl bg-background"
                     />
                     <span>-</span>
@@ -273,14 +275,14 @@ const SearchPage = () => {
                         name="maxPrice"
                         value={filters.maxPrice}
                         onChange={handleFilterChange}
-                        placeholder="Cao nhất"
+                        placeholder={t('search.max')}
                         className="w-24 text-sm border-border/80 focus:border-primary focus:ring-1 focus:ring-primary/30 rounded-xl bg-background"
                     />
                     <span className="text-muted-foreground">VNĐ</span>
                 </div>
 
                 <div className="flex items-center gap-2.5 text-sm">
-                    <Label htmlFor="sortBy">Sắp xếp</Label>
+                    <Label htmlFor="sortBy">{t('search.sort')}</Label>
                     <Select
                         value={filters.sortBy}
                         onValueChange={(value) =>
@@ -290,7 +292,7 @@ const SearchPage = () => {
                         }
                     >
                         <SelectTrigger className="w-36 text-sm border-border/80 focus:border-primary focus:ring-1 focus:ring-primary/30 rounded-xl bg-background">
-                            <SelectValue placeholder="Sắp xếp" />
+                            <SelectValue placeholder={t('search.sort')} />
                         </SelectTrigger>
 
                         <SelectContent className="bg-popover border border-border rounded-xl shadow-lg cursor-pointer">
@@ -298,21 +300,21 @@ const SearchPage = () => {
                                 value="newest"
                                 className="cursor-pointer"
                             >
-                                Mới nhất
+                                {t('search.sortNewest')}
                             </SelectItem>
                             <SelectItem value="price_asc">
-                                Giá tăng dần
+                                {t('search.sortPriceAsc')}
                             </SelectItem>
                             <SelectItem value="price_desc">
-                                Giá giảm dần
+                                {t('search.sortPriceDesc')}
                             </SelectItem>
-                            <SelectItem value="name_asc">Tên A-Z</SelectItem>
+                            <SelectItem value="name_asc">{t('search.sortNameAsc')}</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
 
                 <div className="flex items-center gap-2.5 text-sm">
-                    <Label htmlFor="category">Danh mục</Label>
+                    <Label htmlFor="category">{t('search.category')}</Label>
                     <Select
                         value={filters.category}
                         onValueChange={(value) =>
@@ -322,19 +324,19 @@ const SearchPage = () => {
                         }
                     >
                         <SelectTrigger className="w-44 text-sm border-border/80 focus:border-primary focus:ring-1 focus:ring-primary/30 rounded-xl bg-background">
-                            <SelectValue placeholder="Danh mục" />
+                            <SelectValue placeholder={t('search.category')} />
                         </SelectTrigger>
 
                         <SelectContent className="bg-popover border border-border rounded-xl shadow-lg cursor-pointer">
                             <SelectItem value="all" className="cursor-pointer">
-                                Tất cả
+                                {t('search.all')}
                             </SelectItem>
                             {categories.map((category) => (
                                 <SelectItem
                                     key={category._id}
                                     value={category._id}
                                 >
-                                    {category.name}
+                                    {localize(category, 'name')}
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -385,7 +387,7 @@ const SearchPage = () => {
                         className="flex items-center gap-2 px-4 py-2 w-full sm:w-auto rounded-xl border border-border/80 bg-card hover:bg-muted text-foreground shadow-xs"
                     >
                         <FaFilter className="text-primary text-xs" />
-                        <span className="font-semibold text-xs sm:text-sm">Bộ lọc tìm kiếm</span>
+                        <span className="font-semibold text-xs sm:text-sm">{t('search.filterBtn')}</span>
                     </Button>
                     {showFilters && renderFilterControls()}
                 </div>
@@ -399,11 +401,11 @@ const SearchPage = () => {
                 >
                     {!loading && searchQuery && data.length > 0 && (
                         <p className="text-sm text-foreground">
-                            Tìm thấy{' '}
+                            {t('search.foundPrefix')}{' '}
                             <span className="font-bold text-highlight">
                                 {totalCount}
                             </span>{' '}
-                            kết quả cho "{searchQuery}"
+                            {t('search.foundSuffix')} "{searchQuery}"
                         </p>
                     )}
                 </div>
@@ -437,10 +439,10 @@ const SearchPage = () => {
                     ) : (
                         <div className="text-center text-foreground py-12 bg-card border border-border/80 rounded-2xl shadow-xs">
                             <h3 className="text-lg font-semibold mb-1">
-                                Không tìm thấy sản phẩm
+                                {t('search.notFoundTitle')}
                             </h3>
                             <p className="text-sm text-muted-foreground">
-                                Không có sản phẩm nào phù hợp với từ khóa "
+                                {t('search.notFoundDesc')} "
                                 <span className="font-semibold text-highlight">
                                     {searchQuery}
                                 </span>
@@ -457,14 +459,14 @@ const SearchPage = () => {
                     >
                         <div className="rounded-2xl pb-6 bg-card border border-border/80 p-5 sm:p-6 mb-6 shadow-xs">
                             <h2 className="border-b border-border/60 pb-3 uppercase text-highlight font-display font-bold text-base sm:text-lg">
-                                Sản phẩm nổi bật
+                                {t('search.featuredTitle')}
                             </h2>
                             <div className="text-center text-foreground py-6 grid gap-1">
                                 <h3 className="text-base sm:text-lg font-semibold">
-                                    Nhập từ khóa để tìm kiếm
+                                    {t('search.enterKeyword')}
                                 </h3>
                                 <p className="text-xs sm:text-sm text-muted-foreground">
-                                    Tìm kiếm sản phẩm theo tên, danh mục hoặc hương vị
+                                    {t('search.searchHint')}
                                 </p>
                             </div>
                             {loadingInitial ? (

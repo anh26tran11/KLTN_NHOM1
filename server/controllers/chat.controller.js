@@ -3,6 +3,9 @@ import dotenv from "dotenv";
 dotenv.config();
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import SupportChat from "../models/supportChat.model.js";
+import ProductModel from "../models/product.model.js";
+import VoucherModel from "../models/voucher.model.js";
+import CategoryModel from "../models/category.model.js";
 import {
     isUuidV4,
     createRateLimiter,
@@ -23,6 +26,18 @@ import {
     formatLiveToolContext,
     buildToolFallbackAnswer,
 } from "../utils/chatTools.js";
+import {
+    getActiveKnowledgeDocs,
+    formatKnowledgeContextForPrompt,
+    selectRelevantKnowledgeDocs,
+} from "../utils/knowledgeCache.js";
+import {
+    validateMenuPlanInput,
+    normalizeCatalogProducts,
+    filterProductsByDietary,
+    buildServerSideMenuPlan,
+} from "../utils/menuPlanner.js";
+import { localizeField } from "../utils/i18nHelper.js";
 
 const RESTAURANT_OPEN_MINUTES = 8 * 60; // 08:00 (khớp booking.controller.js)
 const RESTAURANT_CLOSE_MINUTES = 22 * 60; // 22:00
@@ -119,7 +134,7 @@ function formatDurationVN(totalMinutes) {
     return `${m} phút`;
 }
 
-function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "") {
+function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "", lang = "vi", knowledgeContext = "") {
     const ctx = getVietnamTimeContext(now);
     const calendarLines = ctx.next7Days
         .map((d) => {
@@ -139,9 +154,16 @@ function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "") {
         ? `ĐANG MỞ CỬA (còn ${formatDurationVN(ctx.minutesUntilClose)} đến ${ctx.closeTimeStr})`
         : `ĐÃ ĐÓNG CỬA (mở lại ${ctx.openTimeStr}${ctx.nowMinutesVN >= RESTAURANT_CLOSE_MINUTES ? ` ngày mai ${ctx.tomorrow.dateFormatted}` : ` hôm nay ${ctx.today.dateFormatted}`})`;
 
+    const kbSection = knowledgeContext ? `\n\n${knowledgeContext}\n(ƯU TIÊN TUYỆT ĐỐI thông tin mới nhất trong KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT nếu khác với chính sách mặc định.)` : "";
+
     const liveSection = liveToolContext
         ? `\n\nDỮ LIỆU THỰC TẾ TỪ HỆ THỐNG (BẮT BUỘC CHỈ DÙNG DỮ LIỆU NÀY, KHÔNG TỰ BỊA):\n${liveToolContext}`
         : "";
+
+    const langRule =
+        lang === "en"
+            ? "\n\nLANGUAGE REQUIREMENT: The customer selected English (EN). Respond strictly in natural, polite English (2–6 concise lines, no * or ** markdown). Keep currency in VND (e.g., 500,000 VND) and voucher codes unchanged."
+            : "";
 
     return `${SYSTEM_PROMPT}
 
@@ -149,7 +171,7 @@ THỜI GIAN THỰC (UTC+7):
 - Hiện tại: ${ctx.timeFormatted} (${ctx.period}), ${ctx.today.weekday} ${ctx.today.dateFormatted} | Trạng thái: ${openLine}.
 - Lịch 7 ngày:
 ${calendarLines}
-- Giờ mở cửa: ${ctx.openTimeStr}–${ctx.closeTimeStr} | Đặt bàn trực tuyến: Ca trưa ${ctx.lunchWindowStr}, Ca tối ${ctx.dinnerWindowStr}.${liveSection}`;
+- Giờ mở cửa: ${ctx.openTimeStr}–${ctx.closeTimeStr} | Đặt bàn trực tuyến: Ca trưa ${ctx.lunchWindowStr}, Ca tối ${ctx.dinnerWindowStr}.${kbSection}${liveSection}${langRule}`;
 }
 
 function hasTimeOrScheduleIntent(text) {
@@ -654,10 +676,10 @@ export function removeMarkdownAsterisks(text) {
         .replace(/\*/g, "");
 }
 
-async function sendWithModelFallback(message, formattedHistory, now = new Date(), liveToolContext = "") {
+async function sendWithModelFallback(message, formattedHistory, now = new Date(), liveToolContext = "", lang = "vi", knowledgeContext = "") {
     let lastError;
     const genAI = getGenAIClient();
-    const dynamicPrompt = buildDynamicSystemPrompt(now, liveToolContext);
+    const dynamicPrompt = buildDynamicSystemPrompt(now, liveToolContext, lang, knowledgeContext);
     for (const modelName of MODEL_FALLBACK_CHAIN) {
         try {
             const model = genAI.getGenerativeModel({
@@ -697,7 +719,8 @@ async function sendWithModelFallback(message, formattedHistory, now = new Date()
  * Tầng 2 (1 lượt LLM): Gemini tổng hợp từ dữ liệu live + Product Cards + Smart Fallback khi 429/503
  */
 export async function generateAiReplyDetailed(message, history = [], options = {}) {
-    const { now = new Date(), user = null, forceLlmFailure = false } = options;
+    const { now = new Date(), user = null, forceLlmFailure = false, lang = "vi" } = options;
+    const safeLang = lang === "en" ? "en" : "vi";
     const text = String(message || "").trim();
 
     // Tầng 0a: Security & Prompt-Injection Guardrail (0ms, 0 token)
@@ -705,7 +728,10 @@ export async function generateAiReplyDetailed(message, history = [], options = {
     if (guard.blocked) {
         console.log(`[Chat] Blocked by security guardrail (${guard.reason})`);
         return {
-            text: guard.reply,
+            text:
+                safeLang === "en"
+                    ? "I cannot assist with requests regarding security credentials, environment variables, API keys, database internals, source code, or bypassing access controls. I'd be happy to help with menu recommendations, vouchers, or table reservations!"
+                    : guard.reply,
             sources: [],
             meta: {
                 path: `guardrail:${guard.reason}`,
@@ -720,8 +746,15 @@ export async function generateAiReplyDetailed(message, history = [], options = {
         };
     }
 
+    // Load active KnowledgeDoc from RAM cache (isActive: true, isDeleted: false)
+    const activeKbDocs = await getActiveKnowledgeDocs().catch(() => []);
+    const kbContext = formatKnowledgeContextForPrompt(activeKbDocs, safeLang, text);
+    const topKbDoc = selectRelevantKnowledgeDocs(activeKbDocs, text, 1)[0] || null;
+    const hasCustomKbDocs = activeKbDocs.length > 0;
+
     // Tầng 0b: Trả lời chính xác ngày/giờ/mở cửa theo giờ Việt Nam UTC+7 (0ms, 0 token)
-    const directTimeAnswer = answerDirectDateTimeQuery(text, now);
+    // Skip hardcoded opening hours answer if Manager manages dynamic KnowledgeDoc policy or user is in EN
+    const directTimeAnswer = safeLang === "vi" && !hasCustomKbDocs ? answerDirectDateTimeQuery(text, now) : null;
     if (directTimeAnswer) {
         console.log("[Chat] Served by: VN system clock handler");
         return {
@@ -740,8 +773,8 @@ export async function generateAiReplyDetailed(message, history = [], options = {
         };
     }
 
-    // Tầng 0c: FAQ chính sách tĩnh (0ms, 0 token)
-    const faqAnswer = checkFAQ(text);
+    // Tầng 0c: FAQ chính sách tĩnh (chỉ dùng khi chưa có kho tri thức động KnowledgeDoc & ngôn ngữ VI)
+    const faqAnswer = safeLang === "vi" && !hasCustomKbDocs ? checkFAQ(text) : null;
     if (faqAnswer) {
         console.log("[Chat] Served by: local FAQ");
         return {
@@ -767,7 +800,7 @@ export async function generateAiReplyDetailed(message, history = [], options = {
     const plan = planChatTools(text, { hasUser: Boolean(user?._id) });
     const parsedDate = plan.tools.includes("table_availability") ? parseTargetDateFromText(lower, ctx) : null;
     const parsedTime = plan.tools.includes("table_availability") ? parseTargetTimeFromText(lower) : null;
-    const guestMatch = lower.match(/\b(\d{1,2})\s*(?:người|nguoi|khách|khach|bạn|ban)\b/);
+    const guestMatch = lower.match(/\b(\d{1,2})\s*(?:người|nguoi|khách|khach|bạn|ban|guests?|people)\b/);
     const guestCount = guestMatch ? Number(guestMatch[1]) : null;
 
     const toolResults = plan.tools.length
@@ -779,6 +812,7 @@ export async function generateAiReplyDetailed(message, history = [], options = {
               parsedDate,
               parsedTime,
               guestCount,
+              lang: safeLang,
           })
         : {};
     const dbLatencyMs = Date.now() - dbStart;
@@ -786,7 +820,7 @@ export async function generateAiReplyDetailed(message, history = [], options = {
     const liveToolContext = formatLiveToolContext(toolResults);
     const sources = extractProductSources(toolResults);
 
-    // Tầng 2: 1 lượt gọi Gemini tổng hợp từ dữ liệu live + Smart Fallback nếu hết quota / quá tải
+    // Tầng 2: 1 lượt gọi Gemini tổng hợp từ dữ liệu live + KnowledgeDoc động + Smart Fallback khi 429/503
     const formattedHistory = formatGeminiHistory(history);
     const llmStart = Date.now();
     try {
@@ -795,13 +829,14 @@ export async function generateAiReplyDetailed(message, history = [], options = {
             simErr.status = 429;
             throw simErr;
         }
-        const llmRes = await sendWithModelFallback(text, formattedHistory, now, liveToolContext);
+        const llmRes = await sendWithModelFallback(text, formattedHistory, now, liveToolContext, safeLang, kbContext);
         return {
             text: removeMarkdownAsterisks(llmRes.text),
             sources,
             meta: {
                 path: `llm:${llmRes.model}`,
                 tools: plan.tools,
+                knowledgeDocsUsed: activeKbDocs.length,
                 blocked: false,
                 fallback: false,
                 llmCalls: 1,
@@ -815,15 +850,21 @@ export async function generateAiReplyDetailed(message, history = [], options = {
             shouldSkipError(error) ||
             error?.code === "AI_NOT_CONFIGURED" ||
             /timed out|quota|429|503/i.test(String(error?.message || ""));
-        const fallbackText = isQuotaOrUnavailable ? buildToolFallbackAnswer(toolResults) : null;
+        let fallbackText = isQuotaOrUnavailable ? buildToolFallbackAnswer(toolResults) : null;
+        if (!fallbackText && isQuotaOrUnavailable && topKbDoc) {
+            const kbTitle = localizeField(topKbDoc, "title", safeLang);
+            const kbBody = localizeField(topKbDoc, "content", safeLang);
+            fallbackText = `📘 ${kbTitle}\n${kbBody}`;
+        }
         if (fallbackText) {
-            console.warn(`[Chat] LLM unavailable (${error?.status || error?.code || "err"}), served live DB fallback`);
+            console.warn(`[Chat] LLM unavailable (${error?.status || error?.code || "err"}), served live DB/KB fallback`);
             return {
                 text: removeMarkdownAsterisks(fallbackText),
                 sources,
                 meta: {
                     path: "db_fallback",
                     tools: plan.tools,
+                    knowledgeDocsUsed: activeKbDocs.length,
                     blocked: false,
                     fallback: true,
                     llmCalls: 1,
@@ -902,7 +943,8 @@ async function persistAiTurn({
 // ─── Controller ─────────────────────────────────────────────────────────────
 export async function chatController(req, res) {
     try {
-        const { message, history, conversationId, customerName } = req.body || {};
+        const { message, history, conversationId, customerName, lang } = req.body || {};
+        const safeLang = lang === "en" ? "en" : "vi";
 
         if (typeof message !== "string") {
             return res.status(400).json({
@@ -1037,8 +1079,8 @@ export async function chatController(req, res) {
             : null;
         const newGuestTokenHash = newGuestToken ? hashToken(newGuestToken) : null;
 
-        // Dùng chung pipeline lai (Guardrail -> Clock -> FAQ -> Live MongoDB Lookup -> 1-call Gemini + Fallback)
-        const aiResult = await generateAiReplyDetailed(text, safeHistory, { user: authUser });
+        // Dùng chung pipeline lai (Guardrail -> KnowledgeDoc -> Live MongoDB Lookup -> 1-call Gemini + Fallback)
+        const aiResult = await generateAiReplyDetailed(text, safeHistory, { user: authUser, lang: safeLang });
         const responseText = aiResult.text;
 
         if (convId) {
@@ -1094,5 +1136,202 @@ export async function chatController(req, res) {
         }
 
         return handleControllerError(res, error, "Lỗi kết nối AI. Vui lòng thử lại sau.");
+    }
+}
+
+// ─── Feature 1 (PB22 / US22): AI Party / Budget Menu Planner ────────────────
+async function pickDishesWithGemini(candidates, { guests, budget, dietary, occasion, hardCap, customNote }) {
+    try {
+        const genAI = getGenAIClient();
+        const menuList = candidates
+            .slice(0, 35)
+            .map((c) => `${c.id} | ${c.name} [${c.course}] | ${c.finalPrice} VND`)
+            .join("\n");
+
+        const prompt = `Select a balanced restaurant meal combo for ${guests} guests, occasion: ${occasion}, target budget: ${budget} VND (${hardCap ? "STRICTLY <= budget" : "approx budget"}), dietary: ${dietary.join(", ") || "none"}, note: ${customNote || "none"}.
+ONLY pick IDs from the list below. Return ONLY valid JSON array: [{"id":"<exact_id>","quantity":1}]. Aim for 85-100% of budget, balanced starter/main/drink if available.
+AVAILABLE MENU:
+${menuList}`;
+
+        for (const modelName of MODEL_FALLBACK_CHAIN) {
+            try {
+                const model = genAI.getGenerativeModel({
+                    model: modelName,
+                    generationConfig: { maxOutputTokens: 320, temperature: 0.25 },
+                });
+                const res = await withTimeout(model.generateContent(prompt), 9_000);
+                const raw = res.response.text() || "";
+                const jsonMatch = raw.match(/\[[\s\S]*\]/);
+                if (!jsonMatch) continue;
+                const parsed = JSON.parse(jsonMatch[0]);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    return { items: parsed, usedLlm: true, model: modelName };
+                }
+            } catch (err) {
+                if (shouldSkipError(err)) continue;
+                break;
+            }
+        }
+    } catch {
+        // Fallback to deterministic server planner if Gemini key missing or unavailable
+    }
+    return { items: null, usedLlm: false, model: null };
+}
+
+export async function planMenuController(req, res) {
+    try {
+        const validated = validateMenuPlanInput(req.body || {});
+        if (validated.error) {
+            return res.status(400).json({
+                message: validated.error,
+                error: true,
+                success: false,
+            });
+        }
+
+        if (validated.customNote) {
+            const mod = moderateChatMessage(validated.customNote);
+            if (!mod.ok) {
+                return res.status(400).json({
+                    message: mod.message,
+                    code: "CONTENT_VIOLATION",
+                    maskedText: mod.maskedText,
+                    error: true,
+                    success: false,
+                });
+            }
+        }
+
+        const ip = req.ip || req.socket?.remoteAddress || "unknown";
+        const rateCheck = checkAiRateLimit(`plan:${ip}`);
+        if (!rateCheck.allowed) {
+            res.setHeader("Retry-After", String(rateCheck.retryAfterSec));
+            return res.status(429).json({
+                message:
+                    validated.lang === "en"
+                        ? "Please wait a few seconds before creating another menu plan."
+                        : "Vui lòng chờ vài giây trước khi tạo thực đơn mới ⏳",
+                error: true,
+                success: false,
+            });
+        }
+
+        const { conversationId, customerName } = req.body || {};
+        const hasConvId =
+            conversationId !== undefined && conversationId !== null && conversationId !== "";
+        let convId = null;
+        if (hasConvId) {
+            if (!isUuidV4(conversationId)) {
+                return res.status(400).json({
+                    message: "Mã hội thoại không hợp lệ",
+                    error: true,
+                    success: false,
+                });
+            }
+            convId = conversationId.trim();
+        }
+
+        const authUser = await resolveOptionalRequestUser(req);
+        const rawClientToken = convId ? extractChatClientToken(req, convId) : null;
+        let chat = null;
+        if (convId) {
+            chat = await SupportChat.findOne({ conversationId: convId }).select("+clientTokenHash");
+            if (chat && !canAccessSupportChat(chat, authUser, rawClientToken)) {
+                return res.status(403).json({
+                    message: "Bạn không có quyền truy cập hội thoại này",
+                    error: true,
+                    success: false,
+                });
+            }
+        }
+
+        void CategoryModel;
+        const now = new Date();
+        const [products, vouchers] = await Promise.all([
+            ProductModel.find({
+                isDeleted: { $ne: true },
+                publish: true,
+                status: { $ne: "out_of_stock" },
+            })
+                .populate("category", "name i18n")
+                .select("name image category price discount description unit isFeatured i18n status publish isDeleted")
+                .lean(),
+            VoucherModel.find({
+                isActive: true,
+                startDate: { $lte: now },
+                endDate: { $gte: now },
+            })
+                .select("code name description i18n discountType discountValue minOrderValue maxDiscount startDate endDate usageLimit usageCount isActive isFirstTimeCustomer applyForAllProducts products categories")
+                .lean(),
+        ]);
+
+        const catalog = normalizeCatalogProducts(products, validated.lang);
+        const filtered = filterProductsByDietary(catalog, validated.dietary, validated.customNote);
+
+        let aiPickResult = { items: null, usedLlm: false, model: null };
+        if (filtered.length > 0 && (!validated.hardCap || validated.budget >= Math.min(...filtered.map((p) => p.finalPrice)))) {
+            aiPickResult = await pickDishesWithGemini(filtered, validated);
+        }
+
+        const result = buildServerSideMenuPlan({
+            products,
+            vouchers,
+            guests: validated.guests,
+            budget: validated.budget,
+            dietary: validated.dietary,
+            occasion: validated.occasion,
+            hardCap: validated.hardCap,
+            customNote: validated.customNote,
+            aiPickedItems: aiPickResult.items,
+            lang: validated.lang,
+            now,
+        });
+
+        const userSummary =
+            validated.lang === "en"
+                ? `Suggest a menu for ${validated.guests} guests, budget ${validated.budget.toLocaleString("vi-VN")} VND${validated.dietary.length ? ` (${validated.dietary.join(", ")})` : ""}${validated.hardCap ? " [strict cap]" : ""}`
+                : `Gợi ý mâm cho ${validated.guests} người, ngân sách ${validated.budget.toLocaleString("vi-VN")}đ${validated.dietary.length ? ` (${validated.dietary.join(", ")})` : ""}${validated.hardCap ? " [không vượt ngân sách]" : ""}`;
+
+        const replyText = result.ok ? result.reply : result.message;
+        const sources = result.ok ? result.sources : [];
+
+        if (convId && (!chat || chat.chatMode === "ai")) {
+            const resolvedName = authUser?.name
+                ? authUser.name.trim().slice(0, 120)
+                : typeof customerName === "string" && customerName.trim()
+                  ? customerName.trim().slice(0, 120)
+                  : "Khách";
+            const newGuestToken = !chat && !authUser ? crypto.randomBytes(24).toString("hex") : null;
+            await persistAiTurn({
+                conversationId: convId,
+                existingChat: chat,
+                authUser,
+                resolvedName,
+                userText: userSummary,
+                replyText,
+                sources,
+                clientTokenHash: newGuestToken ? hashToken(newGuestToken) : null,
+            });
+            if (newGuestToken) {
+                res.cookie(`chat_token_${convId}`, newGuestToken, getCookieOptions(7 * 86400 * 1000));
+            }
+        }
+
+        return res.status(200).json({
+            message: result.ok ? "Gợi ý thực đơn thành công" : result.message,
+            error: false,
+            success: true,
+            data: {
+                matched: result.ok,
+                reason: result.ok ? null : result.reason,
+                reply: replyText,
+                plan: result.ok ? result.plan : null,
+                sources,
+                userSummary,
+                fallback: !aiPickResult.usedLlm,
+            },
+        });
+    } catch (error) {
+        return handleControllerError(res, error, "Không thể tạo gợi ý thực đơn lúc này");
     }
 }
