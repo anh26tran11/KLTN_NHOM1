@@ -681,42 +681,42 @@ export default function AiChatBox() {
                         exit={{ opacity: 0, scale: 0.2, y: 35, x: 20 }}
                         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                         style={{ transformOrigin: 'bottom right' }}
-                        className="w-[390px] max-w-[calc(100vw-1.5rem)] sm:max-w-[calc(100vw-2rem)] h-[min(570px,calc(100dvh-5rem))] rounded-2xl sm:rounded-3xl 
+                        className="w-[390px] max-w-[calc(100vw-2rem)] h-[min(570px,calc(100dvh-5rem))] rounded-2xl sm:rounded-3xl 
                                    shadow-2xl shadow-indigo-950/20 dark:shadow-black/70 
                                    border border-stone-200/90 dark:border-slate-800/80 overflow-hidden
                                    flex flex-col bg-[#fcfbf9] dark:bg-[#1a1f2c]"
                     >
                         {/* Header: Đổi màu theo chế độ (AI: Tím/Indigo, Quản lý: Deep Navy & Blue) */}
                         <div
-                            className={`flex items-center justify-between px-4 py-3.5 flex-shrink-0 transition-colors duration-300 ${
+                            className={`flex items-center justify-between gap-2 px-3 sm:px-4 py-3 sm:py-3.5 flex-shrink-0 transition-colors duration-300 ${
                                 chatMode === 'manager'
                                     ? 'bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-950 text-white'
                                     : 'bg-gradient-to-r from-violet-700 via-indigo-700 to-purple-800 text-white'
                             }`}
                         >
-                            <div className="flex items-center gap-2.5">
-                                <div className="w-9 h-9 rounded-full bg-white/15 backdrop-blur flex items-center justify-center shadow-inner ring-1 ring-white/20">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-white/15 backdrop-blur flex items-center justify-center shadow-inner ring-1 ring-white/20">
                                     {chatMode === 'manager' ? (
-                                        <UserCheck size={18} className="text-amber-300" />
+                                        <UserCheck size={17} className="text-amber-300" />
                                     ) : (
-                                        <Bot size={18} className="text-white" />
+                                        <Bot size={17} className="text-white" />
                                     )}
                                 </div>
-                                <div>
-                                    <p className="text-white font-semibold text-sm leading-tight">
+                                <div className="min-w-0">
+                                    <p className="text-white font-semibold text-xs sm:text-sm leading-tight truncate">
                                         {chatMode === 'manager'
-                                            ? `Đang kết nối với Quản lý ${managerName ? managerName : 'Nhà hàng'}`
+                                            ? `Quản lý ${managerName ? managerName : 'Nhà hàng'}`
                                             : 'Trợ lý AI'}
                                     </p>
                                     <div className="flex items-center gap-1.5 mt-0.5">
                                         <span
-                                            className={`w-1.5 h-1.5 rounded-full ${
+                                            className={`w-1.5 h-1.5 shrink-0 rounded-full ${
                                                 chatMode === 'manager'
                                                     ? 'bg-amber-400 animate-pulse'
                                                     : 'bg-emerald-400'
                                             }`}
                                         />
-                                        <p className="text-white/80 text-[11px] font-normal">
+                                        <p className="text-white/80 text-[11px] font-normal truncate">
                                             {chatMode === 'manager'
                                                 ? 'Hỗ trợ trực tiếp'
                                                 : 'Trả lời 24/7'}
@@ -726,29 +726,29 @@ export default function AiChatBox() {
                             </div>
 
                             {/* Header Action Buttons */}
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                                 {/* Nút Kết nối Quản lý (với hiệu ứng Glow nhẹ) */}
                                 {chatMode === 'ai' ? (
                                     <button
                                         onClick={handleSwitchToManager}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full 
+                                        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap
                                                    bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 
-                                                   text-white text-xs font-semibold shadow-md shadow-orange-500/40 ring-1 ring-orange-300/60
+                                                   text-white text-[11px] sm:text-xs font-semibold shadow-md shadow-orange-500/40 ring-1 ring-orange-300/60
                                                    hover:shadow-orange-500/60 transition-all duration-200 cursor-pointer active:scale-95"
                                         title="Kết nối trực tiếp với Quản lý nhà hàng"
                                     >
-                                        <Headphones size={13} />
+                                        <Headphones size={13} className="shrink-0" />
                                         <span>Kết nối Quản lý</span>
                                     </button>
                                 ) : (
                                     <button
                                         onClick={handleSwitchToAi}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full 
-                                                   bg-white/20 hover:bg-white/30 text-white text-xs font-medium 
+                                        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full whitespace-nowrap
+                                                   bg-white/20 hover:bg-white/30 text-white text-[11px] sm:text-xs font-medium 
                                                    backdrop-blur transition cursor-pointer active:scale-95 shadow-xs"
                                         title="Quay lại trò chuyện với Trợ lý AI"
                                     >
-                                        <Bot size={13} />
+                                        <Bot size={13} className="shrink-0" />
                                         <span>Quay lại AI</span>
                                     </button>
                                 )}
@@ -914,11 +914,11 @@ export default function AiChatBox() {
                                     </button>
                                 </div>
 
-                                <div className="flex items-center justify-between text-[10.5px] leading-snug text-slate-400 dark:text-slate-500 mt-1.5 px-1">
-                                    <span className="truncate">
+                                <div className="flex items-center justify-between text-[10px] sm:text-[10.5px] leading-snug text-slate-400 dark:text-slate-500 mt-1.5 px-1">
+                                    <span className="line-clamp-1">
                                         {chatMode === 'manager'
                                             ? '👨‍💼 Đang kết nối trực tiếp với Quản lý'
-                                            : '🤖 Trợ lý thông minh kết hợp Gemini & Kho tri thức RestoHub'}
+                                            : '🤖 Trợ lý AI Gemini & Kho tri thức RestoHub'}
                                     </span>
                                 </div>
                             </div>

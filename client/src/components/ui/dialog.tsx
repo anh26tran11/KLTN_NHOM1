@@ -113,7 +113,7 @@ function DialogContent({
                 <div
                     data-slot="dialog-panel"
                     className={cn(
-                        'bg-card text-card-foreground grid w-full gap-4 rounded-xl border border-border p-6 shadow-2xl max-h-[calc(100vh-3rem)] overflow-y-auto scrollbarCustom',
+                        'bg-card text-card-foreground grid w-full gap-4 rounded-xl border border-border p-4 sm:p-6 shadow-2xl max-h-[calc(100dvh-3rem)] overflow-y-auto scrollbarCustom',
                         innerClasses
                     )}
                 >

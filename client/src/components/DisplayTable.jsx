@@ -19,7 +19,7 @@ const DisplayTable = ({ data, column }) => {
     }
 
     return (
-        <div className="p-2">
+        <div className="p-2 overflow-x-auto">
             <table className="w-full px-0 py-0 border-collapse">
                 <thead className="bg-blue-950 text-white">
                     {table.getHeaderGroups().map((headerGroup) => (

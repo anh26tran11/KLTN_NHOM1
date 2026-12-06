@@ -389,7 +389,7 @@ export default function NotificationBell({ enableRealtime = true }) {
             </button>
 
             {isOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border bg-card shadow-2xl z-50 overflow-hidden text-card-foreground animate-in fade-in zoom-in-95 duration-150">
+                <div className="fixed inset-x-3 top-[4.5rem] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border bg-card shadow-2xl z-50 overflow-hidden text-card-foreground animate-in fade-in zoom-in-95 duration-150">
                     {/* Header */}
                     <div className="flex items-center justify-between border-b border-border px-4 py-3 bg-muted/30">
                         <div className="flex items-center gap-2">

@@ -662,7 +662,7 @@ export default function DynamicTable({
                                         return (
                                             <div
                                                 key={index}
-                                                className="flex items-center gap-2"
+                                                className="flex flex-wrap sm:flex-nowrap items-center gap-2"
                                             >
                                                 {/* Selector de campo */}
                                                 <Select
@@ -675,7 +675,7 @@ export default function DynamicTable({
                                                         )
                                                     }
                                                 >
-                                                    <SelectTrigger className="w-[180px]">
+                                                    <SelectTrigger className="w-full sm:w-[180px]">
                                                         <SelectValue placeholder="Seleccionar campo" />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -709,7 +709,7 @@ export default function DynamicTable({
                                                         )
                                                     }
                                                 >
-                                                    <SelectTrigger className="w-[150px]">
+                                                    <SelectTrigger className="w-[130px] sm:w-[150px] shrink-0">
                                                         <SelectValue placeholder="Operador" />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -734,7 +734,7 @@ export default function DynamicTable({
                                                             e.target.value
                                                         )
                                                     }
-                                                    className="flex-1"
+                                                    className="flex-1 min-w-[110px]"
                                                     placeholder="Valor"
                                                 />
 

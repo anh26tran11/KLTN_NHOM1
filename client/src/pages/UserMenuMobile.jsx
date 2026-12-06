@@ -4,16 +4,18 @@ import { FaLongArrowAltLeft } from 'react-icons/fa';
 
 const UserMenuMobile = () => {
     return (
-        <section className="bg-background text-foreground min-h-screen w-full py-6 px-4">
-            <div className="container mx-auto pb-4 flex items-start gap-3">
+        <section className="bg-background text-foreground min-h-screen w-full py-4 sm:py-6 px-3 sm:px-4">
+            <div className="container max-w-md mx-auto pb-4 flex flex-col gap-3">
                 <button
+                    type="button"
                     onClick={() => window.history.back()}
-                    className="text-foreground hover:text-primary transition-colors p-1"
+                    className="inline-flex items-center gap-2 self-start text-sm font-semibold text-foreground hover:text-primary transition-colors py-1 px-1 cursor-pointer"
                     aria-label="Quay lại"
                 >
-                    <FaLongArrowAltLeft size={22} />
+                    <FaLongArrowAltLeft size={18} />
+                    <span>Quay lại</span>
                 </button>
-                <div className="w-full">
+                <div className="w-full min-w-0">
                     <UserMenu />
                 </div>
             </div>

@@ -151,8 +151,8 @@ export default function Header() {
                             </span>
                         </Link>
                         {/* Desktop Nav */}
-                        <div className="hidden md:flex items-center gap-1.5 lg:gap-4 flex-1 justify-center px-2 lg:px-4 min-w-0">
-                            <nav className="flex items-center gap-1 lg:gap-2 text-sm shrink-0">
+                        <div className="hidden md:flex items-center gap-1 lg:gap-4 flex-1 justify-center px-1 lg:px-4 min-w-0">
+                            <nav className="flex items-center gap-0.5 lg:gap-2 text-xs lg:text-sm shrink-0">
                                 {links.map((l) => {
                                     const isBookingLink = l.href === '/booking';
                                     const isActiveLink = isBookingLink
@@ -176,7 +176,7 @@ export default function Header() {
                                             key={l.href}
                                             to={l.href}
                                             onClick={handleClick}
-                                            className={`px-3 py-1.5 rounded-full transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+                                            className={`px-2.5 lg:px-3 py-1.5 rounded-full transition-colors flex items-center gap-1.5 whitespace-nowrap ${
                                                 isActiveLink
                                                     ? 'bg-primary/15 text-primary font-bold'
                                                     : 'text-foreground/85 hover:text-primary hover:bg-muted/60 font-semibold'
@@ -194,12 +194,12 @@ export default function Header() {
                             </div>
                         </div>
                         {/* User */}
-                        <div className="hidden md:flex items-center gap-2 lg:gap-3 shrink-0">
+                        <div className="hidden md:flex items-center gap-1.5 lg:gap-3 shrink-0">
                             <ThemeToggle />
 
-                            <div className="flex items-center justify-end gap-2 lg:gap-3">
+                            <div className="flex items-center justify-end gap-1.5 lg:gap-3">
                                 {user?._id ? (
-                                    <div className="flex items-center gap-3">
+                                    <div className="flex items-center gap-1.5 lg:gap-3">
                                         {user.role === 'MANAGER' && (
                                             <Link
                                                 to="/dashboard/support-chat"
@@ -221,13 +221,13 @@ export default function Header() {
                                             <div className="relative">
                                                 <button
                                                     onClick={toggleUserMenu}
-                                                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-full hover:bg-muted/50 border border-transparent hover:border-border/60 transition-colors"
+                                                    className="flex items-center gap-1.5 lg:gap-2 px-1.5 lg:px-2.5 py-1.5 rounded-full hover:bg-muted/50 border border-transparent hover:border-border/60 transition-colors"
                                                     aria-expanded={openUserMenu}
                                                     aria-haspopup="true"
                                                     aria-label="User menu"
                                                     type="button"
                                                 >
-                                                    <div className="relative p-0.5 overflow-hidden rounded-full liquid-glass-2 border border-border/60">
+                                                    <div className="relative p-0.5 overflow-hidden rounded-full liquid-glass-2 border border-border/60 shrink-0">
                                                         <img
                                                             src={
                                                                 user.avatar ||
@@ -239,10 +239,10 @@ export default function Header() {
                                                             height={28}
                                                         />
                                                     </div>
-                                                    <div className="flex flex-col items-start min-w-0">
+                                                    <div className="hidden lg:flex flex-col items-start min-w-0">
                                                         <span
                                                             title={user.name}
-                                                            className="text-sm font-medium text-foreground truncate max-w-16 lg:max-w-24"
+                                                            className="text-sm font-medium text-foreground truncate max-w-24"
                                                         >
                                                             {user.name}
                                                         </span>
@@ -313,7 +313,7 @@ export default function Header() {
                                                 ? () => setOpenCartSection(true)
                                                 : redirectToLoginPage
                                         }
-                                        className="h-10 flex items-center gap-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-sans font-semibold text-sm leading-none tracking-normal rounded-full px-4 shadow-sm hover:shadow-md transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                        className="h-9 lg:h-10 flex items-center gap-1.5 lg:gap-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-sans font-semibold text-xs lg:text-sm leading-none tracking-normal rounded-full px-3 lg:px-4 shadow-sm hover:shadow-md transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                                     >
                                         <FaCartPlus
                                             size={15}
@@ -508,7 +508,7 @@ export default function Header() {
                                                     <AnimatePresence>
                                                         {openUserMenu && (
                                                             <motion.div
-                                                                className="absolute right-0 bottom-full mb-2 z-50 w-72 max-w-[calc(100vw-2rem)]"
+                                                                className="absolute inset-x-0 bottom-full mb-2 z-50 w-full"
                                                                 initial={{
                                                                     opacity: 0,
                                                                     y: 10,
