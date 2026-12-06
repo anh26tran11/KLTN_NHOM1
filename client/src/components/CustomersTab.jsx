@@ -443,16 +443,16 @@ const CustomersTab = () => {
 
                             {customerData.topByOrders?.length > 0 ? (
                                 <div className="overflow-x-auto border border-border/60 rounded-xl">
-                                    <table className="w-full text-sm">
-                                        <thead className="bg-muted/40 text-muted-foreground text-xs uppercase">
+                                    <table className="w-full text-xs sm:text-sm">
+                                        <thead className="bg-muted/40 text-muted-foreground text-[11px] sm:text-xs uppercase">
                                             <tr>
-                                                <th className="text-left py-2.5 px-3 w-14">
+                                                <th className="text-left py-2.5 px-2 sm:px-3 w-11 sm:w-14">
                                                     Hạng
                                                 </th>
-                                                <th className="text-left py-2.5 px-3">
+                                                <th className="text-left py-2.5 px-2 sm:px-3">
                                                     Khách hàng
                                                 </th>
-                                                <th className="text-right py-2.5 px-3 whitespace-nowrap">
+                                                <th className="text-right py-2.5 px-2 sm:px-3 whitespace-nowrap">
                                                     Số đơn
                                                 </th>
                                             </tr>
@@ -464,7 +464,7 @@ const CustomersTab = () => {
                                                         key={customer.userId}
                                                         className="hover:bg-muted/20 transition-colors"
                                                     >
-                                                        <td className="py-2.5 px-3">
+                                                        <td className="py-2.5 px-2 sm:px-3">
                                                             <span
                                                                 className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-extrabold border ${getRankBadgeClass(
                                                                     index
@@ -473,15 +473,15 @@ const CustomersTab = () => {
                                                                 #{index + 1}
                                                             </span>
                                                         </td>
-                                                        <td className="py-2.5 px-3 min-w-0">
-                                                            <p className="font-semibold text-foreground truncate max-w-[200px]">
+                                                        <td className="py-2.5 px-2 sm:px-3 min-w-0">
+                                                            <p className="font-semibold text-foreground truncate max-w-[130px] sm:max-w-[200px]">
                                                                 {customer.name}
                                                             </p>
-                                                            <p className="text-xs text-muted-foreground truncate max-w-[200px]">
+                                                            <p className="text-[11px] sm:text-xs text-muted-foreground truncate max-w-[130px] sm:max-w-[200px]">
                                                                 {customer.email}
                                                             </p>
                                                         </td>
-                                                        <td className="text-right py-2.5 px-3 font-extrabold text-primary whitespace-nowrap">
+                                                        <td className="text-right py-2.5 px-2 sm:px-3 font-extrabold text-primary whitespace-nowrap">
                                                             {
                                                                 customer.orderCount
                                                             }{' '}
@@ -526,16 +526,16 @@ const CustomersTab = () => {
 
                             {customerData.topByRevenue?.length > 0 ? (
                                 <div className="overflow-x-auto border border-border/60 rounded-xl">
-                                    <table className="w-full text-sm">
-                                        <thead className="bg-muted/40 text-muted-foreground text-xs uppercase">
+                                    <table className="w-full text-xs sm:text-sm">
+                                        <thead className="bg-muted/40 text-muted-foreground text-[11px] sm:text-xs uppercase">
                                             <tr>
-                                                <th className="text-left py-2.5 px-3 w-14">
+                                                <th className="text-left py-2.5 px-2 sm:px-3 w-11 sm:w-14">
                                                     Hạng
                                                 </th>
-                                                <th className="text-left py-2.5 px-3">
+                                                <th className="text-left py-2.5 px-2 sm:px-3">
                                                     Khách hàng
                                                 </th>
-                                                <th className="text-right py-2.5 px-3 whitespace-nowrap">
+                                                <th className="text-right py-2.5 px-2 sm:px-3 whitespace-nowrap">
                                                     Tổng chi tiêu
                                                 </th>
                                             </tr>
@@ -547,7 +547,7 @@ const CustomersTab = () => {
                                                         key={customer.userId}
                                                         className="hover:bg-muted/20 transition-colors"
                                                     >
-                                                        <td className="py-2.5 px-3">
+                                                        <td className="py-2.5 px-2 sm:px-3">
                                                             <span
                                                                 className={`inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-extrabold border ${getRankBadgeClass(
                                                                     index
@@ -556,15 +556,15 @@ const CustomersTab = () => {
                                                                 #{index + 1}
                                                             </span>
                                                         </td>
-                                                        <td className="py-2.5 px-3 min-w-0">
-                                                            <p className="font-semibold text-foreground truncate max-w-[200px]">
+                                                        <td className="py-2.5 px-2 sm:px-3 min-w-0">
+                                                            <p className="font-semibold text-foreground truncate max-w-[120px] sm:max-w-[200px]">
                                                                 {customer.name}
                                                             </p>
-                                                            <p className="text-xs text-muted-foreground truncate max-w-[200px]">
+                                                            <p className="text-[11px] sm:text-xs text-muted-foreground truncate max-w-[120px] sm:max-w-[200px]">
                                                                 {customer.email}
                                                             </p>
                                                         </td>
-                                                        <td className="text-right py-2.5 px-3 font-extrabold text-emerald-500 whitespace-nowrap">
+                                                        <td className="text-right py-2.5 px-2 sm:px-3 font-extrabold text-emerald-500 whitespace-nowrap">
                                                             {DisplayPriceInVND(
                                                                 customer.totalRevenue
                                                             )}

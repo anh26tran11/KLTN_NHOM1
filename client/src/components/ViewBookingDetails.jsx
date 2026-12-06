@@ -136,14 +136,14 @@ const ViewBookingDetails = ({ close, data }) => {
 
                 <CardContent className="py-4 space-y-4 text-sm">
                     {/* Booking Info */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        <div className="space-y-1 sm:space-y-2 min-w-0">
                             <Label className="text-muted-foreground">
                                 Mã đặt bàn
                             </Label>
-                            <p className="font-medium">{data._id}</p>
+                            <p className="font-mono text-xs sm:text-sm font-medium break-all">{data._id}</p>
                         </div>
-                        <div className="space-y-2">
+                        <div className="space-y-1 sm:space-y-2 min-w-0">
                             <Label className="text-muted-foreground">
                                 Trạng thái
                             </Label>
@@ -180,11 +180,11 @@ const ViewBookingDetails = ({ close, data }) => {
                                 <p className="font-medium">{data.phone}</p>
                             </div>
                             {data.email && (
-                                <div className="space-y-2 col-span-2">
+                                <div className="space-y-2 col-span-2 min-w-0">
                                     <Label className="text-muted-foreground">
                                         Email
                                     </Label>
-                                    <p className="font-medium">{data.email}</p>
+                                    <p className="font-medium break-all">{data.email}</p>
                                 </div>
                             )}
                         </div>
@@ -325,16 +325,16 @@ const ViewBookingDetails = ({ close, data }) => {
                     <Divider />
 
                     {/* Tiền cọc đặt bàn (SePay VietQR) */}
-                    <div className="rounded-xl border border-orange-200 dark:border-orange-900/50 bg-orange-50/50 dark:bg-orange-950/20 p-4 space-y-3">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <QrCode className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-                                <h3 className="font-bold text-base text-zinc-900 dark:text-zinc-100">
+                    <div className="rounded-xl border border-orange-200 dark:border-orange-900/50 bg-orange-50/50 dark:bg-orange-950/20 p-3.5 sm:p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <QrCode className="w-5 h-5 text-orange-600 dark:text-orange-400 shrink-0" />
+                                <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
                                     Tiền cọc giữ bàn (SePay)
                                 </h3>
                             </div>
                             <span
-                                className={`text-xs px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 ${
+                                className={`text-xs px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
                                     data.depositPaid
                                         ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'

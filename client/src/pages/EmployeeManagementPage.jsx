@@ -539,58 +539,58 @@ const EmployeeManagementPage = () => {
             </Card>
 
             {/* Quick Stats */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-                        <Users className="w-5 h-5" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                        <Users className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-foreground">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-foreground leading-tight">
                             {stats.total}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Tổng hồ sơ nhân viên
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <CheckCircle className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 leading-tight">
                             {stats.active}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Đang làm việc
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
-                        <PauseCircle className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
+                        <PauseCircle className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-amber-600 dark:text-amber-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-amber-600 dark:text-amber-400 leading-tight">
                             {stats.paused}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Tạm ngưng / Nghỉ phép
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
-                        <UserMinus className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
+                        <UserMinus className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-rose-600 dark:text-rose-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-rose-600 dark:text-rose-400 leading-tight">
                             {stats.resigned}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Đã nghỉ việc
                         </div>
                     </div>
@@ -1037,16 +1037,16 @@ const EmployeeManagementPage = () => {
                             </div>
 
                             <div className="space-y-2 sm:col-span-2">
-                                <div className="flex items-center justify-between gap-2">
-                                    <Label htmlFor="add-password">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                    <Label htmlFor="add-password" className="whitespace-nowrap">
                                         Mật khẩu ban đầu (tùy chọn)
                                     </Label>
                                     <button
                                         type="button"
                                         onClick={generateRandomPassword}
-                                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
+                                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap"
                                     >
-                                        <Sparkles size={12} /> Tạo mật khẩu ngẫu
+                                        <Sparkles size={12} className="shrink-0" /> Tạo mật khẩu ngẫu
                                         nhiên
                                     </button>
                                 </div>

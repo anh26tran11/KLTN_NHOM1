@@ -77,58 +77,58 @@ const VoucherAnalytics = () => {
     return (
         <div className="space-y-4">
             {/* Overview KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-lg bg-primary/10 text-primary shrink-0">
-                        <TicketPercent className="w-5 h-5" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-lg bg-primary/10 text-primary shrink-0">
+                        <TicketPercent className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl font-bold text-foreground">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-xl font-bold text-foreground leading-tight">
                             {overview?.totalVouchers || 0}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Tổng số voucher
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <CheckCircle2 className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 leading-tight">
                             {overview?.activeVouchers || 0}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Voucher đang bật
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
-                        <TrendingUp className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
+                        <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl font-bold text-sky-600 dark:text-sky-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-xl font-bold text-sky-600 dark:text-sky-400 leading-tight">
                             {overview?.totalUsage || 0}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Tổng lượt áp dụng
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
-                        <Wallet className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0">
+                        <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-lg sm:text-xl font-bold text-amber-600 dark:text-amber-400 truncate">
+                    <div className="min-w-0 w-full">
+                        <div className="text-base sm:text-xl font-bold text-amber-600 dark:text-amber-400 leading-tight break-words">
                             {DisplayPriceInVND(overview?.totalSavings || 0)}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Tổng ưu đãi khách nhận
                         </div>
                     </div>
@@ -209,7 +209,7 @@ const VoucherAnalytics = () => {
                 </Card>
 
                 {/* Usage Trend */}
-                <Card className="lg:col-span-7 p-5 sm:p-6 rounded-xl border border-border/80 shadow-xs space-y-4">
+                <Card className="lg:col-span-7 p-4 sm:p-6 rounded-xl border border-border/80 shadow-xs space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
                             <CalendarRange className="w-4 h-4 text-primary shrink-0" />
@@ -258,15 +258,15 @@ const VoucherAnalytics = () => {
                         <div className="rounded-xl border border-border/70 overflow-hidden">
                             <div className="overflow-x-auto">
                                 <table className="w-full text-xs sm:text-sm">
-                                    <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[11px] font-bold">
+                                    <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px] sm:text-[11px] font-bold">
                                         <tr>
-                                            <th className="text-left py-3 px-4 whitespace-nowrap">
+                                            <th className="text-left py-2.5 sm:py-3 px-2 sm:px-4">
                                                 Ngày ghi nhận
                                             </th>
-                                            <th className="text-right py-3 px-4 whitespace-nowrap">
+                                            <th className="text-right py-2.5 sm:py-3 px-2 sm:px-4">
                                                 Lượt áp dụng
                                             </th>
-                                            <th className="text-right py-3 px-4 whitespace-nowrap">
+                                            <th className="text-right py-2.5 sm:py-3 px-2 sm:px-4">
                                                 Tổng tiền giảm
                                             </th>
                                         </tr>
@@ -277,17 +277,17 @@ const VoucherAnalytics = () => {
                                                 key={item.date}
                                                 className="hover:bg-muted/30 transition-colors"
                                             >
-                                                <td className="py-2.5 px-4 font-medium text-foreground whitespace-nowrap">
+                                                <td className="py-2.5 px-2 sm:px-4 font-medium text-foreground whitespace-nowrap">
                                                     {new Date(
                                                         item.date
                                                     ).toLocaleDateString(
                                                         'vi-VN'
                                                     )}
                                                 </td>
-                                                <td className="text-right py-2.5 px-4 font-semibold text-sky-600 dark:text-sky-400 whitespace-nowrap">
+                                                <td className="text-right py-2.5 px-2 sm:px-4 font-semibold text-sky-600 dark:text-sky-400 whitespace-nowrap">
                                                     {item.usageCount} lượt
                                                 </td>
-                                                <td className="text-right py-2.5 px-4 font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                                                <td className="text-right py-2.5 px-2 sm:px-4 font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                                                     {DisplayPriceInVND(
                                                         item.totalSavings || 0
                                                     )}

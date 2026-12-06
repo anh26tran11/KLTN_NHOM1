@@ -28,27 +28,27 @@ const ReportPage = () => {
             </Card>
 
             <Tabs defaultValue="orders" className="space-y-4 min-w-0">
-                <div className="p-3.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center">
-                    <TabsList className="w-full sm:w-fit grid grid-cols-3 sm:inline-flex">
+                <div className="p-2.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center overflow-hidden">
+                    <TabsList className="w-full sm:w-fit flex flex-wrap sm:flex-nowrap justify-start h-auto gap-1 p-1">
                         <TabsTrigger
                             value="orders"
-                            className="gap-2 font-semibold cursor-pointer text-xs sm:text-sm"
+                            className="flex-1 sm:flex-initial gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 font-semibold cursor-pointer text-xs sm:text-sm whitespace-nowrap"
                         >
-                            <Receipt className="w-4 h-4 shrink-0" />
+                            <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                             <span>Đơn hàng & Doanh thu</span>
                         </TabsTrigger>
                         <TabsTrigger
                             value="bookings"
-                            className="gap-2 font-semibold cursor-pointer text-xs sm:text-sm"
+                            className="flex-1 sm:flex-initial gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 font-semibold cursor-pointer text-xs sm:text-sm whitespace-nowrap"
                         >
-                            <CalendarCheck className="w-4 h-4 shrink-0" />
+                            <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                             <span>Lịch đặt bàn</span>
                         </TabsTrigger>
                         <TabsTrigger
                             value="customers"
-                            className="gap-2 font-semibold cursor-pointer text-xs sm:text-sm"
+                            className="flex-1 sm:flex-initial gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 font-semibold cursor-pointer text-xs sm:text-sm whitespace-nowrap"
                         >
-                            <Users className="w-4 h-4 shrink-0" />
+                            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                             <span>Khách hàng</span>
                         </TabsTrigger>
                     </TabsList>

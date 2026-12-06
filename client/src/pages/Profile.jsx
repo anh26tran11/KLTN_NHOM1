@@ -471,21 +471,21 @@ const Profile = () => {
             </Card>
 
             <Tabs value={activeProfileTab} onValueChange={handleProfileTabChange} className="space-y-4">
-                <div className="p-3.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center">
+                <div className="p-2.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center">
                     <TabsList
                         className={`w-full sm:w-fit grid ${
                             showBookingHistory ? 'grid-cols-3' : 'grid-cols-2'
                         } sm:inline-flex`}
                     >
-                        <TabsTrigger value="account" className="text-xs sm:text-sm">
+                        <TabsTrigger value="account" className="px-1.5 sm:px-3 text-[11px] sm:text-sm">
                             Hồ sơ tài khoản
                         </TabsTrigger>
                         {showBookingHistory && (
-                            <TabsTrigger value="bookings" className="text-xs sm:text-sm">
+                            <TabsTrigger value="bookings" className="px-1.5 sm:px-3 text-[11px] sm:text-sm">
                                 Lịch sử đặt bàn
                             </TabsTrigger>
                         )}
-                        <TabsTrigger value="password" className="text-xs sm:text-sm">
+                        <TabsTrigger value="password" className="px-1.5 sm:px-3 text-[11px] sm:text-sm">
                             Đổi mật khẩu
                         </TabsTrigger>
                     </TabsList>
@@ -743,12 +743,12 @@ const Profile = () => {
                                                 className="p-4 sm:p-5 rounded-2xl border border-border/80 bg-card hover:shadow-xs transition-shadow space-y-3"
                                             >
                                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0">
+                                                    <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                                        <div className="min-w-10 h-10 px-1.5 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
                                                             {b.tableId?.tableNumber ? `B${b.tableId.tableNumber}` : '🍽️'}
                                                         </div>
-                                                        <div>
-                                                            <div className="font-bold text-sm text-foreground flex items-center gap-2">
+                                                        <div className="min-w-0">
+                                                            <div className="font-bold text-sm text-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                                                 <span>Bàn {b.tableId?.tableNumber || 'Chưa xếp'}</span>
                                                                 {b.tableId?.location && (
                                                                     <span className="text-xs font-normal text-muted-foreground flex items-center gap-0.5">
@@ -756,16 +756,16 @@ const Profile = () => {
                                                                     </span>
                                                                 )}
                                                             </div>
-                                                            <div className="text-xs text-muted-foreground flex items-center gap-3 mt-0.5">
-                                                                    <span className="flex items-center gap-1">
+                                                            <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
+                                                                    <span className="flex items-center gap-1 whitespace-nowrap">
                                                                         <Calendar size={12} />
                                                                         {b.bookingDate ? new Date(b.bookingDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—'}
                                                                     </span>
-                                                                    <span className="flex items-center gap-1">
+                                                                    <span className="flex items-center gap-1 whitespace-nowrap">
                                                                         <Clock size={12} />
                                                                         {b.bookingTime}
                                                                     </span>
-                                                                    <span className="flex items-center gap-1">
+                                                                    <span className="flex items-center gap-1 whitespace-nowrap">
                                                                         <Users size={12} />
                                                                         {b.numberOfGuests} khách
                                                                     </span>

@@ -388,18 +388,18 @@ const MyOrders = () => {
             </Card>
 
             {/* Quick Summary KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-orange-500/10 text-orange-500 shrink-0">
-                        <Utensils className="w-5 h-5" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-orange-500/10 text-orange-500 shrink-0">
+                        <Utensils className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-foreground truncate">
+                    <div className="min-w-0 w-full">
+                        <div className="text-base sm:text-xl lg:text-2xl font-bold text-foreground leading-tight">
                             {activeTableOrder
                                 ? `Bàn ${activeTableOrder.tableNumber}`
                                 : 'Chưa mở bàn'}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             {activeTableOrder
                                 ? `${
                                       activeTableOrder.items?.length || 0
@@ -409,43 +409,43 @@ const MyOrders = () => {
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-                        <ShoppingBag className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                        <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-foreground">
+                    <div className="min-w-0 w-full">
+                        <div className="text-base sm:text-xl lg:text-2xl font-bold text-foreground leading-tight">
                             {stats.total} mục
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Tổng món đã gọi trong lịch sử
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <CheckCircle2 className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-base sm:text-xl lg:text-2xl font-bold text-emerald-600 dark:text-emerald-400 leading-tight">
                             {stats.paidCount} mục
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Đã thanh toán hoàn tất
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 shrink-0">
-                        <Wallet className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-amber-500/10 text-amber-500 shrink-0">
+                        <Wallet className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-lg sm:text-2xl font-bold text-amber-500 truncate">
+                    <div className="min-w-0 w-full">
+                        <div className="text-base sm:text-xl lg:text-2xl font-bold text-amber-500 leading-tight break-words">
                             {DisplayPriceInVND(stats.totalSpent)}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Tổng chi tiêu tích lũy
                         </div>
                     </div>

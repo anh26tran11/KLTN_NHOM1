@@ -568,58 +568,58 @@ const VoucherPage = () => {
             </Card>
 
             {/* Quick Summary Stat Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-                        <TicketPercent className="w-5 h-5" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                        <TicketPercent className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-foreground">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-foreground leading-tight">
                             {stats.total}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Tổng mã giảm giá
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <CheckCircle2 className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 leading-tight">
                             {stats.applying}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Đang áp dụng
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
-                        <Clock className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
+                        <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-sky-600 dark:text-sky-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-sky-600 dark:text-sky-400 leading-tight">
                             {stats.upcoming}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Sắp diễn ra
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
-                        <AlertCircle className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
+                        <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0">
-                        <div className="text-xl sm:text-2xl font-bold text-rose-600 dark:text-rose-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-rose-600 dark:text-rose-400 leading-tight">
                             {stats.expiredOrInactive}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Đã tắt / Hết hạn
                         </div>
                     </div>

@@ -66,7 +66,7 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
 
     return (
         <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
-            <DialogContent className="max-w-md p-6 overflow-hidden">
+            <DialogContent className="max-w-md p-4 sm:p-6">
                 <DialogHeader className="text-center pb-2">
                     <DialogTitle className="text-xl font-black flex items-center justify-center gap-2">
                         <span className="p-1.5 rounded-lg bg-orange-500/10 text-orange-600">
@@ -90,44 +90,44 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                 </div>
 
                 {/* Method Tabs */}
-                <div className="grid grid-cols-2 gap-2 bg-muted/60 p-1 rounded-xl">
+                <div className="grid grid-cols-2 gap-1.5 sm:gap-2 bg-muted/60 p-1 rounded-xl">
                     <button
                         type="button"
                         onClick={() => setPaymentMethod('qr')}
-                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                        className={`py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer ${
                             paymentMethod === 'qr'
                                 ? 'bg-card text-foreground shadow-sm'
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        <QrCode size={15} /> Chuyển khoản VietQR
+                        <QrCode size={14} className="shrink-0" /> Chuyển khoản VietQR
                     </button>
                     <button
                         type="button"
                         onClick={() => setPaymentMethod('cash')}
-                        className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                        className={`py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer ${
                             paymentMethod === 'cash'
                                 ? 'bg-card text-foreground shadow-sm'
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        <DollarSign size={15} /> Tiền mặt tại bàn
+                        <DollarSign size={14} className="shrink-0" /> Tiền mặt tại bàn
                     </button>
                 </div>
 
                 {/* Content according to tab */}
                 {paymentMethod === 'qr' ? (
-                    <div className="flex flex-col items-center justify-center space-y-3.5 py-1">
+                    <div className="flex flex-col items-center justify-center space-y-3 py-1">
                         {/* QR Code container */}
-                        <div className="p-3 bg-white rounded-2xl shadow-sm border border-gray-200">
+                        <div className="p-2.5 sm:p-3 bg-white rounded-2xl shadow-sm border border-gray-200">
                             {qrUrl ? (
                                 <img
                                     src={qrUrl}
                                     alt="VietQR Payment Code"
-                                    className="w-56 h-56 object-contain rounded-lg"
+                                    className="w-44 h-44 sm:w-56 sm:h-56 object-contain rounded-lg"
                                 />
                             ) : (
-                                <div className="w-56 h-56 bg-gray-50 flex items-center justify-center text-xs text-gray-400 rounded-lg border border-dashed">
+                                <div className="w-44 h-44 sm:w-56 sm:h-56 bg-gray-50 flex items-center justify-center text-xs text-gray-400 rounded-lg border border-dashed">
                                     Đang khởi tạo mã VietQR...
                                 </div>
                             )}
@@ -200,22 +200,22 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                 )}
 
                 {/* Dialog Footer Actions */}
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border">
+                <div className="flex flex-col-reverse sm:grid sm:grid-cols-2 gap-2 pt-2 border-t border-border">
                     <Button
                         variant="outline"
                         onClick={onClose}
                         disabled={confirming}
-                        className="text-xs h-10 font-semibold"
+                        className="w-full text-xs h-10 font-semibold cursor-pointer"
                     >
                         Đóng lại
                     </Button>
                     <Button
                         onClick={() => handleConfirmPayment(paymentMethod)}
                         disabled={confirming || (paymentMethod === 'cash' && cashNum > 0 && cashNum < total)}
-                        className="text-xs h-10 bg-green-600 hover:bg-green-700 text-white font-bold flex items-center justify-center gap-1.5 shadow-md shadow-green-600/20"
+                        className="w-full text-xs h-10 bg-green-600 hover:bg-green-700 text-white font-bold flex items-center justify-center gap-1.5 shadow-md shadow-green-600/20 cursor-pointer"
                     >
-                        <CheckCircle2 size={16} />
-                        {confirming ? 'Đang xác nhận…' : 'Xác nhận đã thanh toán'}
+                        <CheckCircle2 size={16} className="shrink-0" />
+                        <span>{confirming ? 'Đang xác nhận…' : 'Xác nhận đã thanh toán'}</span>
                     </Button>
                 </div>
             </DialogContent>

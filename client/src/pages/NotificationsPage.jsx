@@ -272,20 +272,20 @@ export default function NotificationsPage() {
             </Card>
 
             {/* Filter Tabs strictly by role (CategoryPage toolbar standard) */}
-            <div className="p-3.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center">
-                <div className="inline-flex items-center gap-1 bg-muted p-1 rounded-xl border border-border/60 overflow-x-auto max-w-full touch-scroll scrollbar-hide min-h-11">
+            <div className="p-2.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center">
+                <div className="flex flex-wrap sm:inline-flex sm:flex-nowrap items-center gap-1 bg-muted p-1 rounded-xl border border-border/60 w-full sm:w-auto sm:max-w-full min-h-11">
                     {roleTabs.map((tab) => (
                         <button
                             key={tab.key}
                             type="button"
                             onClick={() => setFilter(tab.key)}
-                            className={`shrink-0 h-9 px-4 rounded-lg text-xs sm:text-sm font-semibold border transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                            className={`flex-1 sm:flex-initial shrink-0 h-9 px-2.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold border transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                                 filter === tab.key
                                     ? 'bg-card text-foreground border-border/70 shadow-xs'
                                     : 'border-transparent text-muted-foreground hover:text-foreground'
                             }`}
                         >
-                            {tab.icon && <tab.icon className="h-4 w-4 shrink-0" />}
+                            {tab.icon && <tab.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />}
                             <span>{tab.label}</span>
                         </button>
                     ))}

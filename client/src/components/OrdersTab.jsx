@@ -1054,7 +1054,7 @@ const OrdersTab = () => {
 
             {/* Main Revenue & Order Volume Chart */}
             <Card className="p-4 sm:p-5 rounded-xl border border-border/80 bg-card text-foreground shadow-xs space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div>
                         <h2 className="text-base sm:text-lg font-bold text-foreground">
                             Biểu đồ biến động doanh thu & đơn hàng
@@ -1065,7 +1065,7 @@ const OrdersTab = () => {
                         </p>
                     </div>
 
-                    <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border/70 self-start sm:self-auto">
+                    <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-muted/60 border border-border/70 w-full lg:w-auto shrink-0">
                         {[
                             {
                                 key: 'bar',
@@ -1090,13 +1090,13 @@ const OrdersTab = () => {
                                     key={item.key}
                                     type="button"
                                     onClick={() => setChartType(item.key)}
-                                    className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                                    className={`flex-1 sm:flex-initial h-8 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                                         active
                                             ? 'bg-primary text-primary-foreground shadow-xs'
                                             : 'text-muted-foreground hover:text-foreground'
                                     }`}
                                 >
-                                    <Icon className="w-3.5 h-3.5" />
+                                    <Icon className="w-3.5 h-3.5 shrink-0" />
                                     <span>{item.label}</span>
                                 </button>
                             );
@@ -1183,13 +1183,13 @@ const OrdersTab = () => {
 
                         <div className="overflow-x-auto text-xs border border-border/60 rounded-xl">
                             <table className="w-full text-left">
-                                <thead className="bg-muted/40 text-muted-foreground uppercase text-[11px]">
+                                <thead className="bg-muted/40 text-muted-foreground uppercase text-[10px] sm:text-[11px]">
                                     <tr>
-                                        <th className="py-2 px-3">Món ăn</th>
-                                        <th className="py-2 px-3 text-center">
+                                        <th className="py-2 px-2 sm:px-3">Món ăn</th>
+                                        <th className="py-2 px-2 sm:px-3 text-center whitespace-nowrap">
                                             SL bán
                                         </th>
-                                        <th className="py-2 px-3 text-right">
+                                        <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">
                                             Doanh thu
                                         </th>
                                     </tr>
@@ -1200,13 +1200,13 @@ const OrdersTab = () => {
                                             key={idx}
                                             className="hover:bg-muted/20"
                                         >
-                                            <td className="py-2 px-3 font-semibold text-foreground truncate max-w-[180px]">
+                                            <td className="py-2 px-2 sm:px-3 font-semibold text-foreground truncate max-w-[130px] sm:max-w-[180px]">
                                                 {idx + 1}. {p.name}
                                             </td>
-                                            <td className="py-2 px-3 text-center text-amber-500 font-bold">
+                                            <td className="py-2 px-2 sm:px-3 text-center text-amber-500 font-bold whitespace-nowrap">
                                                 {p.count}
                                             </td>
-                                            <td className="py-2 px-3 text-right font-bold text-foreground">
+                                            <td className="py-2 px-2 sm:px-3 text-right font-bold text-foreground whitespace-nowrap">
                                                 {DisplayPriceInVND(p.total)}
                                             </td>
                                         </tr>
@@ -1273,13 +1273,13 @@ const OrdersTab = () => {
 
                         <div className="overflow-x-auto text-xs border border-border/60 rounded-xl">
                             <table className="w-full text-left">
-                                <thead className="bg-muted/40 text-muted-foreground uppercase text-[11px]">
+                                <thead className="bg-muted/40 text-muted-foreground uppercase text-[10px] sm:text-[11px]">
                                     <tr>
-                                        <th className="py-2 px-3">Món ăn</th>
-                                        <th className="py-2 px-3 text-center">
+                                        <th className="py-2 px-2 sm:px-3">Món ăn</th>
+                                        <th className="py-2 px-2 sm:px-3 text-center whitespace-nowrap">
                                             SL bán
                                         </th>
-                                        <th className="py-2 px-3 text-right">
+                                        <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">
                                             Doanh thu
                                         </th>
                                     </tr>
@@ -1290,13 +1290,13 @@ const OrdersTab = () => {
                                             key={idx}
                                             className="hover:bg-muted/20"
                                         >
-                                            <td className="py-2 px-3 font-semibold text-foreground truncate max-w-[180px]">
+                                            <td className="py-2 px-2 sm:px-3 font-semibold text-foreground truncate max-w-[130px] sm:max-w-[180px]">
                                                 {idx + 1}. {p.name}
                                             </td>
-                                            <td className="py-2 px-3 text-center text-rose-500 font-bold">
+                                            <td className="py-2 px-2 sm:px-3 text-center text-rose-500 font-bold whitespace-nowrap">
                                                 {p.count}
                                             </td>
-                                            <td className="py-2 px-3 text-right font-bold text-foreground">
+                                            <td className="py-2 px-2 sm:px-3 text-right font-bold text-foreground whitespace-nowrap">
                                                 {DisplayPriceInVND(p.total)}
                                             </td>
                                         </tr>
