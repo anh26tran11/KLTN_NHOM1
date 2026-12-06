@@ -16,6 +16,7 @@ import { toast } from 'react-hot-toast';
 import { Line } from 'react-chartjs-2';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DateInput } from '@/components/ui/date-input';
 import Axios from '@/utils/Axios';
 import SummaryApi from '@/common/SummaryApi';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
@@ -295,13 +296,10 @@ const CustomersTab = () => {
                             <label className="text-xs font-semibold text-muted-foreground">
                                 Từ ngày
                             </label>
-                            <input
-                                type="date"
-                                className={`w-full min-w-0 h-10 border ${
-                                    dateError
-                                        ? 'border-rose-500'
-                                        : 'border-border'
-                                } bg-background text-foreground px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm`}
+                            <DateInput
+                                placeholder="Từ ngày"
+                                aria-label="Từ ngày"
+                                error={Boolean(dateError)}
                                 value={filters.startDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(
@@ -316,13 +314,10 @@ const CustomersTab = () => {
                             <label className="text-xs font-semibold text-muted-foreground">
                                 Đến ngày
                             </label>
-                            <input
-                                type="date"
-                                className={`w-full min-w-0 h-10 border ${
-                                    dateError
-                                        ? 'border-rose-500'
-                                        : 'border-border'
-                                } bg-background text-foreground px-2.5 sm:px-3 rounded-xl text-xs sm:text-sm`}
+                            <DateInput
+                                placeholder="Đến ngày"
+                                aria-label="Đến ngày"
+                                error={Boolean(dateError)}
                                 value={filters.endDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(

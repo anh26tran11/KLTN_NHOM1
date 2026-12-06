@@ -21,6 +21,7 @@ import DynamicTable from '@/components/table/dynamic-table';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/ui/date-input';
 import {
     Select,
     SelectContent,
@@ -512,15 +513,15 @@ const BookingManagementPage = () => {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-2.5 shrink-0">
-                        <Input
-                            type="date"
+                        <DateInput
+                            placeholder="Chọn ngày"
                             aria-label="Lọc theo ngày đặt bàn"
                             value={selectedDate}
                             onChange={(e) => {
                                 setSelectedDate(e.target.value);
                                 setMobilePage(1);
                             }}
-                            className="h-10 w-full min-w-0 md:w-44 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-background border-border/80 dark:[color-scheme:dark] cursor-pointer"
+                            className="md:w-44"
                         />
 
                         <Select

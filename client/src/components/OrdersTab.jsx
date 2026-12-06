@@ -42,6 +42,7 @@ import {
 
 import Loading from '../components/Loading';
 import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/ui/date-input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -723,14 +724,10 @@ const OrdersTab = () => {
                 <div className="sm:hidden space-y-2.5">
                     <div className="space-y-1">
                         <div className="grid grid-cols-2 gap-2">
-                            <input
-                                type="date"
+                            <DateInput
+                                placeholder="Từ ngày"
                                 aria-label="Từ ngày"
-                                className={`w-full min-w-0 h-10 border ${
-                                    dateError
-                                        ? 'border-rose-500'
-                                        : 'border-border/80'
-                                } bg-background text-foreground px-2.5 rounded-xl text-xs font-medium`}
+                                error={Boolean(dateError)}
                                 value={filters.startDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(
@@ -740,14 +737,10 @@ const OrdersTab = () => {
                                 }
                                 max={filters.endDate?.split('T')[0] || ''}
                             />
-                            <input
-                                type="date"
+                            <DateInput
+                                placeholder="Đến ngày"
                                 aria-label="Đến ngày"
-                                className={`w-full min-w-0 h-10 border ${
-                                    dateError
-                                        ? 'border-rose-500'
-                                        : 'border-border/80'
-                                } bg-background text-foreground px-2.5 rounded-xl text-xs font-medium`}
+                                error={Boolean(dateError)}
                                 value={filters.endDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(
@@ -855,17 +848,14 @@ const OrdersTab = () => {
                 {/* Desktop Custom Date Picker Row (only when custom selected) */}
                 {dateRange === 'custom' && (
                     <div className="hidden sm:grid pt-2.5 border-t border-border/60 grid-cols-2 gap-3">
-                        <div className="space-y-1">
+                        <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
                                 Từ ngày
                             </label>
-                            <input
-                                type="date"
-                                className={`w-full h-10 border ${
-                                    dateError
-                                        ? 'border-rose-500'
-                                        : 'border-border'
-                                } bg-background text-foreground px-3 rounded-xl text-sm`}
+                            <DateInput
+                                placeholder="Từ ngày"
+                                aria-label="Từ ngày"
+                                error={Boolean(dateError)}
                                 value={filters.startDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(
@@ -876,17 +866,14 @@ const OrdersTab = () => {
                                 max={filters.endDate?.split('T')[0] || ''}
                             />
                         </div>
-                        <div className="space-y-1">
+                        <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
                                 Đến ngày
                             </label>
-                            <input
-                                type="date"
-                                className={`w-full h-10 border ${
-                                    dateError
-                                        ? 'border-rose-500'
-                                        : 'border-border'
-                                } bg-background text-foreground px-3 rounded-xl text-sm`}
+                            <DateInput
+                                placeholder="Đến ngày"
+                                aria-label="Đến ngày"
+                                error={Boolean(dateError)}
                                 value={filters.endDate?.split('T')[0] || ''}
                                 onChange={(e) =>
                                     handleCustomDateChange(

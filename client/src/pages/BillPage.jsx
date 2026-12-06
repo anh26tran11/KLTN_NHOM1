@@ -11,6 +11,7 @@ import ViewImage from '../components/ViewImage';
 import ThermalReceiptModal from '../components/ThermalReceiptModal';
 import { getSocket } from '../utils/socket';
 import { Input } from '@/components/ui/input';
+import { DateInput } from '@/components/ui/date-input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -619,11 +620,10 @@ const BillPage = () => {
                             <label className="hidden sm:flex text-xs font-semibold text-muted-foreground items-center gap-1">
                                 <Calendar size={12} /> Từ ngày
                             </label>
-                            <Input
-                                type="date"
+                            <DateInput
                                 name="startDate"
+                                placeholder="Từ ngày"
                                 aria-label="Từ ngày"
-                                className="h-10 w-full min-w-0 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-background dark:[color-scheme:dark] cursor-pointer"
                                 value={filterParams.startDate}
                                 onChange={handleFilterChange}
                             />
@@ -633,14 +633,12 @@ const BillPage = () => {
                             <label className="hidden sm:flex text-xs font-semibold text-muted-foreground items-center gap-1">
                                 <Calendar size={12} /> Đến ngày
                             </label>
-                            <Input
-                                type="date"
+                            <DateInput
                                 name="endDate"
+                                placeholder="Đến ngày"
                                 aria-label="Đến ngày"
                                 min={filterParams.startDate || undefined}
-                                className={`h-10 w-full min-w-0 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-background dark:[color-scheme:dark] cursor-pointer ${
-                                    dateError ? 'border-destructive' : ''
-                                }`}
+                                error={Boolean(dateError)}
                                 value={filterParams.endDate}
                                 onChange={handleFilterChange}
                             />
