@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useSelector } from 'react-redux';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getSocket } from '../utils/socket';
 import {
@@ -9,9 +10,9 @@ import {
     Sparkles,
     ChevronLeft,
     ChevronRight,
+    ArrowLeft,
     Headphones,
     UserCheck,
-    RotateCcw,
     Clock,
     AlertCircle,
 } from 'lucide-react';
@@ -164,8 +165,12 @@ function TypingIndicator({ isManager = false, managerName = '' }) {
 
 export default function AiChatBox() {
     const user = useSelector((state) => state.user);
+    const location = useLocation();
+    const navigate = useNavigate();
 
     const [isOpen, setIsOpen] = useState(false);
+    const isFullScreenRoute = location.pathname === '/ai-chat';
+    const isChatVisible = isFullScreenRoute || isOpen;
     const [unreadCount, setUnreadCount] = useState(0);
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
@@ -181,8 +186,8 @@ export default function AiChatBox() {
         },
     ]);
 
-    const isOpenRef = useRef(isOpen);
-    isOpenRef.current = isOpen;
+    const isOpenRef = useRef(isChatVisible);
+    isOpenRef.current = isChatVisible;
 
     const conversationIdRef = useRef(null);
     const clientTokenRef = useRef(null);
@@ -238,8 +243,8 @@ export default function AiChatBox() {
     // chỉ cuộn mượt khi đang mở sẵn và có tin nhắn / trạng thái đang nhập mới.
     useLayoutEffect(() => {
         const wasOpen = prevIsOpenRef.current;
-        prevIsOpenRef.current = isOpen;
-        if (!isOpen) return;
+        prevIsOpenRef.current = isChatVisible;
+        if (!isChatVisible) return;
 
         const container = messagesContainerRef.current;
         const shouldJumpInstantly = !wasOpen || instantScrollNextRef.current;
@@ -256,15 +261,18 @@ export default function AiChatBox() {
         messagesEndRef.current?.scrollIntoView({
             behavior: shouldJumpInstantly ? 'auto' : 'smooth',
         });
-    }, [messages, loading, adminTyping, isOpen]);
+    }, [messages, loading, adminTyping, isChatVisible]);
 
     useEffect(() => {
-        if (isOpen) {
-            inputRef.current?.focus();
+        if (isChatVisible) {
+            // Avoid forcing mobile virtual keyboard open immediately on full-screen entry
+            if (!isFullScreenRoute) {
+                inputRef.current?.focus();
+            }
             setUnreadCount(0);
             setTimeout(checkScroll, 100);
         }
-    }, [isOpen, chatMode, checkScroll]);
+    }, [isChatVisible, isFullScreenRoute, chatMode, checkScroll]);
 
     const detachSocketListeners = useCallback((socket) => {
         if (socket && listenersRef.current) {
@@ -550,19 +558,19 @@ export default function AiChatBox() {
             setChatMode('ai');
             setManagerName('');
             setModerationNotice(null);
-            sessionActiveRef.current = Boolean(isOpen);
+            sessionActiveRef.current = Boolean(isChatVisible);
         }
 
-        if (isOpen) {
+        if (isChatVisible) {
             sessionActiveRef.current = true;
         }
 
-        if (!isOpen && !sessionActiveRef.current) {
+        if (!isChatVisible && !sessionActiveRef.current) {
             return;
         }
 
         connectAndJoin(user?.name || 'Khách vãng lai', currentUserId);
-    }, [isOpen, user?._id, user?.name, connectAndJoin, detachSocketListeners]);
+    }, [isChatVisible, user?._id, user?.name, connectAndJoin, detachSocketListeners]);
 
     // Chuyển sang chat với Quản lý
     const handleSwitchToManager = () => {
@@ -623,12 +631,25 @@ export default function AiChatBox() {
     };
 
     const handleOpen = () => {
-        setIsOpen(true);
         setUnreadCount(0);
+        if (window.matchMedia('(max-width: 767px)').matches) {
+            navigate('/ai-chat');
+            return;
+        }
+        setIsOpen(true);
     };
 
     const handleClose = () => {
         setIsOpen(false);
+    };
+
+    const handleBack = () => {
+        setIsOpen(false);
+        if (window.history.state?.idx > 0) {
+            navigate(-1);
+        } else {
+            navigate('/', { replace: true });
+        }
     };
 
     const isInputReady = input.trim().length > 0;
@@ -638,13 +659,19 @@ export default function AiChatBox() {
         if (!el) return;
         el.style.height = 'auto';
         el.style.height = `${Math.min(el.scrollHeight, 96)}px`;
-    }, [input, isOpen]);
+    }, [input, isChatVisible]);
 
     return (
-        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
+        <div
+            className={
+                isFullScreenRoute
+                    ? 'fixed inset-0 z-40 flex flex-col bg-[#fcfbf9] dark:bg-[#1a1f2c] h-[100dvh] w-full'
+                    : 'fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40'
+            }
+        >
             {/* 1. Nút tròn launcher nổi: Hiển thị ngay lập tức khi box chat đóng */}
             <AnimatePresence>
-                {!isOpen && (
+                {!isChatVisible && (
                     <motion.button
                         key="chat-launcher-btn"
                         initial={{ scale: 0.7, opacity: 0 }}
@@ -671,20 +698,32 @@ export default function AiChatBox() {
                 )}
             </AnimatePresence>
 
-            {/* 2. Hộp thoại chat: Mở ngay lập tức không trễ và thu nhỏ mượt mà về góc */}
+            {/* 2. Hộp thoại chat: Toàn màn hình trên trang /ai-chat hoặc popup nổi trên desktop */}
             <AnimatePresence>
-                {isOpen && (
+                {isChatVisible && (
                     <motion.div
-                        key="chat-window-box"
-                        initial={{ opacity: 0, scale: 0.25, y: 30, x: 15 }}
+                        key={isFullScreenRoute ? 'chat-fullscreen-page' : 'chat-window-box'}
+                        initial={
+                            isFullScreenRoute
+                                ? { opacity: 0, y: 12 }
+                                : { opacity: 0, scale: 0.25, y: 30, x: 15 }
+                        }
                         animate={{ opacity: 1, scale: 1, y: 0, x: 0 }}
-                        exit={{ opacity: 0, scale: 0.2, y: 35, x: 20 }}
+                        exit={
+                            isFullScreenRoute
+                                ? { opacity: 0 }
+                                : { opacity: 0, scale: 0.2, y: 35, x: 20 }
+                        }
                         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                        style={{ transformOrigin: 'bottom right' }}
-                        className="w-[390px] max-w-[calc(100vw-2rem)] h-[min(570px,calc(100dvh-5rem))] rounded-2xl sm:rounded-3xl 
+                        style={isFullScreenRoute ? undefined : { transformOrigin: 'bottom right' }}
+                        className={
+                            isFullScreenRoute
+                                ? 'w-full h-full flex flex-col bg-[#fcfbf9] dark:bg-[#1a1f2c] overflow-hidden'
+                                : `w-[390px] max-w-[calc(100vw-2rem)] h-[min(570px,calc(100dvh-5rem))] rounded-2xl sm:rounded-3xl 
                                    shadow-2xl shadow-indigo-950/20 dark:shadow-black/70 
                                    border border-stone-200/90 dark:border-slate-800/80 overflow-hidden
-                                   flex flex-col bg-[#fcfbf9] dark:bg-[#1a1f2c]"
+                                   flex flex-col bg-[#fcfbf9] dark:bg-[#1a1f2c]`
+                        }
                     >
                         {/* Header: Đổi màu theo chế độ (AI: Tím/Indigo, Quản lý: Deep Navy & Blue) */}
                         <div
@@ -695,6 +734,17 @@ export default function AiChatBox() {
                             }`}
                         >
                             <div className="flex items-center gap-2 min-w-0">
+                                {isFullScreenRoute && (
+                                    <button
+                                        type="button"
+                                        onClick={handleBack}
+                                        aria-label="Quay lại trang trước"
+                                        title="Quay lại"
+                                        className="w-9 h-9 -ml-1 rounded-full hover:bg-white/20 active:bg-white/25 flex items-center justify-center text-white transition cursor-pointer shrink-0 active:scale-95"
+                                    >
+                                        <ArrowLeft size={20} />
+                                    </button>
+                                )}
                                 <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-full bg-white/15 backdrop-blur flex items-center justify-center shadow-inner ring-1 ring-white/20">
                                     {chatMode === 'manager' ? (
                                         <UserCheck size={17} className="text-amber-300" />
@@ -753,14 +803,16 @@ export default function AiChatBox() {
                                     </button>
                                 )}
 
-                                {/* DUY NHẤT nút Đóng (X): Bấm vào sẽ có hoạt ảnh thu nhỏ mượt mà */}
-                                <button
-                                    onClick={handleClose}
-                                    className="w-7 h-7 rounded-full hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition cursor-pointer active:scale-90"
-                                    title="Thu nhỏ / Đóng chat"
-                                >
-                                    <X size={17} />
-                                </button>
+                                {/* Nút Đóng (X) khi mở dạng popup nổi trên desktop */}
+                                {!isFullScreenRoute && (
+                                    <button
+                                        onClick={handleClose}
+                                        className="w-7 h-7 rounded-full hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition cursor-pointer active:scale-90"
+                                        title="Thu nhỏ / Đóng chat"
+                                    >
+                                        <X size={17} />
+                                    </button>
+                                )}
                             </div>
                         </div>
 
@@ -884,7 +936,13 @@ export default function AiChatBox() {
                             )}
 
                             {/* Input Area: Điểm nhấn màu ẩm thực Cam/Vàng nghệ khi bắt đầu gõ */}
-                            <div className="px-3.5 pb-3 pt-2.5 flex-shrink-0 border-t border-stone-200/80 dark:border-slate-800/80 bg-[#ffffff] dark:bg-[#181d2a]">
+                            <div
+                                className={`px-3.5 pt-2.5 flex-shrink-0 border-t border-stone-200/80 dark:border-slate-800/80 bg-[#ffffff] dark:bg-[#181d2a] ${
+                                    isFullScreenRoute
+                                        ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+                                        : 'pb-3'
+                                }`}
+                            >
                                 <div className="flex items-end gap-2 bg-stone-50 dark:bg-[#1f2537] rounded-2xl border border-stone-200 dark:border-slate-700/80 pl-3.5 pr-2 py-1.5 shadow-inner focus-within:border-orange-500/60 focus-within:ring-2 focus-within:ring-orange-500/20 transition-all">
                                     <textarea
                                         ref={inputRef}

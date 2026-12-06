@@ -48,6 +48,7 @@ function App() {
         '/admin',
         '/dashboard',
     ].some((path) => location.pathname.startsWith(path));
+    const isFullScreenChat = location.pathname === '/ai-chat';
 
     useEffect(() => {
         (async () => {
@@ -114,7 +115,7 @@ function App() {
     return (
         <GlobalProvider>
             <SupportChatProvider>
-                {!hideLayout && !dashBoardLayout && (
+                {!hideLayout && !dashBoardLayout && !isFullScreenChat && (
                     <>
                         <Header />
                         <main className="min-h-[80vh]">

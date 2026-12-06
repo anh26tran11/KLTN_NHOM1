@@ -68,6 +68,10 @@ const router = createBrowserRouter([
                 element: <SearchPage />,
             },
             {
+                path: 'ai-chat',
+                element: null,
+            },
+            {
                 path: 'booking',
                 element: (
                     <ProtectedRoute>
