@@ -60,6 +60,10 @@ function ChatBubble({ msg, onSelectProduct }) {
         !isUser && !isAdmin && Array.isArray(msg.sources)
             ? msg.sources.filter((s) => s && s.type === 'product' && s.name && s.url)
             : [];
+    const actionSources =
+        !isUser && !isAdmin && Array.isArray(msg.sources)
+            ? msg.sources.filter((s) => s && s.type === 'action' && s.label && s.url)
+            : [];
 
     // 1. Tin nhắn hệ thống (System Message)
     if (isSystem) {
@@ -179,6 +183,33 @@ function ChatBubble({ msg, onSelectProduct }) {
                                 <ChevronRight
                                     size={15}
                                     className="shrink-0 text-slate-400 group-hover:text-orange-500 group-hover:translate-x-0.5 transition-all"
+                                />
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {/* Nút hành động nhanh dẫn tới các trang sẵn có (/booking, /dashboard/my-orders, /login) */}
+                {actionSources.length > 0 && (
+                    <div className="w-full flex flex-col gap-1.5">
+                        {actionSources.map((act) => (
+                            <button
+                                key={act.id || act.url}
+                                type="button"
+                                onClick={() => onSelectProduct?.(act.url)}
+                                className="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-orange-500/10 to-amber-500/10 hover:from-orange-500/20 hover:to-amber-500/20 border border-orange-300/70 dark:border-orange-500/40 text-orange-800 dark:text-amber-200 transition-all cursor-pointer active:scale-[0.99] group"
+                            >
+                                <div className="min-w-0">
+                                    <p className="text-xs font-bold leading-snug truncate">{act.label}</p>
+                                    {act.sublabel && (
+                                        <p className="text-[10.5px] text-orange-700/80 dark:text-amber-300/80 truncate">
+                                            {act.sublabel}
+                                        </p>
+                                    )}
+                                </div>
+                                <ChevronRight
+                                    size={15}
+                                    className="shrink-0 text-orange-600 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform"
                                 />
                             </button>
                         ))}

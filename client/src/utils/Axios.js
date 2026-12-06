@@ -2,10 +2,13 @@ import axios from "axios";
 import SummaryApi, { baseURL } from "../common/SummaryApi";
 
 let isLoggingOut = false;
+// Deduplicates concurrent 401 refresh calls so parallel API requests share one refresh roundtrip
+let refreshPromise = null;
 
 // Hàm set flag từ bên ngoài
 export const setIsLoggingOut = (value) => {
     isLoggingOut = value;
+    if (value) refreshPromise = null;
 };
 
 // Tạo instance riêng
@@ -75,7 +78,12 @@ Axios.interceptors.response.use(
             try {
                 const refreshToken = localStorage.getItem("refreshToken");
                 if (refreshToken) {
-                    const newAccessToken = await refreshAccessToken(refreshToken);
+                    if (!refreshPromise) {
+                        refreshPromise = refreshAccessToken(refreshToken).finally(() => {
+                            refreshPromise = null;
+                        });
+                    }
+                    const newAccessToken = await refreshPromise;
                     if (newAccessToken) {
                         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
                         return Axios(originalRequest);

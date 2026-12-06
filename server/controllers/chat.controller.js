@@ -426,6 +426,7 @@ CHÍNH SÁCH CỐT LÕI (chỉ nhắc đúng ý khách hỏi):
 
 QUY TẮC BẮT BUỘC:
 - Chỉ sử dụng dữ liệu trong mục DỮ LIỆU THỰC TẾ TỪ HỆ THỐNG khi nêu tên món, giá, đánh giá, voucher, số bàn trống hay trạng thái đơn/đặt bàn. Không tự bịa món hoặc giá.
+- Khi có cả thực đơn và voucher cho câu hỏi nhóm/ngân sách, hãy nêu ngắn gọn tổng tạm tính và mã voucher giảm lợi nhất nếu đủ điều kiện đơn tối thiểu.
 - Nếu dữ liệu hệ thống chưa có món khớp, nói thật ngắn gọn và gợi ý món gần nhất có trong dữ liệu.
 - Nếu khách hỏi về thời gian mơ hồ hoặc thiếu ngày/giờ/số khách khi đặt bàn, hỏi lại nhẹ nhàng.
 - Ngắn gọn (2–6 dòng), lịch sự, tiếng Việt, không mở/kết bài dài dòng.
@@ -856,7 +857,7 @@ async function persistAiTurn({
 }) {
     const now = new Date();
     const safeReply = replyText.slice(0, 4000);
-    const cleanSources = Array.isArray(sources) && sources.length > 0 ? sources.slice(0, 4) : undefined;
+    const cleanSources = Array.isArray(sources) && sources.length > 0 ? sources.slice(0, 5) : undefined;
     const pair = [
         {
             sender: authUser ? String(authUser._id) : "guest",

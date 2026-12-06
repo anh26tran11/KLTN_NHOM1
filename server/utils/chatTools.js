@@ -132,12 +132,19 @@ export function planChatTools(text, { hasUser = false } = {}) {
     else if (asksMostExpensive) priceMode = "price_desc";
 
     const maxPrice = parsePriceCeiling(norm);
+    const asksGroupOrBudgetCombo =
+        Boolean(maxPrice) ||
+        /\b(ngan\s+sach|combo|nhom\s+\d+|di\s+\d+\s+nguoi|cho\s+\d+\s+nguoi|gia\s+dinh|tiec)\b/.test(norm);
 
     if (needsMyStatus) tools.push("my_status_lookup");
     if (needsTableAvailability && !needsMyStatus) tools.push("table_availability");
     if (needsVoucher) tools.push("voucher_lookup");
     if (needsMenu && !(needsTableAvailability && !/\b(mon|thuc\s+don|menu|an\s+gi|do\s+uong|gia|bao\s+nhieu|goi\s+y|tu\s+van|combo|ngon)\b/.test(norm))) {
         tools.push("menu_lookup");
+        // Attach live vouchers for group/budget meal advice so AI can calculate the best discount automatically
+        if (asksGroupOrBudgetCombo && !tools.includes("voucher_lookup")) {
+            tools.push("voucher_lookup");
+        }
     }
 
     // Default lightweight menu context when intent isn't covered by policy/clock/other tools
@@ -612,21 +619,59 @@ export async function runChatTools(plan, text, { user = null, history = [], now 
 }
 
 export function extractProductSources(toolResults = {}) {
+    const sources = [];
     const products = toolResults?.menu?.products;
-    if (!Array.isArray(products) || products.length === 0) return [];
-    return products.slice(0, 4).map((p) => ({
-        type: "product",
-        id: p.id,
-        name: p.name,
-        category: p.category,
-        price: p.price,
-        finalPrice: p.finalPrice,
-        discount: p.discount,
-        image: p.image,
-        averageRating: p.averageRating,
-        reviewCount: p.reviewCount,
-        url: p.url,
-    }));
+    if (Array.isArray(products) && products.length > 0) {
+        products.slice(0, 4).forEach((p) => {
+            sources.push({
+                type: "product",
+                id: p.id,
+                name: p.name,
+                category: p.category,
+                price: p.price,
+                finalPrice: p.finalPrice,
+                discount: p.discount,
+                image: p.image,
+                averageRating: p.averageRating,
+                reviewCount: p.reviewCount,
+                url: p.url,
+            });
+        });
+    }
+
+    // Compact quick-action CTA linking directly to existing RestoHub pages
+    if (toolResults?.tableAvailability && toolResults.tableAvailability.mode !== "over_limit") {
+        const ta = toolResults.tableAvailability;
+        if (ta.mode === "summary" || (ta.mode === "slot_checked" && ta.availableCount > 0)) {
+            sources.push({
+                type: "action",
+                id: "action-booking",
+                label: "Đặt bàn ngay",
+                sublabel: "Chọn bàn & giữ chỗ nhanh qua SePay",
+                url: "/booking",
+            });
+        }
+    } else if (toolResults?.myStatus) {
+        if (toolResults.myStatus.authenticated) {
+            sources.push({
+                type: "action",
+                id: "action-my-orders",
+                label: "Xem đơn món & tiến độ",
+                sublabel: "Theo dõi trạng thái chế biến trực tiếp",
+                url: "/dashboard/my-orders",
+            });
+        } else {
+            sources.push({
+                type: "action",
+                id: "action-login",
+                label: "Đăng nhập tài khoản",
+                sublabel: "Để xem lịch đặt bàn và đơn món của bạn",
+                url: "/login",
+            });
+        }
+    }
+
+    return sources;
 }
 
 export function formatLiveToolContext(toolResults = {}) {

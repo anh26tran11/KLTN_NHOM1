@@ -26,6 +26,35 @@ import {
     isRestaurantStaff,
 } from './utils/routePermissions';
 
+const ROUTE_TITLE_RULES = [
+    { match: (p) => p === '/', title: 'Trang chủ' },
+    { match: (p) => p.startsWith('/search'), title: 'Tìm kiếm món ăn' },
+    { match: (p) => p.startsWith('/products') || p.startsWith('/product/'), title: 'Thực đơn' },
+    { match: (p) => p.startsWith('/booking'), title: 'Đặt bàn trước' },
+    { match: (p) => p === '/ai-chat', title: 'Trợ lý AI' },
+    { match: (p) => p.startsWith('/cart'), title: 'Giỏ hàng' },
+    { match: (p) => p.startsWith('/checkout') || p.startsWith('/payment/'), title: 'Thanh toán' },
+    { match: (p) => p.startsWith('/login'), title: 'Đăng nhập' },
+    { match: (p) => p.startsWith('/register'), title: 'Đăng ký' },
+    { match: (p) => p.startsWith('/dashboard/report'), title: 'Báo cáo & Thống kê' },
+    { match: (p) => p.startsWith('/dashboard/kitchen'), title: 'Màn hình bếp' },
+    { match: (p) => p.startsWith('/dashboard/table-orders'), title: 'Gọi món tại bàn' },
+    { match: (p) => p.startsWith('/dashboard/booking'), title: 'Quản lý đặt bàn' },
+    { match: (p) => p.startsWith('/dashboard/bill'), title: 'Quản lý hóa đơn' },
+    { match: (p) => p.startsWith('/dashboard/category'), title: 'Quản lý danh mục' },
+    { match: (p) => p.startsWith('/dashboard/subcategory'), title: 'Danh mục phụ' },
+    { match: (p) => p.startsWith('/dashboard/product'), title: 'Quản lý món ăn' },
+    { match: (p) => p.startsWith('/dashboard/table'), title: 'Quản lý bàn' },
+    { match: (p) => p.startsWith('/dashboard/voucher'), title: 'Quản lý voucher' },
+    { match: (p) => p.startsWith('/dashboard/employee'), title: 'Quản lý nhân sự' },
+    { match: (p) => p.startsWith('/dashboard/user-management'), title: 'Quản lý khách hàng' },
+    { match: (p) => p.startsWith('/dashboard/review-management'), title: 'Quản lý đánh giá' },
+    { match: (p) => p.startsWith('/dashboard/support-chat'), title: 'Hỗ trợ trực tuyến' },
+    { match: (p) => p.startsWith('/dashboard/notification'), title: 'Thông báo' },
+    { match: (p) => p.startsWith('/dashboard/my-orders'), title: 'Đơn món & Tiến độ' },
+    { match: (p) => p.startsWith('/dashboard/profile'), title: 'Tài khoản' },
+];
+
 function App() {
     const dispatch = useDispatch();
     const user = useSelector((state) => state.user);
@@ -49,6 +78,13 @@ function App() {
         '/dashboard',
     ].some((path) => location.pathname.startsWith(path));
     const isFullScreenChat = location.pathname === '/ai-chat';
+
+    // Tự động cuộn lên đầu trang & cập nhật tiêu đề tab trình duyệt khi chuyển route
+    useEffect(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+        const matched = ROUTE_TITLE_RULES.find((rule) => rule.match(location.pathname));
+        document.title = matched ? `${matched.title} · RestoHub` : 'RestoHub Restaurant';
+    }, [location.pathname]);
 
     useEffect(() => {
         (async () => {

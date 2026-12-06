@@ -454,7 +454,7 @@ export function registerSupportChatSocket(io) {
                     const safeReply = aiResult.text.slice(0, 4000);
                     const cleanSources =
                         Array.isArray(aiResult.sources) && aiResult.sources.length > 0
-                            ? aiResult.sources.slice(0, 4)
+                            ? aiResult.sources.slice(0, 5)
                             : undefined;
                     const aiNow = new Date();
 
