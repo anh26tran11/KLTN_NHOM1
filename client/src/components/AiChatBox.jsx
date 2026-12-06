@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getSocket } from '../utils/socket';
@@ -192,6 +192,9 @@ export default function AiChatBox() {
     const activeJoinKeyRef = useRef(null);
     const pendingMessagesRef = useRef([]);
     const messagesEndRef = useRef(null);
+    const messagesContainerRef = useRef(null);
+    const prevIsOpenRef = useRef(false);
+    const instantScrollNextRef = useRef(false);
     const inputRef = useRef(null);
     const quickPromptsRef = useRef(null);
     const socketRef = useRef(null);
@@ -229,15 +232,29 @@ export default function AiChatBox() {
         }
     };
 
-    const scrollToBottom = useCallback(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, []);
+    // Mở khung chat hoặc vừa tải lịch sử: nhảy thẳng xuống tin mới nhất trước khi paint (không cuộn hoa mắt);
+    // chỉ cuộn mượt khi đang mở sẵn và có tin nhắn / trạng thái đang nhập mới.
+    useLayoutEffect(() => {
+        const wasOpen = prevIsOpenRef.current;
+        prevIsOpenRef.current = isOpen;
+        if (!isOpen) return;
 
-    useEffect(() => {
-        if (isOpen) {
-            scrollToBottom();
+        const container = messagesContainerRef.current;
+        const shouldJumpInstantly = !wasOpen || instantScrollNextRef.current;
+        instantScrollNextRef.current = false;
+
+        if (container) {
+            if (shouldJumpInstantly) {
+                container.scrollTop = container.scrollHeight;
+            } else {
+                container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+            }
+            return;
         }
-    }, [messages, loading, adminTyping, isOpen, scrollToBottom]);
+        messagesEndRef.current?.scrollIntoView({
+            behavior: shouldJumpInstantly ? 'auto' : 'smooth',
+        });
+    }, [messages, loading, adminTyping, isOpen]);
 
     useEffect(() => {
         if (isOpen) {
@@ -328,6 +345,7 @@ export default function AiChatBox() {
                     localStorage.setItem(GUEST_TOKEN_KEY, clientToken);
                 }
                 if (history && history.length > 0) {
+                    instantScrollNextRef.current = true;
                     setMessages(history);
                     const lastAdmin = [...history]
                         .reverse()
@@ -732,7 +750,10 @@ export default function AiChatBox() {
                         {/* Main Chat Body */}
                         <div className="flex-1 flex flex-col min-h-0">
                             {/* Messages Container (Nền Charcoal/Slate mềm mại, không chói) */}
-                            <div className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-2 scroll-smooth bg-[#f8f7f4] dark:bg-[#141824]">
+                            <div
+                                ref={messagesContainerRef}
+                                className="flex-1 overflow-y-auto px-3.5 pt-3.5 pb-2 bg-[#f8f7f4] dark:bg-[#141824]"
+                            >
                                 {messages.map((msg, i) => (
                                     <ChatBubble
                                         key={msg._id || i}
