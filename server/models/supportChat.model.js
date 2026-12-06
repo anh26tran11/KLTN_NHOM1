@@ -6,6 +6,7 @@ const messageSchema = new mongoose.Schema(
         senderName: { type: String, required: true, maxlength: 120 },
         senderRole: { type: String, enum: ["customer", "admin", "ai", "system"], required: true },
         text: { type: String, required: true, maxlength: 4000 },
+        sources: { type: [mongoose.Schema.Types.Mixed], default: undefined },
     },
     { timestamps: true }
 );

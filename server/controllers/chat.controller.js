@@ -15,6 +15,14 @@ import {
     handleControllerError,
 } from "../utils/validation.js";
 import { moderateChatMessage } from "../utils/contentModeration.js";
+import {
+    checkSecurityGuardrail,
+    planChatTools,
+    runChatTools,
+    extractProductSources,
+    formatLiveToolContext,
+    buildToolFallbackAnswer,
+} from "../utils/chatTools.js";
 
 const RESTAURANT_OPEN_MINUTES = 8 * 60; // 08:00 (khớp booking.controller.js)
 const RESTAURANT_CLOSE_MINUTES = 22 * 60; // 22:00
@@ -111,7 +119,7 @@ function formatDurationVN(totalMinutes) {
     return `${m} phút`;
 }
 
-function buildDynamicSystemPrompt(now = new Date()) {
+function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "") {
     const ctx = getVietnamTimeContext(now);
     const calendarLines = ctx.next7Days
         .map((d) => {
@@ -121,34 +129,27 @@ function buildDynamicSystemPrompt(now = new Date()) {
                     : d.offsetDays === 1
                         ? " (Ngày mai)"
                         : d.offsetDays === 2
-                            ? " (Ngày kia / ngày mốt)"
+                            ? " (Ngày kia)"
                             : "";
             return `  + ${d.weekday}, ${d.dateFormatted}${tag}`;
         })
         .join("\n");
 
     const openLine = ctx.isOpen
-        ? `ĐANG MỞ CỬA (còn ${formatDurationVN(ctx.minutesUntilClose)} nữa đến giờ đóng cửa ${ctx.closeTimeStr})`
-        : `HIỆN ĐÃ ĐÓNG CỬA (mở cửa lại lúc ${ctx.openTimeStr}${ctx.nowMinutesVN >= RESTAURANT_CLOSE_MINUTES ? ` ngày mai ${ctx.tomorrow.dateFormatted}` : ` hôm nay ${ctx.today.dateFormatted}`})`;
+        ? `ĐANG MỞ CỬA (còn ${formatDurationVN(ctx.minutesUntilClose)} đến ${ctx.closeTimeStr})`
+        : `ĐÃ ĐÓNG CỬA (mở lại ${ctx.openTimeStr}${ctx.nowMinutesVN >= RESTAURANT_CLOSE_MINUTES ? ` ngày mai ${ctx.tomorrow.dateFormatted}` : ` hôm nay ${ctx.today.dateFormatted}`})`;
+
+    const liveSection = liveToolContext
+        ? `\n\nDỮ LIỆU THỰC TẾ TỪ HỆ THỐNG (BẮT BUỘC CHỈ DÙNG DỮ LIỆU NÀY, KHÔNG TỰ BỊA):\n${liveToolContext}`
+        : "";
 
     return `${SYSTEM_PROMPT}
 
-8. THÔNG TIN THỜI GIAN THỰC TỪ HỆ THỐNG (Múi giờ Việt Nam: Asia/Ho_Chi_Minh, UTC+7):
-- Thời gian hiện tại: ${ctx.timeFormatted} (${ctx.period}), ${ctx.today.weekday}, ngày ${ctx.today.dateFormatted}.
-- Hôm qua: ${ctx.yesterday.weekday}, ngày ${ctx.yesterday.dateFormatted}.
-- Ngày mai: ${ctx.tomorrow.weekday}, ngày ${ctx.tomorrow.dateFormatted}.
-- Ngày kia (ngày mốt): ${ctx.dayAfterTomorrow.weekday}, ngày ${ctx.dayAfterTomorrow.dateFormatted}.
-- Lịch 7 ngày tới:
+THỜI GIAN THỰC (UTC+7):
+- Hiện tại: ${ctx.timeFormatted} (${ctx.period}), ${ctx.today.weekday} ${ctx.today.dateFormatted} | Trạng thái: ${openLine}.
+- Lịch 7 ngày:
 ${calendarLines}
-- Giờ hoạt động của nhà hàng: ${ctx.openTimeStr} – ${ctx.closeTimeStr} hàng ngày.
-- Trạng thái hiện tại của nhà hàng: ${openLine}.
-- Khung giờ đặt bàn trực tuyến chuẩn: Ca trưa ${ctx.lunchWindowStr} và Ca tối ${ctx.dinnerWindowStr} (mỗi 30 phút).
-
-QUY TẮC XỬ LÝ NGÀY GIỜ (BẮT BUỘC):
-- LUÔN lấy ngày/giờ/thứ ở mục 8 làm chuẩn, TUYỆT ĐỐI KHÔNG tự suy đoán hay bịa ngày giờ hoặc giờ mở cửa khác.
-- Phân biệt rõ 3 khái niệm: (1) Thời gian hiện tại, (2) Thời gian hoạt động của nhà hàng, (3) Thời gian khách muốn đặt bàn.
-- Khi khách nói tự nhiên (ví dụ "7 giờ tối mai"), phải quy đổi chính xác sang giờ 24h và ngày cụ thể (ví dụ 19:00, ${ctx.tomorrow.weekday} ${ctx.tomorrow.dateFormatted}).
-- Nếu thiếu thông tin hoặc mơ hồ (ví dụ khách chỉ nói "7 giờ" không rõ sáng/tối, hoặc thiếu ngày, thiếu giờ, thiếu số lượng khách), PHẢI hỏi lại nhẹ nhàng thay vì tự suy đoán.`;
+- Giờ mở cửa: ${ctx.openTimeStr}–${ctx.closeTimeStr} | Đặt bàn trực tuyến: Ca trưa ${ctx.lunchWindowStr}, Ca tối ${ctx.dinnerWindowStr}.${liveSection}`;
 }
 
 function hasTimeOrScheduleIntent(text) {
@@ -277,12 +278,12 @@ export function answerDirectDateTimeQuery(text, now = new Date()) {
     const lower = clean.toLowerCase();
     const ctx = getVietnamTimeContext(now);
 
-    // Let Gemini (with injected real-time context) handle compound queries asking for food/menu/voucher advice
-    const asksOtherTopic =
-        /(gợi ý|goi y|tư vấn|tu van|món chay|mon chay|món ăn|mon an|thực đơn|thuc don|menu|ăn gì|an gi|voucher|khuyến mãi|giảm giá|dị ứng|giá bao nhiêu|kỷ niệm|sinh nhật|thanh toán|sepay|mang về|giao hàng)/i.test(
+    // Let live DB lookup + Gemini handle menu, voucher, table availability, and personal order queries
+    const asksLiveData =
+        /(gợi ý|goi y|tư vấn|tu van|món chay|mon chay|món ăn|mon an|thực đơn|thuc don|menu|ăn gì|an gi|voucher|khuyến mãi|giảm giá|dị ứng|giá bao nhiêu|kỷ niệm|sinh nhật|thanh toán|sepay|mang về|giao hàng|còn bàn|con ban|bàn trống|ban trong|chỗ trống|cho trong|đơn của tôi|don cua toi|lịch đặt bàn|lich dat ban|trạng thái|trang thai)/i.test(
             lower
         );
-    if (asksOtherTopic) return null;
+    if (asksLiveData) return null;
 
     const isBookingIntent = /(đặt bàn|dat ban|giữ bàn|giu ban|giữ chỗ|giu cho|booking|book bàn|book ban)/i.test(lower);
 
@@ -407,9 +408,9 @@ export function answerDirectDateTimeQuery(text, now = new Date()) {
     return null;
 }
 
+// Dropped gemini-2.5-flash-lite because SDK endpoint returns 404
 const MODEL_FALLBACK_CHAIN = [
     "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
     "gemini-flash-latest",
     "gemini-flash-lite-latest",
     "gemini-2.0-flash",
@@ -417,92 +418,43 @@ const MODEL_FALLBACK_CHAIN = [
 
 const SYSTEM_PROMPT = `Bạn là trợ lý AI của RestoHub (nhà hàng phục vụ tại chỗ — Dine-in).
 
-KIẾN THỨC HỆ THỐNG (chỉ trích dẫn đúng phần liên quan đến câu hỏi):
-1. Đặt bàn trước: Vào mục "Đặt bàn trước", chọn ngày giờ, số khách (tối đa 10 người/lần; trên 10 người liên hệ hotline hoặc Quản lý), chọn bàn và đặt cọc qua SePay (VietQR). Chỉ nhận đặt giữ bàn, KHÔNG nhận gọi món trước.
-2. Dùng bữa & gọi món: CHỈ phục vụ tại chỗ (Dine-in); KHÔNG giao hàng, KHÔNG mang về, KHÔNG quét QR tại bàn. Đến quán nhân viên ghi món hoặc tạo đơn trực tiếp cho bàn.
-3. Theo dõi tiến độ món: Mục "Tài khoản → Đơn món & Tiến độ món" (Chờ chế biến, Bếp đang nấu, Món đã nấu xong, Đã phục vụ).
-4. Thanh toán: Tiền mặt tại quầy hoặc chuyển khoản SePay (VietQR).
-5. Ưu đãi & Voucher: Áp dụng mã giảm giá tại bước thanh toán.
-6. Thực đơn (KHÔNG tự bịa món ngoài danh sách):
-   - Khai vị: Soup Hải Sản Tóc Tiên, Salad Ức Gà Áp Chảo, Gỏi Cuốn Tôm Thịt, Salad rau củ mè rang.
-   - Lẩu: Lẩu Thái Hải Sản Thập Cẩm (chua cay, size M: 2–3 người, size L: 4–6 người), Lẩu Nấm Thanh Đạm (thuần chay).
-   - Nướng & chế biến: Bò Nướng Tảng Sốt Tiêu Đen, Gà Nướng Mật Ong Rừng, Sườn Heo Nướng BBQ.
-   - Cơm & Mì: Cơm Chiên Hải Sản Hoàng Kim, Mì Xào Bò Rau Cải Giòn.
-   - Đồ uống & Tráng miệng: Trà Đào Cam Sả, Nước Ép Trái Cây Tươi, Bánh Tiramisu, Bánh Mousse Dâu Tây, Kem Ý Gelato.
-   - Gợi ý theo nhu cầu (CHỈ dùng khi khách hỏi tư vấn theo số người / ăn chay):
-     + 2 người: 1 khai vị + 1 món chính (mì/cơm hoặc lẩu M) + 2 đồ uống + 1 tráng miệng.
-     + 4–6 người: 1–2 khai vị + Lẩu Thái L + 1 món nướng + cơm/mì + đồ uống.
-     + Chay/healthy: Lẩu Nấm Thanh Đạm, Gỏi cuốn chay, Salad rau củ mè rang, nước ép tươi.
-     + Khi tư vấn chi tiết, hỏi thêm về dị ứng (hải sản, gluten, đậu phộng).
-7. Chuyển Quản lý: Nút "Kết nối với Quản lý" trên đầu khung chat.
+CHÍNH SÁCH CỐT LÕI (chỉ nhắc đúng ý khách hỏi):
+1. Đặt bàn trước: Vào mục "Đặt bàn trước", chọn ngày giờ, số khách (tối đa 10 người/lần; trên 10 người bấm "Kết nối với Quản lý"), chọn bàn và cọc qua SePay (VietQR). Không nhận gọi món trước.
+2. Dùng bữa: Chỉ phục vụ tại chỗ (Dine-in), không giao hàng, không mang về, không quét QR tại bàn.
+3. Thanh toán: Tiền mặt tại quầy hoặc SePay (VietQR); áp dụng mã voucher tại bước thanh toán.
+4. Theo dõi món: Mục "Tài khoản → Đơn món & Tiến độ món".
 
-NGUYÊN TẮC TRẢ LỜI (BẮT BUỘC):
-- Ngắn gọn, đúng trọng tâm câu hỏi (ưu tiên 2–5 dòng), đi thẳng vào ý chính, lịch sự, thân thiện, bằng tiếng Việt.
-- KHÔNG mở đầu/kết bài dài dòng, KHÔNG mô tả sáo rỗng ("thực đơn phong phú", "vàng óng thơm mềm"...).
-- CHỈ trả lời đúng phần khách hỏi:
-  + KHÔNG tự chèn lưu ý chỉ phục vụ tại chỗ / không giao hàng / không mang về / không gọi món trước, trừ khi khách hỏi về đặt bàn, gọi món, giao hàng hoặc mang về.
-  + KHÔNG nhắc nút "Kết nối với Quản lý", trừ khi khách khiếu nại, cần gặp người thật, đi đoàn > 10 người, hoặc vấn đề AI không xử lý được.
-  + KHÔNG tự gợi ý combo hay mời đặt bàn dài dòng khi khách chỉ hỏi tên món/thông tin cụ thể; tối đa 1 câu hỏi ngắn ở cuối nếu thật sự cần.
-- TUYỆT ĐỐI KHÔNG dùng ký tự * hoặc ** dưới mọi hình thức.
-- Dùng tối đa 1 emoji gọn ở đầu mỗi dòng (không lặp 2 emoji cho cùng 1 món).
+QUY TẮC BẮT BUỘC:
+- Chỉ sử dụng dữ liệu trong mục DỮ LIỆU THỰC TẾ TỪ HỆ THỐNG khi nêu tên món, giá, đánh giá, voucher, số bàn trống hay trạng thái đơn/đặt bàn. Không tự bịa món hoặc giá.
+- Nếu dữ liệu hệ thống chưa có món khớp, nói thật ngắn gọn và gợi ý món gần nhất có trong dữ liệu.
+- Nếu khách hỏi về thời gian mơ hồ hoặc thiếu ngày/giờ/số khách khi đặt bàn, hỏi lại nhẹ nhàng.
+- Ngắn gọn (2–6 dòng), lịch sự, tiếng Việt, không mở/kết bài dài dòng.
+- Không thêm mục "Nguồn dữ liệu" (giao diện tự hiển thị thẻ món ăn).
+- Tuyệt đối không dùng ký tự * hoặc ** dưới mọi hình thức; dùng tối đa 1 emoji gọn đầu mỗi dòng.`;
 
-VÍ DỤ MẪU:
-Khách: "Có món nào làm từ thịt gà không?"
-Trả lời:
-Hiện RestoHub có 2 món từ thịt gà ạ:
-🥗 Salad Ức Gà Áp Chảo (khai vị)
-🍗 Gà Nướng Mật Ong Rừng (món chính)
-
-Bạn muốn mình gợi ý thêm món ăn kèm không?`;
-
-// ─── Local FAQ — trả lời ngay không tốn quota ──────────────────────────────
+// ─── Local FAQ — chỉ giữ chính sách tĩnh (món ăn, voucher, đơn hàng, bàn trống đi qua Live MongoDB Lookup)
 const FAQ = [
     {
-        keywords: ["đặt bàn", "dat ban", "booking", "giữ chỗ"],
-        answer: "Để đặt bàn trước tại RestoHub:\n1. 📅 Chọn mục Đặt bàn trước trên thanh menu.\n2. 👥 Chọn thời gian, số lượng khách (tối đa 10 người), bàn và điền thông tin cá nhân.\n3. ⚖️ Để đảm bảo công bằng và chất lượng phục vụ tốt nhất, nhà hàng chỉ nhận đặt bàn trước, không nhận gọi món trước (bạn sẽ gọi món trực tiếp khi đến nhà hàng).\n4. 💳 Tiến hành đặt cọc qua Thanh toán trực tuyến SePay (VietQR) để hoàn tất giữ chỗ!"
+        id: "booking_how",
+        keywords: ["cách đặt bàn", "cach dat ban", "làm sao đặt bàn", "lam sao dat ban", "làm sao để đặt bàn", "lam sao de dat ban", "hướng dẫn đặt bàn", "huong dan dat ban"],
+        answer: "Để đặt bàn trước tại RestoHub:\n1. 📅 Chọn mục Đặt bàn trước trên thanh menu.\n2. 👥 Chọn ngày, khung giờ (Ca trưa 10:00–13:30 · Ca tối 17:00–21:30), số khách (tối đa 10 người) và chọn bàn.\n3. 💳 Thanh toán tiền cọc qua SePay (VietQR) để xác nhận giữ chỗ.\n💡 Lưu ý: RestoHub chỉ nhận đặt giữ bàn và phục vụ tại chỗ (gọi món trực tiếp khi đến nhà hàng)."
     },
     {
-        keywords: ["gọi món", "order", "goi mon", "đặt món", "tại bàn"],
-        answer: "Tại RestoHub, chúng tôi hân hạnh phục vụ thực khách dùng bữa trực tiếp tại quán (Dine-in). Khi đến nhà hàng, nhân viên phục vụ sẽ hướng dẫn bạn vào bàn và ghi nhận món ăn hoặc bạn đặt món trực tiếp trên tài khoản cho bàn đang ngồi. Nhà hàng không áp dụng quét mã QR tại bàn."
+        keywords: ["gọi món", "goi mon", "quét qr tại bàn", "quet qr tai ban"],
+        answer: "Tại RestoHub, chúng tôi phục vụ thực khách dùng bữa trực tiếp tại quán (Dine-in). Khi đến nhà hàng, nhân viên sẽ hướng dẫn bạn vào bàn và ghi món trực tiếp (nhà hàng không áp dụng quét mã QR gọi món tại bàn)."
     },
     {
         keywords: ["mang về", "takeaway", "giao hàng", "delivery", "ship"],
-        answer: "RestoHub là nhà hàng phục vụ trải nghiệm ẩm thực trực tiếp tại chỗ (Dine-in). Nhà hàng hiện không hỗ trợ dịch vụ đặt món mang về (Takeaway) hoặc giao hàng tận nơi (Delivery). Kính mời quý khách ghé thăm nhà hàng để thưởng thức trọn vẹn hương vị món ăn tươi nóng!"
-    },
-    {
-        keywords: ["tiến độ", "theo dõi món", "món đã gọi", "nấu xong", "chế biến"],
-        answer: "Bạn có thể dễ dàng theo dõi tiến độ món đã gọi (Chờ chế biến ⏳, Bếp đang nấu 🔥, Món đã nấu xong ✅, Đã phục vụ 🍽️) trực tiếp tại mục Tài khoản → Đơn món & Tiến độ món nhé!"
+        answer: "RestoHub là nhà hàng phục vụ ẩm thực trực tiếp tại chỗ (Dine-in), hiện chưa hỗ trợ đặt món mang về (Takeaway) hoặc giao hàng tận nơi (Delivery). Rất hân hạnh được đón tiếp bạn tại nhà hàng!"
     },
     {
         keywords: ["thanh toán", "thanh toan", "chuyển khoản", "sepay", "tiền mặt", "vietqr"],
-        answer: "RestoHub hỗ trợ 2 phương thức thanh toán thuận tiện:\n1. 💵 Thanh toán tiền mặt: Trực tiếp tại quầy thu ngân của nhà hàng.\n2. 💳 Thanh toán trực tuyến (SePay): Quét mã VietQR chuyển khoản ngân hàng tự động, xác nhận tức thì."
+        answer: "RestoHub hỗ trợ 2 phương thức thanh toán:\n1. 💵 Tiền mặt trực tiếp tại quầy thu ngân.\n2. 💳 Chuyển khoản SePay (VietQR): quét mã QR tự động xác nhận tức thì."
     },
     {
-        id: "menu",
-        keywords: ["menu", "thực đơn", "món ăn", "ăn gì", "đồ uống"],
-        answer: "RestoHub cung cấp thực đơn phong phú gồm các món khai vị, món chính đặc sắc, tráng miệng và đồ uống hảo hạng. Bạn có thể xem thực đơn chi tiết kèm hình ảnh và giá cả trực tiếp trên trang chủ hoặc mục Thực đơn của chúng tôi!"
-    },
-    {
-        keywords: ["voucher", "mã giảm giá", "khuyến mãi", "coupon", "ưu đãi"],
-        answer: "RestoHub thường xuyên có các mã voucher giảm giá cực kỳ hấp dẫn! 🎁 Bạn có thể chọn và áp dụng các mã giảm giá này tại bước thanh toán để nhận ưu đãi."
-    },
-    {
-        keywords: ["đơn hàng", "lịch sử", "theo dõi", "my orders"],
-        answer: "Để kiểm tra trạng thái đặt bàn hoặc đơn món đã gọi, bạn hãy truy cập vào mục Tài khoản → Đơn món & Tiến độ món để xem chi tiết nhé."
-    },
-    {
-        keywords: ["liên hệ", "hỗ trợ", "hotline", "email", "giúp đỡ"],
-        answer: "Nếu cần hỗ trợ gấp, bạn vui lòng liên hệ RestoHub qua:\n📧 Email: support@restohub.vn\n⏰ Thời gian hoạt động: 8:00 - 22:00 hàng ngày\nChúng tôi rất hân hạnh được phục vụ bạn! 😊"
+        keywords: ["liên hệ", "hotline", "email nhà hàng", "số điện thoại nhà hàng"],
+        answer: "Bạn có thể liên hệ RestoHub qua:\n📧 Email: support@restohub.vn\n⏰ Giờ hoạt động: 08:00 – 22:00 hàng ngày\nHoặc nhấn nút Kết nối với Quản lý ngay trên đầu khung chat để trao đổi trực tiếp!"
     }
-];
-
-const SPECIFIC_MENU_QUERY_PHRASES = [
-    "gà", "ga", "bò", "bo", "heo", "sườn", "suon", "hải sản", "hai san",
-    "tôm", "tom", "cá", "ca", "lẩu", "lau", "nướng", "nuong",
-    "salad", "soup", "cơm", "com", "mì", "mi", "chay", "kiêng", "kieng",
-    "cay", "dị ứng", "di ung", "người", "nguoi", "trẻ em", "tre em",
-    "giá", "gia", "bao nhiêu", "bao nhieu", "gợi ý", "goi y",
-    "tư vấn", "tu van", "đặc sản", "dac san", "làm từ", "lam tu", "ngon",
 ];
 
 function normalizeForFAQ(message) {
@@ -522,22 +474,24 @@ export function checkFAQ(message) {
         return null;
     }
 
+    // Never intercept live-data questions (menu, vouchers, personal status, table availability)
+    // Use Unicode letter boundaries so "giao hàng" doesn't match "gia"
+    if (/(?<![\p{L}])(?:còn bàn|con ban|bàn trống|ban trong|voucher|giảm giá|giam gia|khuyến mãi|khuyen mai|của tôi|cua toi|gần nhất|gan nhat|món|mon|thực đơn|thuc don|menu|giá|gia)(?![\p{L}])/iu.test(lower)) {
+        return null;
+    }
+
     const normalized = normalizeForFAQ(lower);
     if (!normalized) return null;
 
     const words = normalized.split(" ");
-    if (words.length > 12) {
+    if (words.length > 14) {
         return null;
     }
 
     const padded = ` ${normalized} `;
     const hasPhrase = (phrase) => padded.includes(` ${phrase} `);
-    const isSpecificMenuQuery = SPECIFIC_MENU_QUERY_PHRASES.some(hasPhrase);
 
     for (const item of FAQ) {
-        if (item.id === "menu" && isSpecificMenuQuery) {
-            continue;
-        }
         const matched = item.keywords.some((kw) => hasPhrase(normalizeForFAQ(kw)));
         if (matched) return item.answer;
     }
@@ -602,7 +556,7 @@ export async function resolveOptionalRequestUser(req) {
 }
 
 // ─── Lazy Gemini client & timeout helper ────────────────────────────────────
-const AI_REQUEST_TIMEOUT_MS = 15_000;
+const AI_REQUEST_TIMEOUT_MS = 12_000;
 let cachedGenAI = null;
 
 function getGenAIClient() {
@@ -699,21 +653,30 @@ export function removeMarkdownAsterisks(text) {
         .replace(/\*/g, "");
 }
 
-async function sendWithModelFallback(message, formattedHistory, now = new Date()) {
+async function sendWithModelFallback(message, formattedHistory, now = new Date(), liveToolContext = "") {
     let lastError;
     const genAI = getGenAIClient();
-    const dynamicPrompt = buildDynamicSystemPrompt(now);
+    const dynamicPrompt = buildDynamicSystemPrompt(now, liveToolContext);
     for (const modelName of MODEL_FALLBACK_CHAIN) {
         try {
             const model = genAI.getGenerativeModel({
                 model: modelName,
                 systemInstruction: dynamicPrompt,
-                generationConfig: { maxOutputTokens: 512 },
+                generationConfig: { maxOutputTokens: 512, temperature: 0.35 },
             });
             const chat = model.startChat({ history: formattedHistory });
             const result = await withTimeout(chat.sendMessage(message), AI_REQUEST_TIMEOUT_MS);
+            const usage = result.response.usageMetadata || {};
             console.log(`[Chat] Served by: ${modelName}`);
-            return result.response.text();
+            return {
+                text: result.response.text(),
+                model: modelName,
+                usage: {
+                    promptTokens: usage.promptTokenCount || 0,
+                    outputTokens: usage.candidatesTokenCount || 0,
+                    totalTokens: usage.totalTokenCount || 0,
+                },
+            };
         } catch (error) {
             lastError = error;
             if (shouldSkipError(error)) {
@@ -727,29 +690,158 @@ async function sendWithModelFallback(message, formattedHistory, now = new Date()
 }
 
 /**
- * Tạo câu trả lời AI từ message và history (dùng chung cho socket và REST)
+ * Pipeline lai 2 tầng nhẹ (chỉ 1 lượt LLM):
+ * Tầng 0 (0ms, 0 quota): Guardrail bảo mật -> Đồng hồ VN UTC+7 -> FAQ chính sách tĩnh
+ * Tầng 1 (~20ms, 0 LLM): Intent Router -> Live MongoDB Lookup (Menu/Voucher/Bàn trống/Đơn cá nhân)
+ * Tầng 2 (1 lượt LLM): Gemini tổng hợp từ dữ liệu live + Product Cards + Smart Fallback khi 429/503
  */
-export async function generateAiReply(message, history = [], now = new Date()) {
-    const text = message.trim();
+export async function generateAiReplyDetailed(message, history = [], options = {}) {
+    const { now = new Date(), user = null, forceLlmFailure = false } = options;
+    const text = String(message || "").trim();
 
-    // 1. Trả lời chính xác các câu hỏi ngày/giờ/mở cửa/đặt bàn theo giờ hệ thống Việt Nam (UTC+7)
+    // Tầng 0a: Security & Prompt-Injection Guardrail (0ms, 0 token)
+    const guard = checkSecurityGuardrail(text);
+    if (guard.blocked) {
+        console.log(`[Chat] Blocked by security guardrail (${guard.reason})`);
+        return {
+            text: guard.reply,
+            sources: [],
+            meta: {
+                path: `guardrail:${guard.reason}`,
+                tools: [],
+                blocked: true,
+                fallback: false,
+                llmCalls: 0,
+                dbLatencyMs: 0,
+                llmLatencyMs: 0,
+                usage: { promptTokens: 0, outputTokens: 0, totalTokens: 0 },
+            },
+        };
+    }
+
+    // Tầng 0b: Trả lời chính xác ngày/giờ/mở cửa theo giờ Việt Nam UTC+7 (0ms, 0 token)
     const directTimeAnswer = answerDirectDateTimeQuery(text, now);
     if (directTimeAnswer) {
         console.log("[Chat] Served by: VN system clock handler");
-        return removeMarkdownAsterisks(directTimeAnswer);
+        return {
+            text: removeMarkdownAsterisks(directTimeAnswer),
+            sources: [],
+            meta: {
+                path: "clock",
+                tools: [],
+                blocked: false,
+                fallback: false,
+                llmCalls: 0,
+                dbLatencyMs: 0,
+                llmLatencyMs: 0,
+                usage: { promptTokens: 0, outputTokens: 0, totalTokens: 0 },
+            },
+        };
     }
 
-    // 2. Kiểm tra FAQ local (chỉ áp dụng khi không chứa ngữ cảnh thời gian cụ thể)
+    // Tầng 0c: FAQ chính sách tĩnh (0ms, 0 token)
     const faqAnswer = checkFAQ(text);
     if (faqAnswer) {
         console.log("[Chat] Served by: local FAQ");
-        return removeMarkdownAsterisks(faqAnswer);
+        return {
+            text: removeMarkdownAsterisks(faqAnswer),
+            sources: [],
+            meta: {
+                path: "faq",
+                tools: [],
+                blocked: false,
+                fallback: false,
+                llmCalls: 0,
+                dbLatencyMs: 0,
+                llmLatencyMs: 0,
+                usage: { promptTokens: 0, outputTokens: 0, totalTokens: 0 },
+            },
+        };
     }
 
-    // 3. Định dạng history & gọi Gemini với system prompt chứa thời gian thực UTC+7
+    // Tầng 1: Intent Router + Live MongoDB Lookup (0 LLM calls)
+    const dbStart = Date.now();
+    const ctx = getVietnamTimeContext(now);
+    const lower = text.toLowerCase();
+    const plan = planChatTools(text, { hasUser: Boolean(user?._id) });
+    const parsedDate = plan.tools.includes("table_availability") ? parseTargetDateFromText(lower, ctx) : null;
+    const parsedTime = plan.tools.includes("table_availability") ? parseTargetTimeFromText(lower) : null;
+    const guestMatch = lower.match(/\b(\d{1,2})\s*(?:người|nguoi|khách|khach|bạn|ban)\b/);
+    const guestCount = guestMatch ? Number(guestMatch[1]) : null;
+
+    const toolResults = plan.tools.length
+        ? await runChatTools(plan, text, {
+              user,
+              history,
+              now,
+              timeContext: ctx,
+              parsedDate,
+              parsedTime,
+              guestCount,
+          })
+        : {};
+    const dbLatencyMs = Date.now() - dbStart;
+
+    const liveToolContext = formatLiveToolContext(toolResults);
+    const sources = extractProductSources(toolResults);
+
+    // Tầng 2: 1 lượt gọi Gemini tổng hợp từ dữ liệu live + Smart Fallback nếu hết quota / quá tải
     const formattedHistory = formatGeminiHistory(history);
-    const rawReply = await sendWithModelFallback(text, formattedHistory, now);
-    return removeMarkdownAsterisks(rawReply);
+    const llmStart = Date.now();
+    try {
+        if (forceLlmFailure) {
+            const simErr = new Error("Simulated 429 quota exceeded");
+            simErr.status = 429;
+            throw simErr;
+        }
+        const llmRes = await sendWithModelFallback(text, formattedHistory, now, liveToolContext);
+        return {
+            text: removeMarkdownAsterisks(llmRes.text),
+            sources,
+            meta: {
+                path: `llm:${llmRes.model}`,
+                tools: plan.tools,
+                blocked: false,
+                fallback: false,
+                llmCalls: 1,
+                dbLatencyMs,
+                llmLatencyMs: Date.now() - llmStart,
+                usage: llmRes.usage,
+            },
+        };
+    } catch (error) {
+        const isQuotaOrUnavailable =
+            shouldSkipError(error) ||
+            error?.code === "AI_NOT_CONFIGURED" ||
+            /timed out|quota|429|503/i.test(String(error?.message || ""));
+        const fallbackText = isQuotaOrUnavailable ? buildToolFallbackAnswer(toolResults) : null;
+        if (fallbackText) {
+            console.warn(`[Chat] LLM unavailable (${error?.status || error?.code || "err"}), served live DB fallback`);
+            return {
+                text: removeMarkdownAsterisks(fallbackText),
+                sources,
+                meta: {
+                    path: "db_fallback",
+                    tools: plan.tools,
+                    blocked: false,
+                    fallback: true,
+                    llmCalls: 1,
+                    dbLatencyMs,
+                    llmLatencyMs: Date.now() - llmStart,
+                    usage: { promptTokens: 0, outputTokens: 0, totalTokens: 0 },
+                },
+            };
+        }
+        throw error;
+    }
+}
+
+/**
+ * Wrapper tương thích ngược trả về chuỗi text thuần
+ */
+export async function generateAiReply(message, history = [], now = new Date(), user = null) {
+    const result = await generateAiReplyDetailed(message, history, { now, user });
+    return result.text;
 }
 
 async function persistAiTurn({
@@ -759,10 +851,12 @@ async function persistAiTurn({
     resolvedName,
     userText,
     replyText,
+    sources,
     clientTokenHash,
 }) {
     const now = new Date();
     const safeReply = replyText.slice(0, 4000);
+    const cleanSources = Array.isArray(sources) && sources.length > 0 ? sources.slice(0, 4) : undefined;
     const pair = [
         {
             sender: authUser ? String(authUser._id) : "guest",
@@ -776,6 +870,7 @@ async function persistAiTurn({
             senderName: "Trợ lý AI",
             senderRole: "ai",
             text: safeReply,
+            ...(cleanSources ? { sources: cleanSources } : {}),
             createdAt: now,
         },
     ];
@@ -941,8 +1036,9 @@ export async function chatController(req, res) {
             : null;
         const newGuestTokenHash = newGuestToken ? hashToken(newGuestToken) : null;
 
-        // Dùng chung pipeline generateAiReply (VN system clock -> FAQ -> Gemini with live UTC+7 context)
-        const responseText = await generateAiReply(text, safeHistory);
+        // Dùng chung pipeline lai (Guardrail -> Clock -> FAQ -> Live MongoDB Lookup -> 1-call Gemini + Fallback)
+        const aiResult = await generateAiReplyDetailed(text, safeHistory, { user: authUser });
+        const responseText = aiResult.text;
 
         if (convId) {
             await persistAiTurn({
@@ -952,6 +1048,7 @@ export async function chatController(req, res) {
                 resolvedName,
                 userText: text,
                 replyText: responseText,
+                sources: aiResult.sources,
                 clientTokenHash: newGuestTokenHash,
             });
             if (newGuestToken) {
@@ -963,7 +1060,12 @@ export async function chatController(req, res) {
             message: "Thành công",
             error: false,
             success: true,
-            data: { reply: responseText, chatMode: "ai" },
+            data: {
+                reply: responseText,
+                sources: aiResult.sources || [],
+                fallback: Boolean(aiResult.meta?.fallback),
+                chatMode: "ai",
+            },
         });
     } catch (error) {
         const status = error?.status;

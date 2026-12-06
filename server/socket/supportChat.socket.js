@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import SupportChat from "../models/supportChat.model.js";
-import { generateAiReply, checkAiRateLimit } from "../controllers/chat.controller.js";
+import { generateAiReplyDetailed, checkAiRateLimit } from "../controllers/chat.controller.js";
 import {
     supportRoom,
     isSafeConversationId,
@@ -450,8 +450,12 @@ export function registerSupportChatSocket(io) {
 
                 try {
                     const history = (chat.messages || []).slice(-17, -1);
-                    const replyText = await generateAiReply(trimmedText, history);
-                    const safeReply = replyText.slice(0, 4000);
+                    const aiResult = await generateAiReplyDetailed(trimmedText, history, { user: authUser });
+                    const safeReply = aiResult.text.slice(0, 4000);
+                    const cleanSources =
+                        Array.isArray(aiResult.sources) && aiResult.sources.length > 0
+                            ? aiResult.sources.slice(0, 4)
+                            : undefined;
                     const aiNow = new Date();
 
                     const aiMsg = {
@@ -459,6 +463,7 @@ export function registerSupportChatSocket(io) {
                         senderName: "Trợ lý AI",
                         senderRole: "ai",
                         text: safeReply,
+                        ...(cleanSources ? { sources: cleanSources } : {}),
                         createdAt: aiNow,
                     };
 

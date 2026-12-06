@@ -15,6 +15,8 @@ import {
     UserCheck,
     Clock,
     AlertCircle,
+    Star,
+    UtensilsCrossed,
 } from 'lucide-react';
 
 const QUICK_SUGGESTIONS = [
@@ -44,10 +46,20 @@ function formatChatText(text) {
         .replace(/\*/g, '');
 }
 
-function ChatBubble({ msg }) {
+function formatVndCompact(value) {
+    const num = Number(value || 0);
+    if (!Number.isFinite(num) || num <= 0) return 'Liên hệ';
+    return `${Math.round(num).toLocaleString('vi-VN')}đ`;
+}
+
+function ChatBubble({ msg, onSelectProduct }) {
     const isUser = msg.role === 'user' || msg.senderRole === 'customer';
     const isAdmin = msg.senderRole === 'admin';
     const isSystem = msg.senderRole === 'system';
+    const productSources =
+        !isUser && !isAdmin && Array.isArray(msg.sources)
+            ? msg.sources.filter((s) => s && s.type === 'product' && s.name && s.url)
+            : [];
 
     // 1. Tin nhắn hệ thống (System Message)
     if (isSystem) {
@@ -82,33 +94,96 @@ function ChatBubble({ msg }) {
                 </div>
             )}
 
-            {/* Bubble nội dung tin nhắn */}
-            <div
-                className={`max-w-[78%] px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed transition-all ${
-                    isUser
-                        ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-br-xs shadow-md shadow-orange-500/20'
-                        : isAdmin
-                          ? 'bg-blue-50/90 dark:bg-[#1a263c] text-blue-950 dark:text-blue-100 rounded-bl-xs border border-blue-200/80 dark:border-blue-800/70 shadow-md shadow-black/5 dark:shadow-black/20'
-                          : 'bg-white dark:bg-[#202738] text-slate-800 dark:text-slate-100 rounded-bl-xs border border-stone-200/80 dark:border-slate-700/70 shadow-md shadow-black/5 dark:shadow-black/20'
-                }`}
-                style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
-            >
-                {!isUser && (
-                    <div className="flex items-center gap-1.5 mb-1 pb-1 border-b border-black/5 dark:border-white/5">
-                        <span
-                            className={`text-[10px] font-bold tracking-wider uppercase ${
-                                isAdmin
-                                    ? 'text-blue-700 dark:text-blue-300'
-                                    : 'text-amber-600 dark:text-amber-400'
-                            }`}
-                        >
-                            {isAdmin
-                                ? `Quản lý • ${msg.senderName || 'RestoHub'}`
-                                : 'Trợ lý AI RestoHub'}
-                        </span>
+            {/* Cột nội dung tin nhắn + Product Cards (nếu có) */}
+            <div className={`flex flex-col gap-2 max-w-[82%] min-w-0 ${isUser ? 'items-end' : 'items-start'}`}>
+                {/* Bubble nội dung tin nhắn */}
+                <div
+                    className={`max-w-full px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed transition-all ${
+                        isUser
+                            ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-br-xs shadow-md shadow-orange-500/20'
+                            : isAdmin
+                              ? 'bg-blue-50/90 dark:bg-[#1a263c] text-blue-950 dark:text-blue-100 rounded-bl-xs border border-blue-200/80 dark:border-blue-800/70 shadow-md shadow-black/5 dark:shadow-black/20'
+                              : 'bg-white dark:bg-[#202738] text-slate-800 dark:text-slate-100 rounded-bl-xs border border-stone-200/80 dark:border-slate-700/70 shadow-md shadow-black/5 dark:shadow-black/20'
+                    }`}
+                    style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                >
+                    {!isUser && (
+                        <div className="flex items-center gap-1.5 mb-1 pb-1 border-b border-black/5 dark:border-white/5">
+                            <span
+                                className={`text-[10px] font-bold tracking-wider uppercase ${
+                                    isAdmin
+                                        ? 'text-blue-700 dark:text-blue-300'
+                                        : 'text-amber-600 dark:text-amber-400'
+                                }`}
+                            >
+                                {isAdmin
+                                    ? `Quản lý • ${msg.senderName || 'RestoHub'}`
+                                    : 'Trợ lý AI RestoHub'}
+                            </span>
+                        </div>
+                    )}
+                    <div className={isUser ? 'text-white' : ''}>{formatChatText(msg.text)}</div>
+                </div>
+
+                {/* Product Cards trực quan từ dữ liệu live MongoDB */}
+                {productSources.length > 0 && (
+                    <div className="w-full flex flex-col gap-1.5">
+                        {productSources.map((item) => (
+                            <button
+                                key={item.id || item.url}
+                                type="button"
+                                onClick={() => onSelectProduct?.(item.url)}
+                                className="w-full text-left flex items-center gap-2.5 p-2 rounded-xl bg-white dark:bg-[#202738] border border-stone-200/90 dark:border-slate-700/80 hover:border-orange-400 dark:hover:border-orange-500 shadow-xs hover:shadow-sm transition-all cursor-pointer active:scale-[0.99] group min-w-0"
+                            >
+                                {item.image ? (
+                                    <img
+                                        src={item.image}
+                                        alt={item.name}
+                                        loading="lazy"
+                                        className="w-12 h-12 rounded-lg object-cover shrink-0 bg-stone-100 dark:bg-slate-800 border border-stone-200/60 dark:border-slate-700/60"
+                                    />
+                                ) : (
+                                    <div className="w-12 h-12 rounded-lg shrink-0 bg-orange-50 dark:bg-orange-950/40 text-orange-500 flex items-center justify-center border border-orange-200/60 dark:border-orange-800/50">
+                                        <UtensilsCrossed size={18} />
+                                    </div>
+                                )}
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-orange-600 dark:group-hover:text-amber-400 transition-colors">
+                                        {item.name}
+                                    </p>
+                                    <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 mt-0.5">
+                                        <span className="text-xs font-bold text-orange-600 dark:text-amber-400">
+                                            {formatVndCompact(item.finalPrice ?? item.price)}
+                                        </span>
+                                        {item.discount > 0 && item.price > (item.finalPrice ?? item.price) && (
+                                            <>
+                                                <span className="text-[10px] text-slate-400 line-through">
+                                                    {formatVndCompact(item.price)}
+                                                </span>
+                                                <span className="text-[10px] font-semibold px-1 py-0.2 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                                                    -{item.discount}%
+                                                </span>
+                                            </>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                        {item.category && <span className="truncate">{item.category}</span>}
+                                        {item.reviewCount > 0 && (
+                                            <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-medium shrink-0">
+                                                <Star size={10} className="fill-amber-400 text-amber-400" />
+                                                {item.averageRating} ({item.reviewCount})
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                                <ChevronRight
+                                    size={15}
+                                    className="shrink-0 text-slate-400 group-hover:text-orange-500 group-hover:translate-x-0.5 transition-all"
+                                />
+                            </button>
+                        ))}
                     </div>
                 )}
-                <div className={isUser ? 'text-white' : ''}>{formatChatText(msg.text)}</div>
             </div>
         </div>
     );
@@ -827,6 +902,10 @@ export default function AiChatBox() {
                                     <ChatBubble
                                         key={msg._id || i}
                                         msg={msg}
+                                        onSelectProduct={(url) => {
+                                            if (!isFullScreenRoute) setIsOpen(false);
+                                            navigate(url);
+                                        }}
                                     />
                                 ))}
                                 {loading && <TypingIndicator isManager={false} />}
