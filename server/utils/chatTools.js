@@ -1,5 +1,6 @@
 import ProductModel from "../models/product.model.js";
 import CategoryModel from "../models/category.model.js";
+import SubCategoryModel from "../models/subCategory.model.js";
 import ReviewModel from "../models/review.model.js";
 import VoucherModel from "../models/voucher.model.js";
 import TableModel from "../models/table.model.js";
@@ -116,7 +117,7 @@ export function planChatTools(text, { hasUser = false } = {}) {
     // Strip "giam gia" before checking menu keywords so voucher questions don't falsely trigger menu_lookup via "gia"
     const normForMenu = norm.replace(/\bgiam\s+gia\b/g, " ");
     const needsMenu =
-        /\b(mon|thuc\s+don|menu|an\s+gi|do\s+uong|thuc\s+uong|nuoc|tra|ca\s+phe|bia|trang\s+mieng|banh|kem|flan|lau|nuong|com|mi|bun|pho|salad|soup|sup|goi|ga|bo|heo|suon|hai\s+san|tom|ca|muc|chay|kieng|healthy|cay|di\s+ung|gia|bao\s+nhieu|re\s+nhat|dat\s+nhat|cao\s+nhat|thap\s+nhat|ban\s+chay|noi\s+bat|ngon|goi\s+y|tu\s+van|combo|nhom\s+\d+|di\s+\d+\s+nguoi|cho\s+\d+\s+nguoi|khai\s+vi|mon\s+chinh|them\s+mon|mon\s+khac)\b/.test(
+        /\b(mon|thuc\s+don|menu|an\s+gi|an\s+no|no\s+bung|no\s+ne|chac\s+bung|doi\s+bung|qua\s+doi|an\s+vat|vui\s+mieng|an\s+choi|nham\s+nhi|lai\s+rai|an\s+nhau|do\s+nhau|an\s+nhe|lot\s+da|giai\s+khat|khat\s+nuoc|uong\s+gi|am\s+bung|thanh\s+dam|giai\s+nhiet|do\s+ngot|khoai\s+tay|do\s+uong|thuc\s+uong|nuoc|tra|ca\s+phe|bia|trang\s+mieng|banh|kem|flan|lau|nuong|com|mi|bun|pho|salad|soup|sup|goi|ga|bo|heo|suon|hai\s+san|tom|ca|muc|chay|kieng|healthy|cay|khong\s+cay|tre\s+em|di\s+ung|gia|bao\s+nhieu|re\s+nhat|dat\s+nhat|cao\s+nhat|thap\s+nhat|ban\s+chay|noi\s+bat|ngon|goi\s+y|tu\s+van|combo|nhom\s+\d+|di\s+\d+\s+nguoi|cho\s+\d+\s+nguoi|khai\s+vi|mon\s+chinh|them\s+mon|mon\s+khac)\b/.test(
             normForMenu
         );
 
@@ -169,10 +170,28 @@ const STOP_WORDS = new Set([
     "va", "hay", "hoac", "cua", "tai", "trong", "hien", "dang", "duoc", "nhieu",
     "bao", "tam", "giup", "xin", "hoi", "muon", "can", "them", "di", "nhe", "a",
     "mon", "an", "thuc", "don", "menu", "gia", "goi", "tu", "van", "ngon", "noi", "bat",
+    // Descriptive / conversational intent words — never literal dish names
+    "no", "ne", "chac", "bung", "doi", "bua", "chinh", "phu", "vui", "mieng",
+    "vat", "choi", "nham", "nhi", "lai", "rai", "nhau", "moi", "nhe", "lot", "da", "nhap",
+    "khat", "uong", "giai", "nhiet", "mat", "me", "thanh", "dam", "ngay", "beo", "kieng",
+    "am", "nong", "hoi", "lanh", "troi", "mua", "de", "tieu", "ngot", "ngao",
+    "tre", "nho", "be", "con", "lon", "tuoi", "nguoi", "nhom", "gia", "dinh", "tiec", "chung",
+    "khac", "thich", "hop", "qua", "lam", "rat", "it", "nha", "roi", "chua", "xem", "thu",
+    "chon", "dung", "hom", "nay", "mai", "toi", "trua", "sang", "chieu", "duoi", "tren",
+    "khoang", "tu", "den", "bang", "de", "bi", "ma", "thi", "cai", "nay", "kia",
+    "filling", "hearty", "hungry", "snack", "light", "bite", "food", "dish", "dishes",
+    "eat", "eating", "want", "any", "some", "good", "best", "nice", "for", "with", "without",
+    "kids", "child", "children", "mild", "warm", "fresh", "healthy", "spicy", "sweet", "drink", "drinks",
 ]);
 
-function extractSearchTerms(normText) {
-    const words = normText
+function hasWholeTerm(normHaystack, normTerm) {
+    if (!normHaystack || !normTerm) return false;
+    return ` ${normHaystack} `.includes(` ${normTerm} `);
+}
+
+export function extractSearchTerms(normText) {
+    const normalized = normalizeVietnamese(normText);
+    const words = normalized
         .replace(/[./:-]/g, " ")
         .split(" ")
         .filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
@@ -181,6 +200,184 @@ function extractSearchTerms(normText) {
         bigrams.push(`${words[i]} ${words[i + 1]}`);
     }
     return [...new Set([...bigrams, ...words])].slice(0, 12);
+}
+
+const MENU_INTENT_RULES = [
+    {
+        id: "filling",
+        labelVi: "Khách muốn món ăn no / bữa chính chắc bụng (ưu tiên cơm, mì, lẩu, nướng — không gợi ý đồ uống/tráng miệng thay bữa chính)",
+        re: /\b(?:an\s+no|no\s+bung|no\s+ne|chac\s+bung|doi\s+bung|qua\s+doi|doi\s+qua|bua\s+chinh|mon\s+chinh|an\s+chinh|an\s+com|hearty|filling|hungry|main\s+(?:dish|course)s?)\b/,
+        preferredCatRe: /\b(?:mon\s+chinh|chinh|com\s+mi|mon\s+lau|mon\s+nuong|nuong\s+than|mon\s+hap|main)\b/,
+        preferredDishRe: /\b(?:com|mi|bun|pho|lau|suon|nuong|bo|ga|thit|bbq|xao|chien|rice|noodle|hotpot|ribs|steak)\b/,
+        avoidCatRe: /\b(?:do\s+uong|thuc\s+uong|trang\s+mieng|nuoc\s+ngot|bia|banh\s+kem|trai\s+cay|beverage|drink|dessert)\b/,
+    },
+    {
+        id: "snack",
+        labelVi: "Khách muốn món ăn vặt / ăn vui miệng / nhâm nhi / lai rai nhẹ nhàng (ưu tiên Nhâm Nhi, Khai vị nhẹ, Tráng miệng)",
+        re: /\b(?:an\s+vat|vui\s+mieng|an\s+choi|nham\s+nhi|lai\s+rai|an\s+nhau|do\s+nhau|moi\s+nhau|an\s+nhe|lot\s+da|nham\s+nhap|khai\s+vi|mon\s+phu|snack|snacks|finger\s+food|light\s+bite|appetizer|starter)\b/,
+        preferredCatRe: /\b(?:nham\s+nhi|kho\s+kho|khai\s+vi|goi\s+cuon|trang\s+mieng|banh\s+kem|trai\s+cay|sup\s+salad|appetizer|snack|dessert)\b/,
+        preferredDishRe: /\b(?:khoai\s+tay|khoai|goi\s+cuon|nem|cha\s+gio|salad|flan|kem|trai\s+cay|sup|soup|banh|lac\s+rang|fries|spring\s+roll)\b/,
+        boostExtraRe: /\b(?:nham\s+nhi|kho\s+kho|khoai\s+tay|goi\s+cuon|banh\s+flan|kem\s+trai\s+dua)\b/,
+        avoidCatRe: /\b(?:mon\s+chinh|com\s+mi|mon\s+lau|do\s+uong|main)\b/,
+        avoidDishRe: /\b(?:com\s+chien|mi\s+xao|lau\s+thai)\b/,
+    },
+    {
+        id: "dessert",
+        labelVi: "Khách muốn món tráng miệng / đồ ngọt mát lành",
+        re: /\b(?:trang\s+mieng|do\s+ngot|an\s+ngot|ngot\s+ngao|banh\s+flan|flan|kem|trai\s+cay|hoa\s+qua|che|dessert|sweet)\b/,
+        preferredCatRe: /\b(?:trang\s+mieng|banh\s+kem|trai\s+cay|dessert)\b/,
+        preferredDishRe: /\b(?:flan|caramel|kem|trai\s+cay|banh|che|dua|xoai|dessert|cake|ice\s+cream|fruit)\b/,
+        avoidCatRe: /\b(?:mon\s+chinh|khai\s+vi|nham\s+nhi|main|appetizer)\b/,
+    },
+    {
+        id: "drink",
+        labelVi: "Khách muốn đồ uống / thức uống giải khát",
+        re: /\b(?:do\s+uong|thuc\s+uong|nuoc\s+uong|giai\s+khat|khat\s+nuoc|khat\s+qua|uong\s+gi|tra\s+dao|ca\s+phe|cafe|bia|nuoc\s+ngot|sinh\s+to|nuoc\s+ep|drink|drinks|beverage|thirsty)\b/,
+        preferredCatRe: /\b(?:do\s+uong|thuc\s+uong|nuoc\s+ngot|tra|bia|beverage|drink)\b/,
+        preferredDishRe: /\b(?:ca\s+phe|tra|bia|nuoc|sinh\s+to|soda|coffee|tea|beer|juice)\b/,
+        avoidCatRe: /\b(?:mon\s+chinh|khai\s+vi|nham\s+nhi|trang\s+mieng|main|appetizer|dessert)\b/,
+    },
+    {
+        id: "warm",
+        labelVi: "Khách muốn món nóng hổi / ấm bụng / dễ tiêu",
+        re: /\b(?:am\s+bung|nong\s+hoi|troi\s+lanh|troi\s+mua|de\s+tieu|mon\s+nuoc|lanh\s+lanh|warm|hot\s+soup|comfort\s+food)\b/,
+        preferredCatRe: /\b(?:mon\s+lau|com\s+mi)\b/,
+        preferredDishRe: /\b(?:sup|soup|lau|pho|bun|canh|am\s+bung|nong|hotpot)\b/,
+        boostExtraRe: /\b(?:sup|soup|lau|am\s+bung)\b/,
+        avoidCatRe: /\b(?:trang\s+mieng|do\s+uong|dessert|drink)\b/,
+        avoidDishRe: /\b(?:salad|goi\s+cuon|kem|trai\s+cay|lanh)\b/,
+    },
+    {
+        id: "fresh_healthy",
+        labelVi: "Khách muốn món thanh đạm / tươi mát / ít béo / đỡ ngấy",
+        re: /\b(?:thanh\s+dam|thanh\s+mat|giai\s+nhiet|mat\s+me|healthy|it\s+beo|an\s+kieng|giam\s+can|nhe\s+bung|khong\s+ngay|do\s+ngay|eat\s+clean|fresh|light)\b/,
+        preferredCatRe: /\b(?:khai\s+vi|sup\s+salad|goi\s+cuon|trai\s+cay)\b/,
+        preferredDishRe: /\b(?:salad|goi\s+cuon|sup|soup|trai\s+cay|tra\s+dao|uc\s+ga|rau|nam|hap|thanh\s+mat)\b/,
+        avoidDishRe: /\b(?:suon\s+nuong|ran\s+gion|chien|bia)\b/,
+    },
+    {
+        id: "kids_mild",
+        labelVi: "Khách cần món không cay / dịu vị / phù hợp trẻ em hoặc người lớn tuổi",
+        re: /\b(?:khong\s+cay|it\s+cay|dung\s+cay|tre\s+em|tre\s+nho|be\s+an|em\s+be|con\s+nho|nguoi\s+gia|nguoi\s+lon\s+tuoi|kids?|child(?:ren)?|non\s+spicy|mild)\b/,
+        preferredDishRe: /\b(?:sup|soup|com\s+chien|mi\s+xao|khoai\s+tay|goi\s+cuon|suon\s+nuong|flan|kem|trai\s+cay|salad)\b/,
+        avoidDishRe: /\b(?:chua\s+cay|lau\s+thai|cay|ot|sa\s+te|bia|ca\s+phe|coffee|beer|spicy)\b/,
+        avoidPenalty: 28,
+    },
+    {
+        id: "spicy",
+        labelVi: "Khách thích món cay / chua cay đậm vị",
+        re: /\b(?:chua\s+cay|cay\s+nong|mon\s+cay|an\s+cay|vi\s+cay|sa\s+te|spicy|chili)\b/,
+        guard: (norm) => !/\b(?:khong|it|dung|bot|chong|non)\s+cay\b/.test(norm),
+        preferredDishRe: /\b(?:lau\s+thai|chua\s+cay|cay|ot|sa\s+te|tieu|spicy)\b/,
+        avoidCatRe: /\b(?:trang\s+mieng|do\s+uong|dessert|drink)\b/,
+    },
+    {
+        id: "seafood",
+        labelVi: "Khách muốn món hải sản (tôm, mực, ngao, cá...)",
+        re: /\b(?:hai\s+san|tom|cua|ghe|muc|ngao|so|hau|bach\s+tuoc|seafood|shrimp|squid|crab)\b/,
+        preferredDishRe: /\b(?:hai\s+san|tom|muc|ngao|ca\s+vien|cua|ghe|seafood|shrimp|squid)\b/,
+    },
+    {
+        id: "meat_grill",
+        labelVi: "Khách muốn món thịt / nướng BBQ",
+        re: /\b(?:thit|suon|bbq|nuong|ga|bo|heo|grill|meat|ribs|chicken|beef|pork)\b/,
+        preferredCatRe: /\b(?:mon\s+nuong|nuong\s+than)\b/,
+        preferredDishRe: /\b(?:suon|bbq|nuong|uc\s+ga|thit|bo|heo|ga|ribs|chicken|beef|pork)\b/,
+    },
+    {
+        id: "sharing",
+        labelVi: "Khách đi nhóm / gia đình cần món chia sẻ chung",
+        re: /\b(?:nhom\s+\d+|di\s+\d+\s+nguoi|cho\s+\d+\s+nguoi|gia\s+dinh|tiec|lien\s+hoan|tu\s+tap|an\s+chung|chia\s+se|group|family|sharing)\b/,
+        preferredDishRe: /\b(?:lau|khong\s+lo|suon\s+nuong|thap\s+cam|dia\s+trai\s+cay|com\s+chien|mi\s+xao|goi\s+cuon|khoai\s+tay)\b/,
+    },
+];
+
+export function detectMenuIntents(text) {
+    const norm = normalizeVietnamese(text);
+    if (!norm) return [];
+    const matched = [];
+    for (const rule of MENU_INTENT_RULES) {
+        if (rule.guard && !rule.guard(norm)) continue;
+        if (rule.re.test(norm)) {
+            matched.push(rule);
+        }
+    }
+    return matched;
+}
+
+export function rankMenuProducts(pool = [], text = "", { limit = 8 } = {}) {
+    const normQuery = normalizeVietnamese(text);
+    const intents = detectMenuIntents(normQuery);
+    const terms = extractSearchTerms(normQuery);
+
+    const scored = pool.map((p) => {
+        const normName = normalizeVietnamese(p.name);
+        const normCat = normalizeVietnamese(p.category);
+        const normSubCat = normalizeVietnamese(p.subCategory || "");
+        const normDesc = normalizeVietnamese(p.description || "");
+        const catBlob = `${normCat} ${normSubCat}`.trim();
+        const dishBlob = `${normName} ${normDesc}`.trim();
+        const nameCatBlob = `${normName} ${catBlob}`.trim();
+
+        let termScore = 0;
+        for (const term of terms) {
+            if (hasWholeTerm(normName, term)) termScore += 12;
+            else if (hasWholeTerm(catBlob, term)) termScore += 8;
+            else if (hasWholeTerm(normDesc, term)) termScore += 4;
+        }
+
+        let intentScore = 0;
+        for (const intent of intents) {
+            const penalty = intent.avoidPenalty || 14;
+            if (intent.preferredCatRe && intent.preferredCatRe.test(catBlob)) intentScore += 14;
+            if (intent.preferredDishRe && intent.preferredDishRe.test(dishBlob)) intentScore += 10;
+            if (intent.boostExtraRe && intent.boostExtraRe.test(nameCatBlob)) intentScore += 10;
+            if (intent.avoidCatRe && intent.avoidCatRe.test(catBlob)) intentScore -= penalty;
+            if (intent.avoidDishRe && intent.avoidDishRe.test(dishBlob)) intentScore -= penalty;
+        }
+
+        const popularityBoost =
+            (p.isFeatured ? 2 : 0) +
+            (p.reviewCount > 0 ? Math.min(p.averageRating * 0.5, 2.5) : 0);
+
+        return {
+            item: p,
+            termScore,
+            intentScore,
+            totalScore: termScore + intentScore + popularityBoost,
+        };
+    });
+
+    scored.sort(
+        (a, b) =>
+            b.totalScore - a.totalScore ||
+            b.intentScore - a.intentScore ||
+            b.termScore - a.termScore ||
+            b.item.reviewCount - a.item.reviewCount ||
+            a.item.finalPrice - b.item.finalPrice
+    );
+
+    const hasIntentHit = intents.length > 0 && scored.some((s) => s.intentScore > 0);
+    const hasTermHit = terms.length > 0 && scored.some((s) => s.termScore > 0);
+    const noExactMatch = terms.length > 0 && intents.length === 0 && !hasTermHit;
+
+    let picked;
+    if (hasIntentHit) {
+        const positives = scored.filter((s) => s.intentScore + s.termScore > 0);
+        picked = (positives.length > 0 ? positives : scored).slice(0, limit);
+    } else if (hasTermHit) {
+        const hits = scored.filter((s) => s.termScore > 0);
+        picked = (hits.length >= 3 ? hits : scored).slice(0, limit);
+    } else {
+        picked = scored.slice(0, limit);
+    }
+
+    return {
+        products: picked.map((s) => s.item),
+        intents: intents.map((i) => ({ id: i.id, labelVi: i.labelVi })),
+        noExactMatch,
+        unmatchedTerms: noExactMatch ? terms : [],
+    };
 }
 
 function getRecentAssistantText(history = []) {
@@ -192,8 +389,9 @@ function getRecentAssistantText(history = []) {
 }
 
 async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMode = "relevance", maxPrice = null, lang = "vi" } = {}) {
-    // Ensure Category model is registered before populate
+    // Ensure Category & SubCategory models are registered before populate
     void CategoryModel;
+    void SubCategoryModel;
 
     const products = await ProductModel.find({
         isDeleted: { $ne: true },
@@ -201,11 +399,12 @@ async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMo
         status: { $ne: "out_of_stock" },
     })
         .populate("category", "name i18n")
-        .select("name image category price discount description isFeatured preparationTime unit i18n")
+        .populate("subCategory", "name i18n")
+        .select("name image category subCategory price discount description isFeatured preparationTime unit i18n")
         .lean();
 
     if (!products.length) {
-        return { products: [], totalActive: 0, cheapest: null, mostExpensive: null };
+        return { products: [], totalActive: 0, cheapest: null, mostExpensive: null, categories: [], intents: [], noExactMatch: false, unmatchedTerms: [] };
     }
 
     const productIds = products.map((p) => p._id);
@@ -238,6 +437,9 @@ async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMo
         const categoryNames = Array.isArray(p.category)
             ? p.category.map((c) => localizeField(c, "name", lang) || c?.name).filter(Boolean)
             : [];
+        const subCategoryNames = Array.isArray(p.subCategory)
+            ? p.subCategory.map((s) => localizeField(s, "name", lang) || s?.name).filter(Boolean)
+            : [];
         const review = reviewMap.get(id) || { averageRating: 0, reviewCount: 0 };
         const image = Array.isArray(p.image) ? p.image[0] || "" : p.image || "";
         const displayName = localizeField(p, "name", lang) || p.name;
@@ -248,10 +450,11 @@ async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMo
             id,
             name: displayName,
             category: categoryNames.join(", ") || (lang === "en" ? "Menu" : "Thực đơn"),
+            subCategory: subCategoryNames.join(", "),
             price,
             finalPrice,
             discount,
-            description: String(displayDesc).replace(/\s+/g, " ").trim().slice(0, 120),
+            description: String(displayDesc).replace(/\s+/g, " ").trim().slice(0, 140),
             isFeatured: Boolean(p.isFeatured),
             preparationTime: p.preparationTime || 15,
             image,
@@ -261,6 +464,7 @@ async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMo
         };
     });
 
+    const categories = [...new Set(enriched.map((p) => p.category).filter(Boolean))];
     const sortedByPrice = [...enriched].sort((a, b) => a.finalPrice - b.finalPrice);
     const cheapest = sortedByPrice[0] || null;
     const mostExpensive = sortedByPrice[sortedByPrice.length - 1] || null;
@@ -283,6 +487,10 @@ async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMo
     }
 
     let selected;
+    let intents = [];
+    let noExactMatch = false;
+    let unmatchedTerms = [];
+
     if (priceMode === "min_max") {
         const low = [...pool].sort((a, b) => a.finalPrice - b.finalPrice).slice(0, 3);
         const high = [...pool].sort((a, b) => b.finalPrice - a.finalPrice).slice(0, 3);
@@ -297,34 +505,23 @@ async function lookupMenuTool(text, { history = [], excludeSeen = false, priceMo
     } else if (priceMode === "price_desc") {
         selected = [...pool].sort((a, b) => b.finalPrice - a.finalPrice).slice(0, 6);
     } else {
-        const normQuery = normalizeVietnamese(text);
-        const terms = extractSearchTerms(normQuery);
-        const scored = pool.map((p) => {
-            const normName = normalizeVietnamese(p.name);
-            const normCat = normalizeVietnamese(p.category);
-            const normDesc = normalizeVietnamese(p.description);
-            let score = 0;
-            for (const term of terms) {
-                if (normName.includes(term)) score += 10;
-                else if (normCat.includes(term)) score += 7;
-                else if (normDesc.includes(term)) score += 4;
-            }
-            if (p.isFeatured) score += 2;
-            if (p.reviewCount > 0) score += Math.min(p.averageRating * 0.5, 2.5);
-            return { item: p, score };
-        });
-
-        scored.sort((a, b) => b.score - a.score || b.item.reviewCount - a.item.reviewCount || a.item.finalPrice - b.item.finalPrice);
-        const hasDirectHit = scored.some((s) => s.score >= 4);
-        selected = (hasDirectHit ? scored.slice(0, 6) : scored.slice(0, 6)).map((s) => s.item);
+        const ranked = rankMenuProducts(pool, text, { limit: 8 });
+        selected = ranked.products;
+        intents = ranked.intents;
+        noExactMatch = ranked.noExactMatch;
+        unmatchedTerms = ranked.unmatchedTerms;
     }
 
     return {
         products: selected,
         totalActive: enriched.length,
+        categories,
         cheapest,
         mostExpensive,
         maxPriceApplied: maxPrice,
+        intents,
+        noExactMatch,
+        unmatchedTerms,
     };
 }
 
@@ -682,22 +879,42 @@ export function formatLiveToolContext(toolResults = {}) {
     const sections = [];
 
     if (toolResults.menu) {
-        const { products, totalActive, cheapest, mostExpensive, maxPriceApplied } = toolResults.menu;
+        const {
+            products,
+            totalActive,
+            categories = [],
+            cheapest,
+            mostExpensive,
+            maxPriceApplied,
+            intents = [],
+            noExactMatch = false,
+            unmatchedTerms = [],
+        } = toolResults.menu;
         if (products.length > 0) {
             const lines = products.map((p) => {
+                const catLabel = p.subCategory ? `${p.category} · ${p.subCategory}` : p.category;
                 const discountNote = p.discount > 0 ? ` (gốc ${formatVnd(p.price)}, giảm ${p.discount}%)` : "";
                 const ratingNote = p.reviewCount > 0 ? ` | ★${p.averageRating}/5 (${p.reviewCount} đánh giá)` : "";
-                return `- ${p.name} [${p.category}]: ${formatVnd(p.finalPrice)}${discountNote}${ratingNote}`;
+                const descNote = p.description ? ` — ${p.description}` : "";
+                return `- ${p.name} [${catLabel}]: ${formatVnd(p.finalPrice)}${discountNote}${ratingNote}${descNote}`;
             });
             const metaLine = [
                 `Tổng món đang phục vụ: ${totalActive}`,
-                cheapest ? `Món rẻ nhất toàn thực đơn: ${cheapest.name} (${formatVnd(cheapest.finalPrice)})` : null,
-                mostExpensive ? `Món đắt nhất toàn thực đơn: ${mostExpensive.name} (${formatVnd(mostExpensive.finalPrice)})` : null,
-                maxPriceApplied ? `Đã lọc theo ngân sách <= ${formatVnd(maxPriceApplied)}` : null,
+                categories.length ? `Nhóm món: ${categories.join(", ")}` : null,
+                cheapest ? `Món rẻ nhất: ${cheapest.name} (${formatVnd(cheapest.finalPrice)})` : null,
+                mostExpensive ? `Món đắt nhất: ${mostExpensive.name} (${formatVnd(mostExpensive.finalPrice)})` : null,
+                maxPriceApplied ? `Đã lọc ngân sách <= ${formatVnd(maxPriceApplied)}` : null,
             ]
                 .filter(Boolean)
                 .join(" | ");
-            sections.push(`[THỰC ĐƠN LIVE TỪ MONGODB]\n${metaLine}\n${lines.join("\n")}`);
+            const intentLine = intents.length
+                ? `Ý định ẩm thực: ${intents.map((i) => i.labelVi).join("; ")}. (Tuyệt đối KHÔNG hiểu các từ mô tả như "no", "vui miệng", "vặt", "nhẹ", "ấm bụng" là tên món ăn.)`
+                : null;
+            const missLine = noExactMatch && unmatchedTerms.length
+                ? `Lưu ý: Thực đơn hiện chưa có món khớp trực tiếp từ khóa "${unmatchedTerms.slice(0, 3).join(", ")}"; hãy lịch sự báo chưa có món đó và gợi ý các món phù hợp nhất trong danh sách bên dưới.`
+                : null;
+            const headerLines = [metaLine, intentLine, missLine].filter(Boolean).join("\n");
+            sections.push(`[THỰC ĐƠN LIVE TỪ MONGODB]\n${headerLines}\n${lines.join("\n")}`);
         } else {
             sections.push("[THỰC ĐƠN LIVE TỪ MONGODB]\nHiện chưa có món khả dụng khớp yêu cầu.");
         }

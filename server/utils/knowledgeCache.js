@@ -58,10 +58,24 @@ function normStr(str) {
         .trim();
 }
 
+const KB_STOP_WORDS = new Set([
+    "co", "khong", "la", "gi", "nao", "nhung", "cac", "mot", "cho", "voi",
+    "va", "hay", "hoac", "cua", "tai", "trong", "hien", "dang", "duoc",
+    "toi", "minh", "ban", "em", "anh", "chi", "nha", "hang", "quan",
+    "restohub", "mon", "an", "nhe", "giup", "xin", "hoi", "muon", "can",
+]);
+
+function hasWholePhrase(normHaystack, normPhrase) {
+    if (!normHaystack || !normPhrase) return false;
+    return ` ${normHaystack} `.includes(` ${normPhrase} `);
+}
+
 export function selectRelevantKnowledgeDocs(docs = [], queryText = "", maxDocs = 6) {
     if (!Array.isArray(docs) || docs.length === 0) return [];
     const normQuery = normStr(queryText);
-    const tokens = normQuery.split(" ").filter((t) => t.length >= 2);
+    const tokens = normQuery
+        .split(" ")
+        .filter((t) => t.length >= 2 && !KB_STOP_WORDS.has(t));
 
     const scored = docs.map((doc) => {
         const hay = normStr(
@@ -69,11 +83,11 @@ export function selectRelevantKnowledgeDocs(docs = [], queryText = "", maxDocs =
         );
         let matchScore = 0;
         for (const tok of tokens) {
-            if (hay.includes(tok)) matchScore += 3;
+            if (hasWholePhrase(hay, tok)) matchScore += 3;
         }
         for (const kw of doc.keywords || []) {
             const nkw = normStr(kw);
-            if (nkw && normQuery.includes(nkw)) matchScore += 8;
+            if (nkw && hasWholePhrase(normQuery, nkw)) matchScore += 10;
         }
         return {
             doc,
@@ -168,6 +182,95 @@ export const DEFAULT_KNOWLEDGE_SEEDS = [
                 title: "Promotions & Public Booking Tracking Link",
                 content:
                     "Use our AI Party Menu Planner to build a meal within your budget with the best applicable voucher automatically calculated. After booking, share your public /track/:code link with friends and family to view live booking and dish status without logging in.",
+            },
+        },
+    },
+    {
+        title: "Tư vấn chọn món: Ăn no, Ăn vặt, Vui miệng & Nhâm nhi",
+        slug: "tu-van-mon-an-no-an-vat-nham-nhi",
+        category: "menu_guide",
+        priority: 9,
+        keywords: [
+            "ăn no",
+            "no bụng",
+            "chắc bụng",
+            "đói bụng",
+            "ăn vặt",
+            "vui miệng",
+            "ăn chơi",
+            "nhâm nhi",
+            "lai rai",
+            "ăn nhẹ",
+            "snack",
+            "filling",
+        ],
+        content:
+            "Khi khách hỏi món ăn no / chắc bụng / bữa chính: ưu tiên tư vấn nhóm Món chính (như Cơm Chiên Hải Sản, Mì Xào Giòn Hải Sản, Sườn Nướng BBQ Khổng Lồ, Lẩu Thái Hải Sản Thập Cẩm), không gợi ý đồ uống hay tráng miệng thay bữa chính. Khi khách hỏi món ăn vặt / ăn vui miệng / nhâm nhi / lai rai / ăn nhẹ: ưu tiên nhóm Nhâm Nhi (Khoai Tây), Khai vị nhẹ (Gỏi Cuốn Tôm Thịt, Salad Ức Gà Áp Chảo) và Tráng miệng (Bánh Flan Caramel, Kem Trái Dừa, Đĩa Trái Cây). Luôn nêu giá chính xác theo dữ liệu thực đơn hiện có.",
+        i18n: {
+            en: {
+                title: "Menu Guide: Filling Mains, Snacks & Light Bites",
+                content:
+                    "For guests asking for filling or hearty meals, prioritize Main Courses (Fried Rice, Crispy Stir-fried Noodles, Giant BBQ Ribs, Thai Seafood Hotpot). For snacks, light bites, or nibbles, recommend items from Nhâm Nhi / Snacks (French Fries), light Appetizers (Fresh Spring Rolls, Grilled Chicken Salad), and Desserts (Caramel Flan, Coconut Ice Cream, Fresh Fruit Platter). Always quote exact live menu prices.",
+            },
+        },
+    },
+    {
+        title: "Tư vấn khẩu vị: Thanh đạm, Không cay cho trẻ em, Ấm bụng & Nhóm đông",
+        slug: "tu-van-khau-vi-tre-em-nhom-dong-thanh-dam",
+        category: "menu_guide",
+        priority: 8,
+        keywords: [
+            "thanh đạm",
+            "healthy",
+            "ít béo",
+            "giảm cân",
+            "không cay",
+            "trẻ em",
+            "ấm bụng",
+            "trời lạnh",
+            "món cay",
+            "nhóm đông",
+            "gia đình",
+            "kids",
+            "spicy",
+        ],
+        content:
+            "Khách thích thanh đạm / ít ngấy / healthy: gợi ý Salad Ức Gà Áp Chảo, Gỏi Cuốn Tôm Thịt, Soup Hải Sản Tóc Tiên và Đĩa Trái Cây. Khách muốn món ấm bụng / trời lạnh / dễ tiêu: gợi ý Soup Hải Sản Tóc Tiên hoặc Lẩu Thái Hải Sản. Khách đi cùng trẻ em hoặc ăn không cay: ưu tiên Soup Hải Sản, Cơm Chiên, Mì Xào Giòn, Khoai Tây, Gỏi Cuốn, Sườn Nướng BBQ mật ong, Bánh Flan, Kem Trái Dừa (tránh Lẩu Thái chua cay, bia và cà phê). Nhóm 3–10 người: kết hợp khai vị/nhâm nhi + món chia sẻ chủ lực (Lẩu Thái, Sườn BBQ, Cơm/Mì) + đồ uống/tráng miệng và kiểm tra mã Voucher phù hợp.",
+        i18n: {
+            en: {
+                title: "Taste & Group Guide: Light/Healthy, Kid-Friendly, Warm & Sharing",
+                content:
+                    "For light/healthy preferences, suggest Grilled Chicken Salad, Fresh Spring Rolls, Seafood Soup, and Fresh Fruit. For warm comfort dishes, recommend Seafood Soup or Thai Seafood Hotpot. For children or non-spicy diners, recommend mild dishes like Seafood Soup, Fried Rice, Crispy Noodles, Fries, Spring Rolls, Honey BBQ Ribs, Caramel Flan, and Coconut Ice Cream (avoiding spicy Thai Hotpot, beer, and coffee). For groups of 3–10, pair starters with sharing mains and check active vouchers.",
+            },
+        },
+    },
+    {
+        title: "Gợi ý kết hợp Đồ uống giải khát & Tráng miệng",
+        slug: "goi-y-do-uong-va-trang-mieng",
+        category: "menu_guide",
+        priority: 7,
+        keywords: [
+            "đồ uống",
+            "giải khát",
+            "khát nước",
+            "trà",
+            "cà phê",
+            "bia",
+            "tráng miệng",
+            "đồ ngọt",
+            "kem",
+            "bánh flan",
+            "trái cây",
+            "drinks",
+            "dessert",
+        ],
+        content:
+            "Đồ uống giải khát tại RestoHub gồm Trà Đào Sả Cam Tươi (thanh mát, rất hợp dùng kèm món chiên nướng để đỡ ngấy), Cà Phê Sữa Đá Sài Gòn (đậm vị Robusta pha phin) và Bia Heineken ướp lạnh (hợp lai rai cùng Sườn Nướng BBQ, Khoai Tây và Lẩu Thái). Tráng miệng nhẹ nhàng có Bánh Flan Caramel mịn béo, Kem Trái Dừa Côn Đảo mát lạnh và Đĩa Trái Cây Thập Cẩm Mùa Hè thích hợp chia sẻ cả bàn.",
+        i18n: {
+            en: {
+                title: "Drinks & Desserts Pairing Guide",
+                content:
+                    "Refreshing beverages include Peach Lemongrass Orange Tea (ideal alongside grilled or fried mains), Saigon Iced Milk Coffee (traditional phin-brewed Robusta), and chilled Heineken Beer (great with BBQ Ribs, Fries, and Hotpot). Desserts include Caramel Flan, Con Dao Coconut Ice Cream, and Mixed Seasonal Fruit Platter for sharing.",
             },
         },
     },

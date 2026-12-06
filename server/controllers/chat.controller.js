@@ -302,7 +302,7 @@ export function answerDirectDateTimeQuery(text, now = new Date()) {
 
     // Let live DB lookup + Gemini handle menu, voucher, table availability, and personal order queries
     const asksLiveData =
-        /(gợi ý|goi y|tư vấn|tu van|món chay|mon chay|món ăn|mon an|thực đơn|thuc don|menu|ăn gì|an gi|voucher|khuyến mãi|giảm giá|dị ứng|giá bao nhiêu|kỷ niệm|sinh nhật|thanh toán|sepay|mang về|giao hàng|còn bàn|con ban|bàn trống|ban trong|chỗ trống|cho trong|đơn của tôi|don cua toi|lịch đặt bàn|lich dat ban|trạng thái|trang thai)/i.test(
+        /(gợi ý|goi y|tư vấn|tu van|món chay|mon chay|món ăn|mon an|thực đơn|thuc don|menu|ăn gì|an gi|ăn no|an no|ăn vặt|an vat|vui miệng|vui mieng|nhâm nhi|nham nhi|ăn nhẹ|an nhe|đói bụng|doi bung|giải khát|giai khat|voucher|khuyến mãi|giảm giá|dị ứng|giá bao nhiêu|kỷ niệm|sinh nhật|thanh toán|sepay|mang về|giao hàng|còn bàn|con ban|bàn trống|ban trong|chỗ trống|cho trong|đơn của tôi|don cua toi|lịch đặt bàn|lich dat ban|trạng thái|trang thai)/i.test(
             lower
         );
     if (asksLiveData) return null;
@@ -448,8 +448,9 @@ CHÍNH SÁCH CỐT LÕI (chỉ nhắc đúng ý khách hỏi):
 
 QUY TẮC BẮT BUỘC:
 - Chỉ sử dụng dữ liệu trong mục DỮ LIỆU THỰC TẾ TỪ HỆ THỐNG khi nêu tên món, giá, đánh giá, voucher, số bàn trống hay trạng thái đơn/đặt bàn. Không tự bịa món hoặc giá.
+- Hiểu đúng ngữ nghĩa tự nhiên của khách hàng khi hỏi món: "ăn no / chắc bụng / đói bụng" nghĩa là muốn món chính ăn no (cơm, mì, lẩu, sườn nướng...), TUYỆT ĐỐI không hiểu "no" là tên món ăn; tương tự "ăn vui miệng / ăn vặt / nhâm nhi / lai rai" là món nhâm nhi, khai vị nhẹ hoặc tráng miệng (như khoai tây, gỏi cuốn, bánh flan, kem, trái cây); "ăn nhẹ / thanh đạm" là salad, gỏi cuốn, súp; "ấm bụng" là súp, lẩu; "cho trẻ em / không cay" là món dịu vị không cay.
 - Khi có cả thực đơn và voucher cho câu hỏi nhóm/ngân sách, hãy nêu ngắn gọn tổng tạm tính và mã voucher giảm lợi nhất nếu đủ điều kiện đơn tối thiểu.
-- Nếu dữ liệu hệ thống chưa có món khớp, nói thật ngắn gọn và gợi ý món gần nhất có trong dữ liệu.
+- Chỉ báo "nhà hàng chưa có món này" khi khách hỏi đích danh một tên món cụ thể không có trong dữ liệu (ví dụ phở bò, pizza); sau đó gợi ý món gần nhất có trong thực đơn.
 - Nếu khách hỏi về thời gian mơ hồ hoặc thiếu ngày/giờ/số khách khi đặt bàn, hỏi lại nhẹ nhàng.
 - Ngắn gọn (2–6 dòng), lịch sự, tiếng Việt, không mở/kết bài dài dòng.
 - Không thêm mục "Nguồn dữ liệu" (giao diện tự hiển thị thẻ món ăn).
