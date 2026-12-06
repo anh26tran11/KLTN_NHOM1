@@ -10,6 +10,7 @@ import {
     Wifi,
     WifiOff,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 // Dùng prefix để phân biệt guest session và user session
 const GUEST_STORAGE_KEY = 'tc_support_conv_guest';
@@ -77,6 +78,7 @@ function TypingIndicator() {
 }
 
 export default function SupportChatBox() {
+    const { t } = useLanguage();
     const user = useSelector((state) => state.user);
 
     const [isOpen, setIsOpen] = useState(false);
@@ -288,7 +290,7 @@ export default function SupportChatBox() {
 
             // Kết nối lại với thông tin user mới (chỉ khi chat đang mở)
             if (isOpen) {
-                connectAndJoin(user.name || 'Khách', currentUserId);
+                connectAndJoin(user.name || t('supportChat.guestFallback'), currentUserId);
             }
         } else {
             // User đã logout → reset về trạng thái guest
@@ -331,7 +333,7 @@ export default function SupportChatBox() {
         const shouldConnect = isLoggedIn || nameEntered;
 
         if (shouldConnect && !socketRef.current?.connected) {
-            const name = isLoggedIn ? user.name || 'Khách' : guestName;
+            const name = isLoggedIn ? user.name || t('supportChat.guestFallback') : guestName;
             const userId = isLoggedIn ? user._id : null;
             // Đọc đúng key từ storage nếu chưa có trong ref
             if (!conversationIdRef.current) {
@@ -359,7 +361,7 @@ export default function SupportChatBox() {
         socketRef.current.emit('customer:message', {
             conversationId: conversationIdRef.current,
             text,
-            senderName: user?.name || guestName || 'Khách',
+            senderName: user?.name || guestName || t('supportChat.guestFallback'),
         });
         setInput('');
     };
@@ -371,7 +373,7 @@ export default function SupportChatBox() {
         }
     };
 
-    const customerName = user?.name || guestName || 'Khách';
+    const customerName = user?.name || guestName || t('supportChat.guestFallback');
     const showNameForm = !nameEntered && !user?._id;
 
     return (
@@ -385,7 +387,7 @@ export default function SupportChatBox() {
                                text-white shadow-2xl shadow-teal-500/40 hover:shadow-teal-500/60
                                flex items-center justify-center cursor-pointer
                                hover:scale-110 active:scale-95 transition-all duration-200"
-                    title="Chat với Shop"
+                    title={t('supportChat.buttonTitle')}
                 >
                     <MessageCircle size={26} />
                     {hasNewMessage && (
@@ -410,7 +412,7 @@ export default function SupportChatBox() {
                             </div>
                             <div>
                                 <p className="text-white font-semibold text-sm leading-tight">
-                                    Hỗ trợ trực tiếp
+                                    {t('supportChat.headerTitle')}
                                 </p>
                                 <div className="flex items-center gap-1">
                                     {connected ? (
@@ -420,7 +422,7 @@ export default function SupportChatBox() {
                                                 className="text-green-300"
                                             />
                                             <p className="text-emerald-100 text-[11px]">
-                                                Đang kết nối
+                                                {t('supportChat.connected')}
                                             </p>
                                         </>
                                     ) : (
@@ -430,7 +432,7 @@ export default function SupportChatBox() {
                                                 className="text-red-300"
                                             />
                                             <p className="text-red-200 text-[11px]">
-                                                Mất kết nối
+                                                {t('supportChat.disconnected')}
                                             </p>
                                         </>
                                     )}
@@ -462,7 +464,7 @@ export default function SupportChatBox() {
                             onClick={() => setIsMinimized(false)}
                             className="flex-1 flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer text-sm gap-1"
                         >
-                            <MessageCircle size={13} /> Tiếp tục hỗ trợ
+                            <MessageCircle size={13} /> {t('supportChat.resumeLabel')}
                         </button>
                     )}
 
@@ -479,10 +481,10 @@ export default function SupportChatBox() {
                                     </div>
                                     <div className="text-center">
                                         <p className="font-semibold text-gray-800 dark:text-gray-100">
-                                            Chat với Shop
+                                            {t('supportChat.guestHeading')}
                                         </p>
                                         <p className="text-sm text-gray-500 mt-1">
-                                            Vui lòng cho chúng tôi biết tên bạn
+                                            {t('supportChat.guestPrompt')}
                                         </p>
                                     </div>
                                     <form
@@ -494,7 +496,7 @@ export default function SupportChatBox() {
                                             onChange={(e) =>
                                                 setGuestName(e.target.value)
                                             }
-                                            placeholder="Nhập tên của bạn..."
+                                            placeholder={t('supportChat.namePlaceholder')}
                                             className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm outline-none focus:border-teal-400 transition"
                                             autoFocus
                                         />
@@ -502,7 +504,7 @@ export default function SupportChatBox() {
                                             type="submit"
                                             className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-sm font-medium cursor-pointer hover:opacity-90 transition"
                                         >
-                                            Bắt đầu chat
+                                            {t('supportChat.startChat')}
                                         </button>
                                     </form>
                                 </div>
@@ -513,11 +515,10 @@ export default function SupportChatBox() {
                                         {messages.length === 0 && (
                                             <div className="text-center text-sm text-gray-400 mt-6">
                                                 <p>
-                                                    👋 Xin chào {customerName}!
+                                                    👋 {t('supportChat.greeting', { name: customerName })}
                                                 </p>
                                                 <p className="mt-1">
-                                                    Nhân viên sẽ phản hồi sớm
-                                                    nhất có thể.
+                                                    {t('supportChat.replySoon')}
                                                 </p>
                                             </div>
                                         )}
@@ -538,7 +539,7 @@ export default function SupportChatBox() {
                                                     setInput(e.target.value)
                                                 }
                                                 onKeyDown={handleKeyDown}
-                                                placeholder="Nhập tin nhắn..."
+                                                placeholder={t('supportChat.messagePlaceholder')}
                                                 rows={1}
                                                 disabled={!connected}
                                                 className="flex-1 resize-none bg-transparent text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 outline-none leading-relaxed max-h-24 overflow-y-auto"
@@ -555,7 +556,7 @@ export default function SupportChatBox() {
                                             </button>
                                         </div>
                                         <p className="text-center text-[10px] text-gray-400 dark:text-gray-600 mt-1.5">
-                                            Phản hồi trong vòng vài phút
+                                            {t('supportChat.responseTimeHint')}
                                         </p>
                                     </div>
                                 </>

@@ -219,14 +219,7 @@ const ProductManagementPage = () => {
                             Quản lý sản phẩm
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                            <span className="sm:hidden">
-                                Quản lý món ăn, đồ uống, giá bán, khuyến mãi và
-                                tình trạng phục vụ.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Quản lý danh sách món ăn, đồ uống, giá bán,
-                                khuyến mãi và tình trạng phục vụ
-                            </span>
+                            Quản lý danh sách món ăn, đồ uống, giá bán, khuyến mãi và tình trạng phục vụ.
                         </p>
                     </div>
                 </div>

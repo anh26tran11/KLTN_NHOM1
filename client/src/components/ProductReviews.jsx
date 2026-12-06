@@ -7,8 +7,10 @@ import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
 import { formatTime } from '../utils/formatTime';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function ProductReviews({ productId, productName }) {
+    const { t } = useLanguage();
     const user = useSelector((state) => state.user);
     const [reviews, setReviews] = useState([]);
     const [stats, setStats] = useState({ totalReviews: 0, averageRating: 0, breakdown: {} });
@@ -88,17 +90,17 @@ export default function ProductReviews({ productId, productName }) {
     const handleSubmitReview = async (e) => {
         e.preventDefault();
         if (!user?._id) {
-            toast.error('Vui lòng đăng nhập để đánh giá món ăn');
+            toast.error(t('reviews.loginRequired'));
             return;
         }
 
         if (!canReviewState.hasOrdered) {
-            toast.error('Bạn chỉ có thể đánh giá sau khi đã gọi và thanh toán món này tại nhà hàng');
+            toast.error(t('reviews.orderRequired'));
             return;
         }
 
         if (!comment.trim()) {
-            toast.error('Vui lòng nhập nhận xét của bạn');
+            toast.error(t('reviews.commentRequired'));
             return;
         }
 
@@ -116,7 +118,7 @@ export default function ProductReviews({ productId, productName }) {
             });
 
             if (res.data.success) {
-                toast.success('Cảm ơn bạn đã gửi đánh giá cho món ăn!');
+                toast.success(t('reviews.submitSuccess'));
                 setComment('');
                 setModerationError('');
                 setShowForm(false);
@@ -125,7 +127,7 @@ export default function ProductReviews({ productId, productName }) {
             }
         } catch (error) {
             console.error('Error submitting review:', error);
-            const errMsg = error.response?.data?.message || 'Không thể gửi đánh giá';
+            const errMsg = error.response?.data?.message || t('reviews.submitError');
             if (error.response?.data?.code === 'CONTENT_VIOLATION') {
                 setModerationError(errMsg);
             }
@@ -147,7 +149,7 @@ export default function ProductReviews({ productId, productName }) {
         e.preventDefault();
         if (!editingReview) return;
         if (!editComment.trim()) {
-            toast.error('Vui lòng nhập nhận xét của bạn');
+            toast.error(t('reviews.commentRequired'));
             return;
         }
 
@@ -164,7 +166,7 @@ export default function ProductReviews({ productId, productName }) {
             });
 
             if (res.data.success) {
-                toast.success('Cập nhật đánh giá thành công!');
+                toast.success(t('reviews.updateSuccess'));
                 setEditingReview(null);
                 setEditModerationError('');
                 fetchReviews();
@@ -172,7 +174,7 @@ export default function ProductReviews({ productId, productName }) {
             }
         } catch (error) {
             console.error('Error updating review:', error);
-            const errMsg = error.response?.data?.message || 'Không thể cập nhật đánh giá';
+            const errMsg = error.response?.data?.message || t('reviews.updateError');
             if (error.response?.data?.code === 'CONTENT_VIOLATION') {
                 setEditModerationError(errMsg);
             }
@@ -184,7 +186,7 @@ export default function ProductReviews({ productId, productName }) {
 
     // PB19 - Handle customer deleting their own review
     const handleDeleteReview = async (reviewId) => {
-        if (!window.confirm('Bạn có chắc chắn muốn xóa đánh giá của mình về món ăn này?')) {
+        if (!window.confirm(t('reviews.deleteConfirm'))) {
             return;
         }
 
@@ -195,18 +197,18 @@ export default function ProductReviews({ productId, productName }) {
             });
 
             if (res.data.success) {
-                toast.success('Đã xóa đánh giá thành công');
+                toast.success(t('reviews.deleteSuccess'));
                 fetchReviews();
                 fetchCanReview();
             }
         } catch (error) {
             console.error('Error deleting review:', error);
-            toast.error(error.response?.data?.message || 'Không thể xóa đánh giá');
+            toast.error(error.response?.data?.message || t('reviews.deleteError'));
         }
     };
 
     const getInitials = (name) => {
-        if (!name) return 'K';
+        if (!name) return t('reviews.guestInitial');
         return name
             .split(' ')
             .map((w) => w[0])
@@ -216,11 +218,11 @@ export default function ProductReviews({ productId, productName }) {
     };
 
     const ratingDescriptions = {
-        5: 'Tuyệt vời, hương vị xuất sắc!',
-        4: 'Rất ngon, hài lòng',
-        3: 'Bình thường, tạm ổn',
-        2: 'Chưa hợp khẩu vị',
-        1: 'Cần cải thiện nhiều'
+        5: t('reviews.rating5'),
+        4: t('reviews.rating4'),
+        3: t('reviews.rating3'),
+        2: t('reviews.rating2'),
+        1: t('reviews.rating1')
     };
 
     const displayedReviews = React.useMemo(() => {
@@ -265,8 +267,8 @@ export default function ProductReviews({ productId, productName }) {
                     </div>
                     <span className="text-xs text-muted-foreground font-semibold">
                         {stats.totalReviews > 0
-                            ? `Dựa trên ${stats.totalReviews} lượt đánh giá thực tế`
-                            : 'Chưa có đánh giá nào'}
+                            ? t('reviews.basedOnCount', { count: stats.totalReviews })
+                            : t('reviews.noReviewsYet')}
                     </span>
                 </div>
 
@@ -274,17 +276,17 @@ export default function ProductReviews({ productId, productName }) {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
                             <h4 className="font-bold text-sm text-foreground">
-                                Cảm nhận của thực khách
+                                {t('reviews.sectionTitle')}
                             </h4>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                                Các đánh giá từ khách hàng đã thưởng thức món ăn
+                                {t('reviews.sectionSubtitle')}
                             </p>
                         </div>
                         {user?._id ? (
                             canReviewState.hasReviewed ? (
                                 <div className="flex items-center gap-2">
                                     <span className="text-xs font-semibold text-emerald-600 bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-500/20 flex items-center gap-1">
-                                        <CheckCircle2 size={13} /> Bạn đã đánh giá món này
+                                        <CheckCircle2 size={13} /> {t('reviews.alreadyReviewed')}
                                     </span>
                                 </div>
                             ) : canReviewState.hasOrdered ? (
@@ -293,17 +295,17 @@ export default function ProductReviews({ productId, productName }) {
                                     onClick={() => setShowForm(!showForm)}
                                     className="bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold self-start sm:self-auto h-9 px-4 rounded-xl shadow-sm cursor-pointer"
                                 >
-                                    {showForm ? 'Đóng form' : 'Viết đánh giá món'}
+                                    {showForm ? t('reviews.closeForm') : t('reviews.writeReview')}
                                 </Button>
                             ) : (
                                 <div className="flex items-center gap-1.5 text-xs text-amber-600 bg-amber-500/10 px-3 py-1.5 rounded-xl border border-amber-500/20 font-medium">
                                     <AlertCircle size={13} />
-                                    <span>Chỉ khách đã dùng món này mới có thể đánh giá</span>
+                                    <span>{t('reviews.verifiedDinersOnly')}</span>
                                 </div>
                             )
                         ) : (
                             <span className="text-xs text-muted-foreground italic">
-                                Đăng nhập tài khoản để viết nhận xét
+                                {t('reviews.loginPrompt')}
                             </span>
                         )}
                     </div>
@@ -342,7 +344,7 @@ export default function ProductReviews({ productId, productName }) {
                 >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <h4 className="font-bold text-sm text-foreground">
-                            Đánh giá món ăn: <span className="text-orange-600 font-black">{productName}</span>
+                            {t('reviews.rateDishLabel')} <span className="text-orange-600 font-black">{productName}</span>
                         </h4>
                         <div className="flex items-center gap-1.5">
                             <div className="flex items-center">
@@ -378,7 +380,7 @@ export default function ProductReviews({ productId, productName }) {
                             setComment(e.target.value);
                             if (moderationError) setModerationError('');
                         }}
-                        placeholder="Hãy chia sẻ cảm nhận của bạn về hương vị món ăn, cách trình bày, độ nóng sốt..."
+                        placeholder={t('reviews.commentPlaceholder')}
                         rows={3}
                         required
                         className="text-xs sm:text-sm bg-background rounded-xl border border-input focus:ring-2 focus:ring-orange-500"
@@ -398,7 +400,7 @@ export default function ProductReviews({ productId, productName }) {
                             onClick={() => setShowForm(false)}
                             className="rounded-xl text-xs h-9"
                         >
-                            Hủy bỏ
+                            {t('reviews.cancelBtn')}
                         </Button>
                         <Button
                             type="submit"
@@ -406,7 +408,7 @@ export default function ProductReviews({ productId, productName }) {
                             size="sm"
                             className="bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl text-xs h-9 px-5 shadow-sm"
                         >
-                            {submitting ? 'Đang gửi…' : 'Gửi đánh giá ngay'}
+                            {submitting ? t('reviews.submittingBtn') : t('reviews.submitBtn')}
                         </Button>
                     </div>
                 </form>
@@ -421,7 +423,7 @@ export default function ProductReviews({ productId, productName }) {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <h4 className="font-bold text-sm text-foreground flex items-center gap-1.5">
                             <Pencil size={15} className="text-blue-500" />
-                            Chỉnh sửa đánh giá món: <span className="text-blue-600 font-black">{productName}</span>
+                            {t('reviews.editDishLabel')} <span className="text-blue-600 font-black">{productName}</span>
                         </h4>
                         <div className="flex items-center gap-1.5">
                             <div className="flex items-center">
@@ -455,7 +457,7 @@ export default function ProductReviews({ productId, productName }) {
                             setEditComment(e.target.value);
                             if (editModerationError) setEditModerationError('');
                         }}
-                        placeholder="Chỉnh sửa nội dung nhận xét của bạn..."
+                        placeholder={t('reviews.editCommentPlaceholder')}
                         rows={3}
                         required
                         className="text-xs sm:text-sm bg-background rounded-xl border border-input focus:ring-2 focus:ring-blue-500"
@@ -475,7 +477,7 @@ export default function ProductReviews({ productId, productName }) {
                             onClick={() => setEditingReview(null)}
                             className="rounded-xl text-xs h-9 cursor-pointer"
                         >
-                            Hủy bỏ
+                            {t('reviews.cancelBtn')}
                         </Button>
                         <Button
                             type="submit"
@@ -483,7 +485,7 @@ export default function ProductReviews({ productId, productName }) {
                             size="sm"
                             className="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs h-9 px-5 shadow-sm cursor-pointer"
                         >
-                            {submittingEdit ? 'Đang lưu…' : 'Lưu thay đổi'}
+                            {submittingEdit ? t('reviews.savingBtn') : t('reviews.saveChangesBtn')}
                         </Button>
                     </div>
                 </form>
@@ -494,9 +496,9 @@ export default function ProductReviews({ productId, productName }) {
                 {displayedReviews.length === 0 ? (
                     <div className="py-12 text-center text-muted-foreground bg-card rounded-2xl border border-dashed border-border p-6">
                         <MessageSquare className="mx-auto h-10 w-10 text-muted-foreground/40 mb-2" />
-                        <p className="text-sm font-bold text-foreground">Chưa có đánh giá nào cho món ăn này.</p>
+                        <p className="text-sm font-bold text-foreground">{t('reviews.emptyTitle')}</p>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                            Hãy là người đầu tiên thưởng thức và chia sẻ cảm nhận của bạn!
+                            {t('reviews.emptySubtitle')}
                         </p>
                     </div>
                 ) : (
@@ -510,7 +512,7 @@ export default function ProductReviews({ productId, productName }) {
                                     {rev.userId?.avatar ? (
                                         <img
                                             src={rev.userId.avatar}
-                                            alt={rev.userId?.name || 'Khách hàng'}
+                                            alt={rev.userId?.name || t('reviews.defaultCustomer')}
                                             className="w-10 h-10 rounded-full object-cover border border-border shrink-0"
                                             onError={(e) => {
                                                 e.target.style.display = 'none';
@@ -523,7 +525,7 @@ export default function ProductReviews({ productId, productName }) {
                                     )}
                                     <div>
                                         <div className="font-bold text-sm text-foreground">
-                                            {rev.userId?.name || 'Khách hàng'}
+                                            {rev.userId?.name || t('reviews.defaultCustomer')}
                                         </div>
                                         <div className="flex items-center gap-1.5 mt-0.5">
                                             <div className="flex items-center">
@@ -552,19 +554,19 @@ export default function ProductReviews({ productId, productName }) {
                                             type="button"
                                             onClick={() => handleStartEdit(rev)}
                                             className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10 rounded-lg transition-colors text-xs flex items-center gap-1 cursor-pointer"
-                                            title="Sửa đánh giá"
+                                            title={t('reviews.editTitle')}
                                         >
                                             <Pencil size={13} />
-                                            <span className="hidden sm:inline">Sửa</span>
+                                            <span className="hidden sm:inline">{t('reviews.editBtn')}</span>
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => handleDeleteReview(rev._id)}
                                             className="p-1.5 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 rounded-lg transition-colors text-xs flex items-center gap-1 cursor-pointer"
-                                            title="Xóa đánh giá"
+                                            title={t('reviews.deleteTitle')}
                                         >
                                             <Trash2 size={13} />
-                                            <span className="hidden sm:inline">Xóa</span>
+                                            <span className="hidden sm:inline">{t('reviews.deleteBtn')}</span>
                                         </button>
                                     </div>
                                 )}
@@ -579,7 +581,11 @@ export default function ProductReviews({ productId, productName }) {
                                 <div className="ml-4 sm:ml-8 mt-2 p-3.5 rounded-2xl bg-orange-500/10 border-l-4 border-l-orange-500 text-xs space-y-1">
                                     <div className="flex items-center gap-1.5 font-bold text-orange-600">
                                         <CornerDownRight size={13} />
-                                        <span>Phản hồi từ Nhà hàng ({rev.reply.repliedBy?.name || 'Quản lý'})</span>
+                                        <span>
+                                            {t('reviews.restaurantReply', {
+                                                name: rev.reply.repliedBy?.name || t('reviews.defaultManager')
+                                            })}
+                                        </span>
                                         {rev.reply.repliedAt && (
                                             <span className="font-normal text-[11px] text-muted-foreground">
                                                 · {formatTime(rev.reply.repliedAt)}

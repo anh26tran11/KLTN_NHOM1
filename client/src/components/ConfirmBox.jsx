@@ -4,18 +4,24 @@ import { IoClose, IoWarningOutline, IoLogOutOutline, IoInformationCircleOutline 
 import Loading from './Loading';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
+import { useLanguage } from '../context/LanguageContext';
 
 const ConfirmBox = ({
     cancel,
     confirm,
     close,
-    title = 'Xác nhận đăng xuất?',
-    message = 'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản hiện tại không?',
-    confirmText = 'Đăng xuất',
-    cancelText = 'Hủy',
+    title,
+    message,
+    confirmText,
+    cancelText,
     confirmVariant = 'destructive', // 'default' | 'destructive'
     iconType = 'logout', // 'logout' | 'warning' | 'info'
 }) => {
+    const { t } = useLanguage();
+    const resolvedTitle = title ?? t('userMenu.logoutConfirmTitle');
+    const resolvedMessage = message ?? t('userMenu.logoutConfirmMessage');
+    const resolvedConfirmText = confirmText ?? t('userMenu.logout');
+    const resolvedCancelText = cancelText ?? t('common.cancel');
     const [confirmLoading, setConfirmLoading] = useState(false);
     const [cancelLoading, setCancelLoading] = useState(false);
 
@@ -57,8 +63,8 @@ const ConfirmBox = ({
                     type="button"
                     onClick={close}
                     disabled={confirmLoading || cancelLoading}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('imageViewer.closeEsc')}
+                    aria-label={t('common.close')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer disabled:opacity-50"
@@ -82,10 +88,10 @@ const ConfirmBox = ({
 
                     {/* Tiêu đề & Nội dung */}
                     <h3 className="font-bold text-lg sm:text-xl text-foreground font-display tracking-tight mb-2">
-                        {title}
+                        {resolvedTitle}
                     </h3>
                     <p className="text-sm text-muted-foreground leading-relaxed mb-7 max-w-[300px]">
-                        {message}
+                        {resolvedMessage}
                     </p>
 
                     {/* Khu vực Nút bấm */}
@@ -106,7 +112,7 @@ const ConfirmBox = ({
                             hover:bg-muted/80 hover:border-border hover:-translate-y-0.5 hover:shadow-sm
                             text-foreground transition-all duration-200 cursor-pointer active:translate-y-0 active:scale-[0.98]"
                         >
-                            {cancelLoading ? <Loading /> : cancelText}
+                            {cancelLoading ? <Loading /> : resolvedCancelText}
                         </Button>
 
                         {/* Nút Đăng xuất / Xác nhận (Có hiệu ứng Nổi + Phát sáng + Vệt sáng lướt qua) */}
@@ -132,7 +138,7 @@ const ConfirmBox = ({
                             <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out pointer-events-none" />
                             
                             <span className="relative z-10 flex items-center justify-center gap-2">
-                                {confirmLoading ? <Loading /> : confirmText}
+                                {confirmLoading ? <Loading /> : resolvedConfirmText}
                             </span>
                         </Button>
                     </div>

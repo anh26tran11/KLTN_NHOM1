@@ -82,18 +82,10 @@ const TableOrdersPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight leading-tight">
-                            <span className="sm:hidden">Đơn gọi món (POS)</span>
-                            <span className="hidden sm:inline">
-                                Quản lý đơn gọi món (POS)
-                            </span>
+                            Đơn gọi món (POS)
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                Theo dõi món đang nấu, bưng món cho khách và thu tiền qua VietQR.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Theo dõi món đang nấu, bưng món cho khách, in bill nhiệt K80 và thu tiền tự động qua VietQR SePay
-                            </span>
+                            Theo dõi món đang nấu, phục vụ tại bàn, in bill K80 và thu tiền qua VietQR.
                         </p>
                     </div>
                 </div>
@@ -118,8 +110,7 @@ const TableOrdersPage = () => {
                         className="w-full sm:w-auto h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 rounded-xl cursor-pointer whitespace-nowrap shadow-xs"
                     >
                         <PlusCircle className="w-4 h-4 shrink-0" />
-                        <span className="sm:hidden">Đặt món</span>
-                        <span className="hidden sm:inline">Đặt món cho khách</span>
+                        <span>Đặt món</span>
                     </Button>
                 </div>
             </Card>

@@ -8,8 +8,10 @@ import { updatedAvatar } from '../store/userSlice';
 import { IoClose } from 'react-icons/io5';
 import Loading from './Loading';
 import defaultAvatar from '../assets/defaultAvatar.png';
+import { useLanguage } from '../context/LanguageContext';
 
 const UserProfileAvatarEdit = ({ close }) => {
+    const { t } = useLanguage();
     const user = useSelector((state) => state.user);
     const dispatch = useDispatch();
     const [loading, setLoading] = useState(false);
@@ -53,8 +55,8 @@ const UserProfileAvatarEdit = ({ close }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('profile.avatarModal.closeEsc')}
+                    aria-label={t('common.close')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer"
@@ -67,7 +69,7 @@ const UserProfileAvatarEdit = ({ close }) => {
                     <div className="border-b border-border/60 px-6 py-4">
                         <div className="flex items-center justify-between">
                             <h3 className="text-base sm:text-lg font-bold text-highlight font-display uppercase tracking-wide">
-                                Cập nhật ảnh đại diện
+                                {t('profile.avatarModal.title')}
                             </h3>
                         </div>
                     </div>
@@ -92,7 +94,7 @@ const UserProfileAvatarEdit = ({ close }) => {
                     </div>
 
                     <p className="text-sm sm:text-base text-foreground font-medium text-center">
-                        Tải lên ảnh đại diện mới của bạn
+                        {t('profile.avatarModal.subtitle')}
                     </p>
 
                     <label
@@ -114,7 +116,7 @@ const UserProfileAvatarEdit = ({ close }) => {
                                 d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
                             />
                         </svg>
-                        {loading ? 'Đang tải lên...' : 'Chọn ảnh mới'}
+                        {loading ? t('profile.avatarModal.uploading') : t('profile.avatarModal.selectNew')}
                         <input
                             onChange={handleUploadAvatarImage}
                             type="file"
@@ -126,7 +128,7 @@ const UserProfileAvatarEdit = ({ close }) => {
                     </label>
 
                     <p className="text-xs text-muted-foreground text-center">
-                        Định dạng: JPG, PNG (tối đa 5MB)
+                        {t('profile.avatarModal.formatHint')}
                     </p>
                 </div>
 
@@ -139,7 +141,7 @@ const UserProfileAvatarEdit = ({ close }) => {
                     transition-colors border border-border/80"
                         disabled={loading}
                     >
-                        Hủy
+                        {t('common.cancel')}
                     </button>
                 </div>
                 </div>

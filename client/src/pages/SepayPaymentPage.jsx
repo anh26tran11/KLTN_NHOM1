@@ -8,6 +8,7 @@ import Axios from '../utils/Axios';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
 import { getSocket } from '../utils/socket';
 import PaymentQrImage from '../components/PaymentQrImage';
+import { useLanguage } from '../context/LanguageContext';
 
 const CANCEL_TOKEN_STORAGE_PREFIX = 'restohub_booking_cancel_';
 
@@ -47,6 +48,9 @@ function buildSuccessPath(paymentId, details) {
 }
 
 const SepayPaymentPage = () => {
+    const { t } = useLanguage();
+    const tRef = useRef(t);
+    tRef.current = t;
     const navigate = useNavigate();
     const location = useLocation();
     
@@ -93,7 +97,7 @@ const SepayPaymentPage = () => {
             timerIntervalRef.current = null;
             clearStoredCancelToken(id);
             setPaymentSuccess(true);
-            toast.success('Thanh toán thành công!');
+            toast.success(tRef.current('payment.paidSuccessToast'));
 
             clearTimeout(redirectTimeoutRef.current);
             redirectTimeoutRef.current = setTimeout(() => {
@@ -120,7 +124,7 @@ const SepayPaymentPage = () => {
         if (id) {
             setPaymentId(id);
         } else {
-            toast.error('Thiếu mã thanh toán!');
+            toast.error(tRef.current('payment.missingPaymentId'));
             navigate('/');
         }
     }, [location.search, navigate]);
@@ -153,7 +157,9 @@ const SepayPaymentPage = () => {
                         clearStoredCancelToken(paymentId);
                     }
                 } else {
-                    const msg = response.data.message || 'Không tìm thấy thông tin thanh toán';
+                    const msg =
+                        response.data.message ||
+                        tRef.current('payment.notFoundTitle');
                     setLoadError(msg);
                     toast.error(msg);
                 }
@@ -170,7 +176,7 @@ const SepayPaymentPage = () => {
                 console.error('Error fetching payment details:', error);
                 const msg =
                     error?.response?.data?.message ||
-                    'Không tìm thấy thông tin thanh toán hoặc mã giao dịch không hợp lệ.';
+                    tRef.current('payment.notFoundOrInvalid');
                 setLoadError(msg);
                 toast.error(msg);
             } finally {
@@ -219,7 +225,7 @@ const SepayPaymentPage = () => {
                 clearStoredCancelToken(paymentId);
                 setPaymentDetails((prev) => (prev ? { ...prev, status: 'cancelled', qrCode: null } : prev));
             } else if (!silent) {
-                toast.error('Hệ thống chưa nhận được khoản thanh toán của bạn. Vui lòng thử lại sau vài giây.');
+                toast.error(tRef.current('payment.notReceivedYet'));
             }
         } catch (error) {
             if (
@@ -232,7 +238,10 @@ const SepayPaymentPage = () => {
             }
             console.error('Error checking payment status:', error);
             if (!silent) {
-                toast.error(error?.response?.data?.message || 'Không kiểm tra được trạng thái thanh toán. Vui lòng thử lại.');
+                toast.error(
+                    error?.response?.data?.message ||
+                        tRef.current('payment.checkStatusErr')
+                );
             }
         } finally {
             if (controller && statusAbortRef.current === controller) {
@@ -367,12 +376,12 @@ const SepayPaymentPage = () => {
     // Handle Copy Click
     const handleCopy = (text, label) => {
         navigator.clipboard.writeText(text);
-        toast.success(`Đã sao chép ${label}!`);
+        toast.success(t('payment.copiedItem', { label }));
     };
 
     // Handle Cancel Click
     const handleCancelPayment = async (autoCancelled = false) => {
-        if (!autoCancelled && !window.confirm('Bạn có chắc muốn hủy thanh toán và đơn hàng này?')) {
+        if (!autoCancelled && !window.confirm(tRef.current('payment.cancelConfirm'))) {
             return;
         }
 
@@ -390,12 +399,19 @@ const SepayPaymentPage = () => {
             });
             clearStoredCancelToken(paymentId);
 
-            toast.error(autoCancelled ? 'Thời gian thanh toán đã hết hạn. Đơn hàng đã bị hủy.' : 'Đã hủy thanh toán & hủy đơn hàng');
+            toast.error(
+                autoCancelled
+                    ? tRef.current('payment.expiredToast')
+                    : tRef.current('payment.cancelledToast')
+            );
             
             navigate(paymentDetails?.isBooking ? '/booking' : '/cart');
         } catch (error) {
             console.error('Error cancelling payment:', error);
-            toast.error(error?.response?.data?.message || 'Có lỗi xảy ra khi hủy thanh toán');
+            toast.error(
+                error?.response?.data?.message ||
+                    tRef.current('payment.cancelErr')
+            );
             navigate('/');
         } finally {
             setLoading(false);
@@ -414,7 +430,7 @@ const SepayPaymentPage = () => {
             <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
                 <div className="text-center">
                     <FaSpinner className="animate-spin text-5xl text-primary mx-auto mb-4" />
-                    <p className="text-lg text-muted-foreground">Đang tải thông tin thanh toán...</p>
+                    <p className="text-lg text-muted-foreground">{t('payment.loadingInfo')}</p>
                 </div>
             </div>
         );
@@ -427,22 +443,22 @@ const SepayPaymentPage = () => {
                     <div className="w-20 h-20 bg-destructive/10 border-2 border-destructive/40 rounded-full flex items-center justify-center mx-auto mb-5 text-destructive text-4xl">
                         <FaTimesCircle />
                     </div>
-                    <h2 className="text-2xl font-bold mb-2 text-foreground">Không tìm thấy thông tin thanh toán</h2>
+                    <h2 className="text-2xl font-bold mb-2 text-foreground">{t('payment.notFoundTitle')}</h2>
                     <p className="text-sm text-muted-foreground mb-6">
-                        {loadError || 'Đơn đặt bàn hoặc giao dịch này không tồn tại hoặc đã hết hạn.'}
+                        {loadError || t('payment.notFoundDesc')}
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <button
                             onClick={() => navigate('/booking')}
                             className="px-5 py-2.5 rounded-xl border border-border hover:bg-muted font-medium transition cursor-pointer"
                         >
-                            Quay lại đặt bàn
+                            {t('payment.backToBooking')}
                         </button>
                         <button
                             onClick={() => navigate('/')}
                             className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/95 transition cursor-pointer"
                         >
-                            Về trang chủ
+                            {t('common.backHome')}
                         </button>
                     </div>
                 </div>
@@ -457,22 +473,24 @@ const SepayPaymentPage = () => {
                     <div className="w-20 h-20 bg-destructive/10 border-2 border-destructive/40 rounded-full flex items-center justify-center mx-auto mb-5 text-destructive text-4xl">
                         <FaTimesCircle />
                     </div>
-                    <h2 className="text-2xl font-bold mb-2 text-destructive">Giao dịch đã bị hủy</h2>
+                    <h2 className="text-2xl font-bold mb-2 text-destructive">{t('payment.txCancelledTitle')}</h2>
                     <p className="text-sm text-muted-foreground mb-6">
-                        Mã thanh toán <span className="font-mono font-semibold text-foreground">{paymentDetails.paymentId}</span> đã bị hủy và không thể tiếp tục chuyển khoản.
+                        {t('payment.txCancelledPre')}{' '}
+                        <span className="font-mono font-semibold text-foreground">{paymentDetails.paymentId}</span>{' '}
+                        {t('payment.txCancelledPost')}
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <button
                             onClick={() => navigate(paymentDetails.isBooking ? '/booking' : '/cart')}
                             className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/95 transition cursor-pointer"
                         >
-                            {paymentDetails.isBooking ? 'Đặt bàn lại' : 'Quay lại giỏ hàng'}
+                            {paymentDetails.isBooking ? t('payment.bookAgain') : t('payment.backToCart')}
                         </button>
                         <button
                             onClick={() => navigate('/')}
                             className="px-5 py-2.5 rounded-xl border border-border hover:bg-muted font-medium transition cursor-pointer"
                         >
-                            Về trang chủ
+                            {t('common.backHome')}
                         </button>
                     </div>
                 </div>
@@ -499,10 +517,10 @@ const SepayPaymentPage = () => {
                         >
                             <FaCheckCircle />
                         </motion.div>
-                        <h2 className="text-3xl font-bold mb-3 text-green-600 dark:text-green-400">Thanh toán thành công!</h2>
-                        <p className="text-muted-foreground mb-6">Hệ thống đã nhận được tiền và xác nhận đơn đặt hàng của bạn.</p>
+                        <h2 className="text-3xl font-bold mb-3 text-green-600 dark:text-green-400">{t('payment.paidSuccessTitle')}</h2>
+                        <p className="text-muted-foreground mb-6">{t('payment.paidSuccessDesc')}</p>
                         <div className="text-sm bg-muted/50 rounded-xl p-4 border border-border text-muted-foreground">
-                            Đang điều hướng về trang kết quả...
+                            {t('payment.redirecting')}
                         </div>
                     </motion.div>
                 ) : (
@@ -519,11 +537,11 @@ const SepayPaymentPage = () => {
                                 <div className="relative bg-white p-3 sm:p-4 rounded-2xl shadow-xl border border-border">
                                     <PaymentQrImage
                                         src={paymentDetails.qrCode || ''}
-                                        alt="VietQR Payment Code"
+                                        alt={t('payment.qrAlt')}
                                         className="w-52 h-52 sm:w-64 sm:h-64 mx-auto object-contain rounded-lg"
                                         containerClassName="min-w-[208px] min-h-[208px] sm:min-w-[256px] sm:min-h-[256px]"
                                         onRetryConfig={() => setDetailsReloadCount((c) => c + 1)}
-                                        emptyMessage="Không thể tạo mã QR lúc này. Bạn vẫn có thể chuyển khoản thủ công theo thông tin bên cạnh hoặc bấm Thử lại."
+                                        emptyMessage={t('payment.qrEmptyFallback')}
                                     />
                                 </div>
                             </div>
@@ -531,10 +549,10 @@ const SepayPaymentPage = () => {
                             <div className="mt-6 text-center">
                                 <div className="inline-flex items-center space-x-2 text-amber-600 dark:text-amber-400 font-medium bg-amber-500/10 px-4 py-1.5 rounded-full border border-amber-500/20 mb-4 animate-pulse">
                                     <FaSpinner className="animate-spin text-sm" />
-                                    <span>Đang chờ chuyển khoản...</span>
+                                    <span>{t('payment.waitingTransfer')}</span>
                                 </div>
                                 <div className="text-muted-foreground text-sm">
-                                    Thời gian thanh toán còn lại:
+                                    {t('payment.timeRemaining')}
                                     <span className="ml-1.5 font-mono text-amber-600 dark:text-amber-400 font-bold text-lg bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
                                         {formatTime(timeLeft)}
                                     </span>
@@ -545,26 +563,27 @@ const SepayPaymentPage = () => {
                         {/* Right Side: Bank details & Actions */}
                         <div className="flex-1 p-4 sm:p-8 flex flex-col justify-between min-w-0">
                             <div>
-                                <h2 className="text-xl sm:text-2xl font-bold mb-1 text-foreground">Thông tin chuyển khoản</h2>
-                                <p className="text-xs text-muted-foreground mb-6">Vui lòng chuyển đúng số tiền và nội dung chuyển khoản dưới đây.</p>
+                                <h2 className="text-xl sm:text-2xl font-bold mb-1 text-foreground">{t('payment.bankDetailsTitle')}</h2>
+                                <p className="text-xs text-muted-foreground mb-6">{t('payment.bankDetailsDesc')}</p>
 
                                 <div className="space-y-4">
                                     <div className="bg-muted/40 border border-border/80 rounded-xl p-4 flex justify-between items-center">
                                         <div>
-                                            <div className="text-xs text-muted-foreground">Ngân hàng</div>
+                                            <div className="text-xs text-muted-foreground">{t('payment.bankName')}</div>
                                             <div className="font-bold text-foreground">{paymentDetails.bankName}</div>
                                         </div>
                                     </div>
 
                                     <div className="bg-muted/40 border border-border/80 rounded-xl p-4 flex justify-between items-center">
                                         <div>
-                                            <div className="text-xs text-muted-foreground">Số tài khoản</div>
+                                            <div className="text-xs text-muted-foreground">{t('payment.accountNumber')}</div>
                                             <div className="font-mono font-bold text-foreground text-lg">{paymentDetails.accountNumber}</div>
                                         </div>
                                         <button
-                                            onClick={() => handleCopy(paymentDetails.accountNumber, 'số tài khoản')}
+                                            onClick={() => handleCopy(paymentDetails.accountNumber, t('payment.copyAccountNumberLabel'))}
                                             className="text-muted-foreground hover:text-primary p-2 hover:bg-muted rounded-lg transition"
-                                            title="Sao chép"
+                                            title={t('common.copy')}
+                                            aria-label={t('common.copy')}
                                         >
                                             <FaCopy />
                                         </button>
@@ -572,7 +591,7 @@ const SepayPaymentPage = () => {
 
                                     <div className="bg-muted/40 border border-border/80 rounded-xl p-4 flex justify-between items-center">
                                         <div>
-                                            <div className="text-xs text-muted-foreground">Chủ tài khoản</div>
+                                            <div className="text-xs text-muted-foreground">{t('payment.accountHolder')}</div>
                                             <div className="font-bold text-foreground uppercase">{paymentDetails.accountName}</div>
                                         </div>
                                     </div>
@@ -580,7 +599,7 @@ const SepayPaymentPage = () => {
                                     {paymentDetails.originalAmount && paymentDetails.originalAmount !== paymentDetails.amount && (
                                         <div className="bg-muted/40 border border-border/80 rounded-xl p-4 flex justify-between items-center">
                                             <div>
-                                                <div className="text-xs text-muted-foreground">Tổng tiền hóa đơn (Giá gốc thực đơn)</div>
+                                                <div className="text-xs text-muted-foreground">{t('payment.originalBillAmount')}</div>
                                                 <div className="font-bold text-muted-foreground text-lg font-mono">
                                                     {DisplayPriceInVND(paymentDetails.originalAmount)}
                                                 </div>
@@ -590,20 +609,21 @@ const SepayPaymentPage = () => {
 
                                     <div className="bg-muted/40 border border-border/80 rounded-xl p-4 flex justify-between items-center">
                                         <div>
-                                            <div className="text-xs text-muted-foreground">Số tiền chuyển khoản (Môi trường Test)</div>
+                                            <div className="text-xs text-muted-foreground">{t('payment.transferAmountTest')}</div>
                                             <div className="font-bold text-primary text-2xl font-mono">
                                                 {DisplayPriceInVND(paymentDetails.amount)}
                                             </div>
                                             {paymentDetails.originalAmount && paymentDetails.originalAmount !== paymentDetails.amount && (
                                                 <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-1">
-                                                    * Số tiền thực tế được chia nhỏ để tiện thử nghiệm thanh toán
+                                                    {t('payment.testAmountNote')}
                                                 </div>
                                             )}
                                         </div>
                                         <button
-                                            onClick={() => handleCopy(paymentDetails.amount.toString(), 'số tiền')}
+                                            onClick={() => handleCopy(paymentDetails.amount.toString(), t('payment.copyAmountLabel'))}
                                             className="text-muted-foreground hover:text-primary p-2 hover:bg-muted rounded-lg transition"
-                                            title="Sao chép"
+                                            title={t('common.copy')}
+                                            aria-label={t('common.copy')}
                                         >
                                             <FaCopy />
                                         </button>
@@ -613,16 +633,17 @@ const SepayPaymentPage = () => {
                                         <div className="absolute inset-y-0 left-0 w-1 bg-amber-500"></div>
                                         <div>
                                             <div className="text-xs text-amber-700 dark:text-amber-400 flex items-center">
-                                                <span>Nội dung chuyển khoản (Bắt buộc ghi chính xác)</span>
+                                                <span>{t('payment.memoRequired')}</span>
                                             </div>
                                             <div className="font-mono font-black text-amber-700 dark:text-amber-400 text-lg sm:text-xl tracking-wider select-all mt-1 break-all">
                                                 {paymentDetails.memo}
                                             </div>
                                         </div>
                                         <button
-                                            onClick={() => handleCopy(paymentDetails.memo, 'nội dung chuyển khoản')}
+                                            onClick={() => handleCopy(paymentDetails.memo, t('payment.copyMemoLabel'))}
                                             className="text-amber-700 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 p-2 hover:bg-amber-500/20 rounded-lg transition"
-                                            title="Sao chép"
+                                            title={t('common.copy')}
+                                            aria-label={t('common.copy')}
                                         >
                                             <FaCopy />
                                         </button>
@@ -639,7 +660,7 @@ const SepayPaymentPage = () => {
                                     {checking ? (
                                         <FaSpinner className="animate-spin" />
                                     ) : (
-                                        <span>Đã chuyển khoản - Kiểm tra trạng thái</span>
+                                        <span>{t('payment.checkStatusBtn')}</span>
                                     )}
                                 </button>
                                 
@@ -648,7 +669,7 @@ const SepayPaymentPage = () => {
                                     className="w-full bg-transparent hover:bg-destructive/10 text-destructive border border-destructive/30 font-medium py-3 rounded-xl flex items-center justify-center space-x-2 active:scale-[0.98] transition duration-200 cursor-pointer"
                                 >
                                     <FaTimesCircle />
-                                    <span>Hủy giao dịch & Hủy đơn hàng</span>
+                                    <span>{t('payment.cancelTxBtn')}</span>
                                 </button>
                             </div>
                         </div>

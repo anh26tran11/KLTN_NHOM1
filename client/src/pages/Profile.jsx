@@ -30,8 +30,11 @@ import ConfirmBox from '@/components/ConfirmBox';
 import { getSocket } from '@/utils/socket';
 import { isRestaurantStaff } from '@/utils/routePermissions';
 import BookingShareCard from '@/components/BookingShareCard';
+import { useLanguage } from '@/context/LanguageContext';
 
 const Profile = () => {
+    const { t, language } = useLanguage();
+    const dateLocale = language === 'en' ? 'en-US' : 'vi-VN';
     const user = useSelector((state) => state?.user);
     const isStaff = isRestaurantStaff(user?.role);
     const showBookingHistory = Boolean(user?._id) && !isStaff;
@@ -155,7 +158,7 @@ const Profile = () => {
             if (targetUrl) {
                 navigate(targetUrl);
             } else {
-                toast.error('Không thể khởi tạo phiên thanh toán cọc');
+                toast.error(t('profile.toastDepositSessionError'));
             }
         } catch (error) {
             AxiosToastError(error);
@@ -173,7 +176,7 @@ const Profile = () => {
                 data: { _id: bookingToCancel._id }
             });
             if (res.data.success) {
-                toast.success(res.data.message || 'Đã hủy đặt bàn');
+                toast.success(res.data.message || t('profile.toastBookingCancelled'));
                 setBookingToCancel(null);
                 fetchMyBookings();
             }
@@ -185,16 +188,16 @@ const Profile = () => {
     const getRoleInfo = (role) => {
         switch (role) {
             case 'MANAGER':
-                return { label: 'Quản lý (Manager)', badgeClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30' };
+                return { label: t('profile.roles.manager'), badgeClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30' };
             case 'CHEF':
-                return { label: 'Đầu bếp (Chef)', badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' };
+                return { label: t('profile.roles.chef'), badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30' };
             case 'CASHIER':
-                return { label: 'Thu ngân (Cashier)', badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30' };
+                return { label: t('profile.roles.cashier'), badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30' };
             case 'WAITER':
-                return { label: 'Nhân viên phục vụ (Waiter)', badgeClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30' };
+                return { label: t('profile.roles.waiter'), badgeClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30' };
             case 'USER':
             default:
-                return { label: 'Khách hàng (Customer)', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' };
+                return { label: t('profile.roles.customer'), badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' };
         }
     };
 
@@ -203,26 +206,26 @@ const Profile = () => {
             case 'confirmed':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        <CheckCircle2 size={12} /> Đã xác nhận
+                        <CheckCircle2 size={12} /> {t('common.bookingStatus.confirmed')}
                     </span>
                 );
             case 'cancelled':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                        <XCircle size={12} /> Đã hủy
+                        <XCircle size={12} /> {t('common.bookingStatus.cancelled')}
                     </span>
                 );
             case 'completed':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                        <CheckCircle2 size={12} /> Hoàn tất
+                        <CheckCircle2 size={12} /> {t('common.bookingStatus.completed')}
                     </span>
                 );
             case 'pending':
             default:
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                        <Clock size={12} /> Chờ xác nhận
+                        <Clock size={12} /> {t('common.bookingStatus.pending')}
                     </span>
                 );
         }
@@ -232,11 +235,11 @@ const Profile = () => {
         // Vietnamese phone number validation: 10 digits starting with 0
         const mobileRegex = /^0[1-9][0-9]{8}$/;
         if (!mobile) {
-            setMobileError('Vui lòng nhập số điện thoại');
+            setMobileError('required');
             return false;
         }
         if (!mobileRegex.test(mobile)) {
-            setMobileError('Số điện thoại không hợp lệ');
+            setMobileError('invalid');
             return false;
         }
         setMobileError('');
@@ -292,14 +295,14 @@ const Profile = () => {
             'image/webp',
         ];
         if (!validTypes.includes(file.type)) {
-            toast.error('Chỉ chấp nhận file ảnh (JPG, PNG, WEBP)');
+            toast.error(t('profile.toastInvalidImageType'));
             return;
         }
 
         // Validate file size (max 5MB)
         const maxSize = 5 * 1024 * 1024; // 5MB
         if (file.size > maxSize) {
-            toast.error('Kích thước ảnh không được vượt quá 5MB');
+            toast.error(t('profile.toastImageTooLarge'));
             return;
         }
 
@@ -335,7 +338,7 @@ const Profile = () => {
 
             if (responseData.success) {
                 toast.success(
-                    responseData.message || 'Cập nhật avatar thành công'
+                    responseData.message || t('profile.toastAvatarUpdated')
                 );
                 dispatch(updatedAvatar(responseData.data.avatar));
                 // Reset states
@@ -396,7 +399,7 @@ const Profile = () => {
         e.preventDefault();
 
         if (!passwordData.currentPassword) {
-            toast.error('Vui lòng nhập mật khẩu hiện tại');
+            toast.error(t('profile.toastCurrentPasswordRequired'));
             return;
         }
 
@@ -413,7 +416,7 @@ const Profile = () => {
             if (response.data.success) {
                 // Show success toast
                 toast.success(
-                    response.data.message || 'Xác thực mật khẩu thành công'
+                    response.data.message || t('profile.toastPasswordVerified')
                 );
 
                 // If password is correct, navigate to reset password page
@@ -434,9 +437,7 @@ const Profile = () => {
 
             if (newFailedAttempts >= 3) {
                 setShowForgotPassword(true);
-                toast.error(
-                    'Bạn đã nhập sai mật khẩu quá 3 lần. Vui lòng thử lại sau hoặc sử dụng chức năng quên mật khẩu.'
-                );
+                toast.error(t('profile.toastTooManyAttempts'));
             } else {
                 AxiosToastError(error);
             }
@@ -455,19 +456,19 @@ const Profile = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Tài khoản cá nhân
+                            {t('profile.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                             {isStaff
-                                ? 'Cập nhật hồ sơ và quản lý bảo mật mật khẩu'
-                                : 'Cập nhật hồ sơ, xem lịch sử đặt bàn và quản lý bảo mật mật khẩu'}
+                                ? t('profile.subtitleStaff')
+                                : t('profile.subtitleCustomer')}
                         </p>
                     </div>
                 </div>
 
                 <div className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto shrink-0 ${getRoleInfo(user.role).badgeClass}`}>
                     <ShieldCheck size={14} />
-                    <span>Vai trò: {getRoleInfo(user.role).label}</span>
+                    <span>{t('profile.roleBadge', { role: getRoleInfo(user.role).label })}</span>
                 </div>
             </Card>
 
@@ -479,15 +480,15 @@ const Profile = () => {
                         } sm:inline-flex`}
                     >
                         <TabsTrigger value="account" className="px-1.5 sm:px-3 text-[11px] sm:text-sm">
-                            Hồ sơ tài khoản
+                            {t('profile.tabs.account')}
                         </TabsTrigger>
                         {showBookingHistory && (
                             <TabsTrigger value="bookings" className="px-1.5 sm:px-3 text-[11px] sm:text-sm">
-                                Lịch sử đặt bàn
+                                {t('profile.tabs.bookings')}
                             </TabsTrigger>
                         )}
                         <TabsTrigger value="password" className="px-1.5 sm:px-3 text-[11px] sm:text-sm">
-                            Đổi mật khẩu
+                            {t('profile.tabs.password')}
                         </TabsTrigger>
                     </TabsList>
                 </div>
@@ -497,16 +498,16 @@ const Profile = () => {
                             <CardHeader className="pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div>
                                     <CardTitle className="text-base sm:text-lg text-foreground font-bold">
-                                        Thông tin tài khoản
+                                        {t('profile.account.title')}
                                     </CardTitle>
                                     <CardDescription className="text-xs sm:text-sm">
-                                        Quản lý thông tin liên hệ và ảnh đại diện của bạn
+                                        {t('profile.account.desc')}
                                     </CardDescription>
                                 </div>
                             </CardHeader>
                             <CardContent className="space-y-6">
                                 <div className="space-y-4">
-                                    <Label>Avatar Hiện Tại</Label>
+                                    <Label>{t('profile.account.currentAvatar')}</Label>
                                     <div className="grid justify-items-center justify-start gap-2.5">
                                         <div className="flex items-center space-x-4 relative">
                                             <div
@@ -553,10 +554,10 @@ const Profile = () => {
                                                 className="text-sm border border-primary rounded-lg px-2 py-1 cursor-pointer hover:opacity-80"
                                             >
                                                 {loading
-                                                    ? 'Đang tải lên...'
+                                                    ? t('profile.account.uploading')
                                                     : selectedAvatar
-                                                    ? 'Đổi ảnh'
-                                                    : 'Chọn ảnh'}
+                                                    ? t('profile.account.changePhoto')
+                                                    : t('profile.account.choosePhoto')}
                                             </Label>
                                             <Input
                                                 onChange={handleAvatarSelect}
@@ -578,7 +579,7 @@ const Profile = () => {
                                                     {loading ? (
                                                         <Loading />
                                                     ) : (
-                                                        'Xác nhận thay đổi'
+                                                        t('profile.account.confirmAvatar')
                                                     )}
                                                 </Button>
                                                 <Button
@@ -589,17 +590,17 @@ const Profile = () => {
                                                     variant="outline"
                                                     size="sm"
                                                 >
-                                                    Hủy
+                                                    {t('common.cancel')}
                                                 </Button>
                                             </div>
                                         )}
                                     </div>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="full-name">Họ và Tên</Label>
+                                    <Label htmlFor="full-name">{t('profile.account.fullName')}</Label>
                                     <Input
                                         type="text"
-                                        placeholder="Nhập họ và tên"
+                                        placeholder={t('profile.account.fullNamePlaceholder')}
                                         value={userData.name}
                                         name="name"
                                         onChange={handleOnChange}
@@ -608,7 +609,7 @@ const Profile = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="email">Email</Label>
+                                    <Label htmlFor="email">{t('profile.account.email')}</Label>
                                     <Input
                                         type="email"
                                         value={userData.email}
@@ -620,10 +621,10 @@ const Profile = () => {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="phone">Số Điện Thoại</Label>
+                                    <Label htmlFor="phone">{t('profile.account.phone')}</Label>
                                     <Input
                                         type="tel"
-                                        placeholder="Nhập số điện thoại"
+                                        placeholder={t('profile.account.phonePlaceholder')}
                                         value={userData.mobile}
                                         name="mobile"
                                         onChange={(e) => {
@@ -646,12 +647,12 @@ const Profile = () => {
                                     />
                                     {mobileError && (
                                         <p className="text-sm text-red-500 mt-1">
-                                            {mobileError}
+                                            {t(`profile.mobileErrors.${mobileError}`)}
                                         </p>
                                     )}
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="role">Vai Trò Hệ Thống (Role)</Label>
+                                    <Label htmlFor="role">{t('profile.account.systemRole')}</Label>
                                     <div className="flex items-center gap-2">
                                         <Input
                                             type="text"
@@ -664,7 +665,7 @@ const Profile = () => {
                                         </span>
                                     </div>
                                     <p className="text-xs text-muted-foreground">
-                                        Vai trò này xác định quyền truy cập vào các tính năng trong hệ thống RestoHub
+                                        {t('profile.account.systemRoleHint')}
                                     </p>
                                 </div>
                             </CardContent>
@@ -674,7 +675,7 @@ const Profile = () => {
                                     type="submit"
                                     className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-semibold px-6 cursor-pointer"
                                 >
-                                    {loading ? <Loading /> : 'Lưu Thay Đổi'}
+                                    {loading ? <Loading /> : t('profile.account.saveChanges')}
                                 </Button>
                             </CardFooter>
                         </form>
@@ -688,10 +689,10 @@ const Profile = () => {
                         <CardHeader className="pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
                                 <CardTitle className="text-base sm:text-lg text-foreground font-bold">
-                                    Lịch sử đặt bàn
+                                    {t('profile.bookings.title')}
                                 </CardTitle>
                                 <CardDescription className="text-xs sm:text-sm">
-                                    Theo dõi các lượt đặt bàn, thời gian, số lượng khách và trạng thái phục vụ
+                                    {t('profile.bookings.desc')}
                                 </CardDescription>
                             </div>
                             <div className="flex items-center gap-2.5">
@@ -702,13 +703,13 @@ const Profile = () => {
                                     className="h-10 px-3.5 text-xs sm:text-sm rounded-xl font-medium flex items-center gap-2 cursor-pointer"
                                 >
                                     <RotateCcw className={`w-3.5 h-3.5 ${loadingBookings ? 'animate-spin text-primary' : ''}`} />
-                                    Làm mới
+                                    {t('profile.bookings.refresh')}
                                 </Button>
                                 <Button
                                     onClick={() => navigate('/booking')}
                                     className="bg-primary hover:bg-primary/90 text-primary-foreground h-10 px-4 text-xs sm:text-sm rounded-xl font-semibold shadow-xs cursor-pointer"
                                 >
-                                    + Đặt bàn mới
+                                    {t('profile.bookings.newBooking')}
                                 </Button>
                             </div>
                         </CardHeader>
@@ -716,22 +717,22 @@ const Profile = () => {
                             {loadingBookings ? (
                                 <div className="py-12 text-center text-muted-foreground">
                                     <Loading />
-                                    <p className="text-xs mt-2">Đang tải lịch sử đặt bàn...</p>
+                                    <p className="text-xs mt-2">{t('profile.bookings.loading')}</p>
                                 </div>
                             ) : myBookings.length === 0 ? (
                                 <div className="py-12 text-center space-y-3 bg-muted/20 rounded-xl border border-dashed border-border p-6">
                                     <Calendar className="w-10 h-10 mx-auto text-muted-foreground/40" />
                                     <p className="font-bold text-foreground text-sm">
-                                        Bạn chưa có lượt đặt bàn nào
+                                        {t('profile.bookings.emptyTitle')}
                                     </p>
                                     <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                                        Đặt bàn trước tại RestoHub để có vị trí đẹp nhất và nhận ưu đãi hấp dẫn
+                                        {t('profile.bookings.emptyDesc')}
                                     </p>
                                     <Button
                                         onClick={() => navigate('/booking')}
                                         className="bg-primary text-primary-foreground text-xs font-bold rounded-xl mt-2 cursor-pointer"
                                     >
-                                        Đặt bàn ngay
+                                        {t('profile.bookings.bookNow')}
                                     </Button>
                                 </div>
                             ) : (
@@ -746,11 +747,17 @@ const Profile = () => {
                                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
                                                     <div className="flex items-start sm:items-center gap-3 min-w-0">
                                                         <div className="min-w-10 h-10 px-1.5 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                                                            {b.tableId?.tableNumber ? `B${b.tableId.tableNumber}` : '🍽️'}
+                                                            {b.tableId?.tableNumber
+                                                                ? t('profile.bookings.tableShort', { table: b.tableId.tableNumber })
+                                                                : '🍽️'}
                                                         </div>
                                                         <div className="min-w-0">
                                                             <div className="font-bold text-sm text-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                                                <span>Bàn {b.tableId?.tableNumber || 'Chưa xếp'}</span>
+                                                                <span>
+                                                                    {b.tableId?.tableNumber
+                                                                        ? t('profile.bookings.tableNumber', { table: b.tableId.tableNumber })
+                                                                        : t('profile.bookings.tableUnassigned')}
+                                                                </span>
                                                                 {b.tableId?.location && (
                                                                     <span className="text-xs font-normal text-muted-foreground flex items-center gap-0.5">
                                                                         <MapPin size={11} /> {b.tableId.location}
@@ -760,7 +767,7 @@ const Profile = () => {
                                                             <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5">
                                                                     <span className="flex items-center gap-1 whitespace-nowrap">
                                                                         <Calendar size={12} />
-                                                                        {b.bookingDate ? new Date(b.bookingDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—'}
+                                                                        {b.bookingDate ? new Date(b.bookingDate).toLocaleDateString(dateLocale, { timeZone: 'Asia/Ho_Chi_Minh' }) : '—'}
                                                                     </span>
                                                                     <span className="flex items-center gap-1 whitespace-nowrap">
                                                                         <Clock size={12} />
@@ -768,7 +775,7 @@ const Profile = () => {
                                                                     </span>
                                                                     <span className="flex items-center gap-1 whitespace-nowrap">
                                                                         <Users size={12} />
-                                                                        {b.numberOfGuests} khách
+                                                                        {t('profile.bookings.guestsCount', { count: b.numberOfGuests })}
                                                                     </span>
                                                                 </div>
                                                             </div>
@@ -783,15 +790,15 @@ const Profile = () => {
                                                         <div className="space-y-1">
                                                             {b.specialRequests && (
                                                                 <p className="text-muted-foreground italic">
-                                                                    Ghi chú: "{b.specialRequests}"
+                                                                    {t('profile.bookings.specialNote', { note: b.specialRequests })}
                                                                 </p>
                                                             )}
                                                             {b.depositAmount > 0 && (
                                                                 <p className="text-muted-foreground flex flex-wrap items-center gap-1">
                                                                     <CreditCard size={12} />
-                                                                    <span>Tiền cọc: <strong className="text-foreground">{b.depositAmount.toLocaleString('vi-VN')}đ</strong></span>
+                                                                    <span>{t('profile.bookings.depositLabel')} <strong className="text-foreground">{b.depositAmount.toLocaleString('vi-VN')}đ</strong></span>
                                                                     <span className={b.depositPaid ? 'text-emerald-500 font-bold' : 'text-amber-500 font-bold'}>
-                                                                        ({b.depositPaid ? 'Đã thanh toán' : 'Chưa thanh toán'})
+                                                                        ({b.depositPaid ? t('profile.bookings.depositPaid') : t('profile.bookings.depositUnpaid')})
                                                                     </span>
                                                                 </p>
                                                             )}
@@ -810,7 +817,7 @@ const Profile = () => {
                                                                     ) : (
                                                                         <QrCode className="w-3.5 h-3.5" />
                                                                     )}
-                                                                    <span>Thanh toán cọc</span>
+                                                                    <span>{t('profile.bookings.payDeposit')}</span>
                                                                 </Button>
                                                             )}
                                                             {canCancel && (
@@ -820,7 +827,7 @@ const Profile = () => {
                                                                     onClick={() => setBookingToCancel(b)}
                                                                     className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900 dark:hover:bg-rose-950 text-xs h-8 rounded-xl cursor-pointer"
                                                                 >
-                                                                    Hủy đặt bàn
+                                                                    {t('profile.bookings.cancelBooking')}
                                                                 </Button>
                                                             )}
                                                         </div>
@@ -856,17 +863,16 @@ const Profile = () => {
                         <form onSubmit={handleSubmitChangePassword}>
                             <CardHeader className="pb-6">
                                 <CardTitle className="text-base sm:text-lg text-foreground font-bold">
-                                    Xác minh danh tính
+                                    {t('profile.password.title')}
                                 </CardTitle>
                                 <CardDescription className="text-xs sm:text-sm">
-                                    Vì lý do bảo mật, vui lòng nhập mật khẩu
-                                    hiện tại của bạn để tiếp tục.
+                                    {t('profile.password.desc')}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6">
                                 <div className="space-y-2">
                                     <Label htmlFor="currentPassword">
-                                        Mật khẩu hiện tại
+                                        {t('profile.password.currentLabel')}
                                     </Label>
                                     <div className="relative">
                                         <Input
@@ -878,7 +884,7 @@ const Profile = () => {
                                             name="currentPassword"
                                             value={passwordData.currentPassword}
                                             onChange={handleOnChange}
-                                            placeholder="Nhập mật khẩu hiện tại"
+                                            placeholder={t('profile.password.currentPlaceholder')}
                                             required
                                             className="text-xs sm:text-sm h-10 rounded-xl"
                                         />
@@ -900,9 +906,9 @@ const Profile = () => {
                                     </div>
                                     {showForgotPassword && (
                                         <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                                            Quên mật khẩu hiện tại?{' '}
+                                            {t('profile.password.forgotPrompt')}{' '}
                                             <Link to="/forgot-password" className="underline font-semibold">
-                                                Đặt lại mật khẩu qua Email
+                                                {t('profile.password.resetByEmail')}
                                             </Link>
                                         </p>
                                     )}
@@ -914,7 +920,7 @@ const Profile = () => {
                                     type="submit"
                                     className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-semibold px-6 cursor-pointer"
                                 >
-                                    {loading ? <Loading /> : 'Tiếp Tục'}
+                                    {loading ? <Loading /> : t('profile.password.continue')}
                                 </Button>
                             </CardFooter>
                         </form>
@@ -931,14 +937,14 @@ const Profile = () => {
                     close={() => setBookingToCancel(null)}
                     cancel={() => setBookingToCancel(null)}
                     confirm={handleConfirmCancelBooking}
-                    title="Xác nhận hủy đặt bàn"
+                    title={t('profile.cancelModal.title')}
                     message={
                         bookingToCancel.depositPaid
-                            ? 'Lượt đặt bàn này đã thanh toán cọc. Nếu hủy trước giờ hẹn trên 24 tiếng, nhà hàng sẽ hỗ trợ hoàn lại tiền cọc. Bạn có chắc chắn muốn hủy?'
-                            : 'Bạn có chắc chắn muốn hủy lượt đặt bàn này không?'
+                            ? t('profile.cancelModal.messageWithDeposit')
+                            : t('profile.cancelModal.messageStandard')
                     }
-                    confirmText="Xác nhận hủy"
-                    cancelText="Giữ lại"
+                    confirmText={t('profile.cancelModal.confirm')}
+                    cancelText={t('profile.cancelModal.keep')}
                 />
             )}
         </div>

@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useGlobalContext } from '../provider/GlobalProvider';
+import { useLanguage } from '../context/LanguageContext';
 import toast from 'react-hot-toast';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
 import { useNavigate } from 'react-router-dom';
@@ -58,6 +59,10 @@ const MyOrders = () => {
     const navigate = useNavigate();
     const orders = useSelector((state) => state.orders.data || []);
     const { fetchOrder } = useGlobalContext();
+    const { t, language, localize } = useLanguage();
+    const dateLocale = language === 'en' ? 'en-US' : 'vi-VN';
+    const tRef = useRef(t);
+    tRef.current = t;
 
     const [imageURL, setImageURL] = useState('');
     const [activeTab, setActiveTab] = useState('all');
@@ -100,7 +105,7 @@ const MyOrders = () => {
             setRefreshing(true);
             await Promise.all([fetchActiveTable(), dispatch(fetchOrder())]);
         } catch {
-            toast.error('Không thể làm mới danh sách đơn hàng');
+            toast.error(t('orders.toastRefreshError'));
         } finally {
             setRefreshing(false);
         }
@@ -116,9 +121,9 @@ const MyOrders = () => {
             fetchActiveTable();
             if (data?.status === 'paid') {
                 toast.success(
-                    `Hóa đơn Bàn ${
-                        data?.tableNumber || ''
-                    } đã thanh toán hoàn tất! Cảm ơn bạn đã dùng bữa tại nhà hàng.`,
+                    tRef.current('orders.toastTablePaid', {
+                        table: data?.tableNumber || '',
+                    }),
                     { icon: '🎉', duration: 7000 }
                 );
                 dispatch(fetchOrder());
@@ -132,7 +137,9 @@ const MyOrders = () => {
                     activeTableOrder.tableNumber?.toUpperCase()
             ) {
                 toast(
-                    `🍲 Món "${data.dishName}" của bạn đã nấu xong và đang được nhân viên bưng lên bàn!`,
+                    tRef.current('orders.toastDishReady', {
+                        dish: data.dishName,
+                    }),
                     { icon: '🚀', duration: 6000 }
                 );
             }
@@ -161,7 +168,9 @@ const MyOrders = () => {
                 await dispatch(fetchOrder());
             } catch (error) {
                 toast.error(
-                    'Không thể tải danh sách đơn hàng: ' + error.message
+                    tRef.current('orders.toastLoadError', {
+                        message: error.message,
+                    })
                 );
             }
         };
@@ -182,7 +191,9 @@ const MyOrders = () => {
             });
             if (res.data.success) {
                 toast.success(
-                    `Đã gửi yêu cầu thanh toán tới nhân viên cho Bàn ${activeTableOrder.tableNumber}. Nhân viên sẽ tới bàn hỗ trợ bạn ngay!`,
+                    t('orders.toastPaymentRequested', {
+                        table: activeTableOrder.tableNumber,
+                    }),
                     { icon: '🔔', duration: 6000 }
                 );
                 setActiveTableOrder((prev) => ({
@@ -199,7 +210,7 @@ const MyOrders = () => {
             console.error('Error requesting payment:', error);
             toast.error(
                 error.response?.data?.message ||
-                    'Không thể gửi yêu cầu thanh toán'
+                    t('orders.toastPaymentRequestError')
             );
         } finally {
             setRequestingPayment(false);
@@ -210,7 +221,7 @@ const MyOrders = () => {
         e.preventDefault();
         if (!reviewingOrder?.productId) return;
         if (!comment.trim()) {
-            toast.error('Vui lòng nhập nhận xét của bạn');
+            toast.error(t('orders.toastReviewEmpty'));
             return;
         }
 
@@ -228,7 +239,7 @@ const MyOrders = () => {
             });
 
             if (res.data.success) {
-                toast.success('Cảm ơn bạn đã gửi đánh giá món ăn!');
+                toast.success(t('orders.toastReviewSuccess'));
                 setReviewingOrder(null);
                 setComment('');
                 setReviewModerationError('');
@@ -236,7 +247,8 @@ const MyOrders = () => {
             }
         } catch (error) {
             console.error('Error reviewing order:', error);
-            const errMsg = error.response?.data?.message || 'Không thể gửi đánh giá';
+            const errMsg =
+                error.response?.data?.message || t('orders.toastReviewError');
             if (error.response?.data?.code === 'CONTENT_VIOLATION') {
                 setReviewModerationError(errMsg);
             }
@@ -249,7 +261,7 @@ const MyOrders = () => {
     const copyOrderCode = (code) => {
         if (!code) return;
         navigator.clipboard?.writeText(code);
-        toast.success(`Đã sao chép mã đơn ${code}`);
+        toast.success(t('orders.toastCopiedCode', { code }));
     };
 
     const stats = useMemo(() => {
@@ -278,6 +290,32 @@ const MyOrders = () => {
         };
     }, [orders]);
 
+    const getPaymentStatusLabel = useCallback(
+        (order) => {
+            const ps =
+                typeof order?.payment_status === 'string'
+                    ? order.payment_status.trim()
+                    : '';
+            if (ps === 'Hoàn tiền' || ps.toLowerCase() === 'refunded') {
+                return t('orders.paymentStatus.refunded');
+            }
+            if (isCancelledOrder(order)) {
+                return t('orders.paymentStatus.cancelled');
+            }
+            if (isPaidOrder(order)) {
+                return t('orders.paymentStatus.paid');
+            }
+            if (
+                !ps ||
+                ['Chờ thanh toán', 'Đang chờ thanh toán', 'pending'].includes(ps)
+            ) {
+                return t('orders.paymentStatus.pending');
+            }
+            return ps;
+        },
+        [t]
+    );
+
     const filteredOrders = useMemo(() => {
         return orders.filter((order) => {
             if (activeTab === 'paid' && !isPaidOrder(order)) return false;
@@ -296,13 +334,15 @@ const MyOrders = () => {
                 const fields = [
                     order?.orderId,
                     order?.product_details?.name,
+                    localize(order?.product_details, 'name'),
                     order?.payment_status,
+                    getPaymentStatusLabel(order),
                 ].filter(Boolean);
                 return fields.some((f) => String(f).toLowerCase().includes(q));
             }
             return true;
         });
-    }, [orders, activeTab, searchTerm]);
+    }, [orders, activeTab, searchTerm, localize, getPaymentStatusLabel]);
 
     const hasFilters = activeTab !== 'all' || Boolean(searchTerm.trim());
 
@@ -311,32 +351,37 @@ const MyOrders = () => {
             case 'pending':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-                        <Clock className="w-3 h-3" /> Chờ chế biến
+                        <Clock className="w-3 h-3" />{' '}
+                        {t('orders.kitchenStatus.pending')}
                     </span>
                 );
             case 'processing':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/25">
-                        <Flame className="w-3 h-3" /> Bếp đang nấu
+                        <Flame className="w-3 h-3" />{' '}
+                        {t('orders.kitchenStatus.processing')}
                     </span>
                 );
             case 'shipped':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25">
-                        <Sparkles className="w-3 h-3" /> Đã nấu xong
+                        <Sparkles className="w-3 h-3" />{' '}
+                        {t('orders.kitchenStatus.shipped')}
                     </span>
                 );
             case 'delivered':
             case 'completed':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-                        <CheckCircle2 className="w-3 h-3" /> Hoàn thành
+                        <CheckCircle2 className="w-3 h-3" />{' '}
+                        {t('orders.kitchenStatus.completed')}
                     </span>
                 );
             case 'cancelled':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25">
-                        <XCircle className="w-3 h-3" /> Đã hủy
+                        <XCircle className="w-3 h-3" />{' '}
+                        {t('orders.kitchenStatus.cancelled')}
                     </span>
                 );
             default:
@@ -354,11 +399,10 @@ const MyOrders = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Đơn món & Tiến độ món đã gọi
+                            {t('orders.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Theo dõi tiến độ chế biến theo thời gian thực tại
-                            bàn và quản lý lịch sử đơn món của bạn
+                            {t('orders.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -375,14 +419,14 @@ const MyOrders = () => {
                                 refreshing ? 'animate-spin text-primary' : ''
                             }`}
                         />
-                        Làm mới
+                        {t('orders.refresh')}
                     </Button>
                     <Button
                         onClick={() => navigate('/')}
                         className="h-10 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 flex-1 sm:flex-initial cursor-pointer"
                     >
                         <Plus className="w-4 h-4" />
-                        Xem thực đơn
+                        {t('orders.viewMenu')}
                     </Button>
                 </div>
             </Card>
@@ -396,15 +440,18 @@ const MyOrders = () => {
                     <div className="min-w-0 w-full">
                         <div className="text-base sm:text-xl lg:text-2xl font-bold text-foreground leading-tight">
                             {activeTableOrder
-                                ? `Bàn ${activeTableOrder.tableNumber}`
-                                : 'Chưa mở bàn'}
+                                ? t('orders.tableLabel', {
+                                      table: activeTableOrder.tableNumber,
+                                  })
+                                : t('orders.noActiveTable')}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             {activeTableOrder
-                                ? `${
-                                      activeTableOrder.items?.length || 0
-                                  } món đang phục vụ`
-                                : 'Trạng thái dùng bữa hiện tại'}
+                                ? t('orders.activeDishesServing', {
+                                      count:
+                                          activeTableOrder.items?.length || 0,
+                                  })
+                                : t('orders.currentDiningStatus')}
                         </div>
                     </div>
                 </div>
@@ -415,10 +462,10 @@ const MyOrders = () => {
                     </div>
                     <div className="min-w-0 w-full">
                         <div className="text-base sm:text-xl lg:text-2xl font-bold text-foreground leading-tight">
-                            {stats.total} mục
+                            {t('orders.itemsCount', { count: stats.total })}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Tổng món đã gọi trong lịch sử
+                            {t('orders.totalOrderedHint')}
                         </div>
                     </div>
                 </div>
@@ -429,10 +476,10 @@ const MyOrders = () => {
                     </div>
                     <div className="min-w-0 w-full">
                         <div className="text-base sm:text-xl lg:text-2xl font-bold text-emerald-600 dark:text-emerald-400 leading-tight">
-                            {stats.paidCount} mục
+                            {t('orders.itemsCount', { count: stats.paidCount })}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Đã thanh toán hoàn tất
+                            {t('orders.paidOrdersHint')}
                         </div>
                     </div>
                 </div>
@@ -446,7 +493,7 @@ const MyOrders = () => {
                             {DisplayPriceInVND(stats.totalSpent)}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Tổng chi tiêu tích lũy
+                            {t('orders.totalSpentHint')}
                         </div>
                     </div>
                 </div>
@@ -464,32 +511,34 @@ const MyOrders = () => {
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <h2 className="text-lg sm:text-xl font-bold tracking-tight">
-                                        Tiến độ món ăn · Bàn{' '}
-                                        {activeTableOrder.tableNumber}
+                                        {t('orders.liveProgressTitle', {
+                                            table: activeTableOrder.tableNumber,
+                                        })}
                                     </h2>
                                     {activeTableOrder.paymentRequest
                                         ?.requested ? (
                                         <span className="text-[11px] font-bold bg-rose-600 text-white px-2.5 py-0.5 rounded-full shadow-xs animate-pulse">
-                                            Đã gọi thanh toán
+                                            {t('orders.paymentRequestedBadge')}
                                         </span>
                                     ) : (
                                         <span className="text-[11px] font-bold bg-emerald-500 text-white px-2.5 py-0.5 rounded-full shadow-xs">
-                                            Đang phục vụ trực tiếp
+                                            {t('orders.liveServingBadge')}
                                         </span>
                                     )}
                                 </div>
                                 <p className="text-xs text-white/90 mt-0.5">
-                                    Mở bàn lúc{' '}
-                                    {activeTableOrder.createdAt
-                                        ? new Date(
-                                              activeTableOrder.createdAt
-                                          ).toLocaleTimeString('vi-VN', {
-                                              hour: '2-digit',
-                                              minute: '2-digit',
-                                          })
-                                        : 'vừa mới đây'}{' '}
-                                    · {activeTableOrder.items?.length || 0} món
-                                    đã gọi
+                                    {t('orders.tableOpenedAt', {
+                                        time: activeTableOrder.createdAt
+                                            ? new Date(
+                                                  activeTableOrder.createdAt
+                                              ).toLocaleTimeString(dateLocale, {
+                                                  hour: '2-digit',
+                                                  minute: '2-digit',
+                                              })
+                                            : t('orders.justNow'),
+                                        count:
+                                            activeTableOrder.items?.length || 0,
+                                    })}
                                 </p>
                             </div>
                         </div>
@@ -497,7 +546,7 @@ const MyOrders = () => {
                         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
                             <div className="px-3.5 py-1.5 rounded-xl bg-black/25 backdrop-blur-xs text-right">
                                 <div className="text-[10px] text-white/80 font-medium">
-                                    Tạm tính hiện tại
+                                    {t('orders.currentSubtotal')}
                                 </div>
                                 <div className="text-base sm:text-lg font-bold text-white">
                                     {DisplayPriceInVND(activeTableOrder.total)}
@@ -509,7 +558,7 @@ const MyOrders = () => {
                                 className="bg-white hover:bg-white/90 text-orange-700 font-semibold rounded-xl text-xs sm:text-sm h-10 px-4 flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Plus className="w-4 h-4" />
-                                Gọi thêm món
+                                {t('orders.orderMore')}
                             </Button>
 
                             <Button
@@ -522,8 +571,8 @@ const MyOrders = () => {
                             >
                                 <Receipt className="w-4 h-4" />
                                 {activeTableOrder.paymentRequest?.requested
-                                    ? 'Đã gọi thanh toán'
-                                    : 'Yêu cầu thanh toán'}
+                                    ? t('orders.paymentRequestedBtn')
+                                    : t('orders.requestPaymentBtn')}
                             </Button>
                         </div>
                     </div>
@@ -532,16 +581,16 @@ const MyOrders = () => {
                         <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-medium text-amber-700 dark:text-amber-300 flex items-center justify-between gap-2">
                             <span className="flex items-center gap-2">
                                 <BellRing className="w-4 h-4 text-amber-500 shrink-0 animate-bounce" />
-                                Đã gửi yêu cầu thanh toán tới nhân viên! Nhân
-                                viên đang in phiếu và sẽ tới Bàn{' '}
-                                {activeTableOrder.tableNumber} ngay.
+                                {t('orders.paymentRequestedBanner', {
+                                    table: activeTableOrder.tableNumber,
+                                })}
                             </span>
                             <Button
                                 variant="ghost"
                                 onClick={() => setOpenPaymentModal(true)}
                                 className="text-xs h-8 px-2.5 underline font-semibold shrink-0 hover:bg-amber-500/20 cursor-pointer"
                             >
-                                Đổi hình thức
+                                {t('orders.changeMethod')}
                             </Button>
                         </div>
                     )}
@@ -554,6 +603,9 @@ const MyOrders = () => {
                                 const itemImg = Array.isArray(item.image)
                                     ? item.image[0]
                                     : item.image || '/placeholder.jpg';
+                                const itemName =
+                                    localize(item, 'name') ||
+                                    t('orders.dishFallback');
 
                                 return (
                                     <div
@@ -563,7 +615,7 @@ const MyOrders = () => {
                                         <div className="flex items-center gap-3 min-w-0">
                                             <img
                                                 src={itemImg}
-                                                alt={item.name}
+                                                alt={itemName}
                                                 onError={(e) => {
                                                     e.target.src =
                                                         '/placeholder.jpg';
@@ -572,10 +624,10 @@ const MyOrders = () => {
                                             />
                                             <div className="min-w-0 space-y-0.5">
                                                 <p className="font-semibold text-sm text-foreground truncate">
-                                                    {item.name}
+                                                    {itemName}
                                                 </p>
                                                 <p className="text-xs text-muted-foreground">
-                                                    SL:{' '}
+                                                    {t('orders.qtyShort')}{' '}
                                                     <strong className="text-foreground">
                                                         ×{item.quantity}
                                                     </strong>
@@ -586,7 +638,9 @@ const MyOrders = () => {
                                                 </p>
                                                 {item.notes && (
                                                     <p className="text-xs italic text-amber-500 truncate">
-                                                        Ghi chú: {item.notes}
+                                                        {t('orders.noteLabel', {
+                                                            note: item.notes,
+                                                        })}
                                                     </p>
                                                 )}
                                             </div>
@@ -599,7 +653,9 @@ const MyOrders = () => {
                                                     className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-xs font-semibold flex items-center gap-1 rounded-full"
                                                 >
                                                     <Clock className="w-3 h-3" />{' '}
-                                                    Chờ chế biến
+                                                    {t(
+                                                        'orders.liveDishStatus.pending'
+                                                    )}
                                                 </Badge>
                                             )}
                                             {itemStatus === 'cooking' && (
@@ -608,7 +664,9 @@ const MyOrders = () => {
                                                     className="bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30 text-xs font-semibold flex items-center gap-1 rounded-full animate-pulse"
                                                 >
                                                     <Flame className="w-3 h-3" />{' '}
-                                                    Bếp đang nấu
+                                                    {t(
+                                                        'orders.liveDishStatus.cooking'
+                                                    )}
                                                 </Badge>
                                             )}
                                             {itemStatus === 'done' && (
@@ -617,7 +675,9 @@ const MyOrders = () => {
                                                     className="bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30 text-xs font-semibold flex items-center gap-1 rounded-full"
                                                 >
                                                     <Sparkles className="w-3 h-3" />{' '}
-                                                    Chờ bưng lên
+                                                    {t(
+                                                        'orders.liveDishStatus.done'
+                                                    )}
                                                 </Badge>
                                             )}
                                             {itemStatus === 'served' && (
@@ -626,7 +686,9 @@ const MyOrders = () => {
                                                     className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold flex items-center gap-1 rounded-full"
                                                 >
                                                     <CheckCircle2 className="w-3 h-3" />{' '}
-                                                    Đã phục vụ
+                                                    {t(
+                                                        'orders.liveDishStatus.served'
+                                                    )}
                                                 </Badge>
                                             )}
 
@@ -656,25 +718,29 @@ const MyOrders = () => {
                             value="all"
                             className="flex-1 sm:flex-initial text-xs sm:text-sm cursor-pointer"
                         >
-                            Tất cả ({stats.total})
+                            {t('orders.tabs.all', { count: stats.total })}
                         </TabsTrigger>
                         <TabsTrigger
                             value="paid"
                             className="flex-1 sm:flex-initial text-xs sm:text-sm cursor-pointer"
                         >
-                            Đã thanh toán ({stats.paidCount})
+                            {t('orders.tabs.paid', { count: stats.paidCount })}
                         </TabsTrigger>
                         <TabsTrigger
                             value="pending"
                             className="flex-1 sm:flex-initial text-xs sm:text-sm cursor-pointer"
                         >
-                            Đang xử lý ({stats.pendingCount})
+                            {t('orders.tabs.pending', {
+                                count: stats.pendingCount,
+                            })}
                         </TabsTrigger>
                         <TabsTrigger
                             value="cancelled"
                             className="flex-1 sm:flex-initial text-xs sm:text-sm cursor-pointer"
                         >
-                            Đã hủy ({stats.cancelledCount})
+                            {t('orders.tabs.cancelled', {
+                                count: stats.cancelledCount,
+                            })}
                         </TabsTrigger>
                     </TabsList>
 
@@ -682,7 +748,7 @@ const MyOrders = () => {
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                             type="text"
-                            placeholder="Tìm theo mã đơn hoặc tên món ăn..."
+                            placeholder={t('orders.searchPlaceholder')}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="pl-10 pr-8 h-10 rounded-xl bg-background text-xs sm:text-sm"
@@ -691,6 +757,7 @@ const MyOrders = () => {
                             <button
                                 type="button"
                                 onClick={() => setSearchTerm('')}
+                                aria-label={t('orders.clearSearch')}
                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                             >
                                 <X className="w-3.5 h-3.5" />
@@ -709,13 +776,13 @@ const MyOrders = () => {
                     <div className="space-y-1 max-w-md">
                         <p className="text-sm sm:text-base font-bold text-foreground">
                             {hasFilters
-                                ? 'Không tìm thấy đơn món nào phù hợp với bộ lọc'
-                                : 'Bạn chưa có lịch sử đơn món nào'}
+                                ? t('orders.emptyFilteredTitle')
+                                : t('orders.emptyTitle')}
                         </p>
                         <p className="text-xs sm:text-sm text-muted-foreground">
                             {hasFilters
-                                ? 'Hãy thử chuyển sang phân mục "Tất cả" hoặc xóa từ khóa tìm kiếm.'
-                                : 'Khám phá thực đơn phong phú của nhà hàng để đặt món và theo dõi tiến độ chế biến ngay tại đây.'}
+                                ? t('orders.emptyFilteredDesc')
+                                : t('orders.emptyDesc')}
                         </p>
                     </div>
                     {hasFilters ? (
@@ -728,7 +795,7 @@ const MyOrders = () => {
                             className="mt-1 h-10 px-4 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
                         >
                             <RotateCcw className="w-4 h-4" />
-                            Đặt lại bộ lọc
+                            {t('orders.resetFilters')}
                         </Button>
                     ) : (
                         <Button
@@ -736,7 +803,7 @@ const MyOrders = () => {
                             className="mt-1 h-10 px-5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl text-xs sm:text-sm shadow-xs cursor-pointer"
                         >
                             <Utensils className="w-4 h-4" />
-                            Khám phá thực đơn ngay
+                            {t('orders.exploreMenuNow')}
                         </Button>
                     )}
                 </Card>
@@ -745,6 +812,9 @@ const MyOrders = () => {
                     {filteredOrders.map((order, index) => {
                         const paid = isPaidOrder(order);
                         const cancelled = isCancelledOrder(order);
+                        const dishName =
+                            localize(order?.product_details, 'name') ||
+                            t('orders.dishFallback');
 
                         return (
                             <Card
@@ -767,7 +837,9 @@ const MyOrders = () => {
                                                             order.orderId
                                                         )
                                                     }
-                                                    title="Sao chép mã đơn"
+                                                    title={t(
+                                                        'orders.copyOrderCode'
+                                                    )}
                                                     className="p-0.5 rounded hover:bg-primary/15 cursor-pointer"
                                                 >
                                                     <Copy className="w-3 h-3" />
@@ -780,7 +852,7 @@ const MyOrders = () => {
                                         {order?.createdAt &&
                                             new Date(
                                                 order.createdAt
-                                            ).toLocaleDateString('vi-VN', {
+                                            ).toLocaleDateString(dateLocale, {
                                                 day: '2-digit',
                                                 month: '2-digit',
                                                 year: 'numeric',
@@ -798,10 +870,7 @@ const MyOrders = () => {
                                                 ?.image?.[0] ||
                                             '/placeholder.jpg'
                                         }
-                                        alt={
-                                            order?.product_details?.name ||
-                                            'Món ăn'
-                                        }
+                                        alt={dishName}
                                         className="border border-border/80 w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-xl shadow-xs cursor-pointer hover:opacity-85 transition-opacity shrink-0"
                                         onError={(e) => {
                                             e.target.src = '/placeholder.jpg';
@@ -815,12 +884,11 @@ const MyOrders = () => {
                                     />
                                     <div className="flex flex-col gap-1 flex-1 min-w-0">
                                         <h3 className="font-semibold text-foreground text-sm sm:text-base line-clamp-2">
-                                            {order?.product_details?.name ||
-                                                'Món ăn'}
+                                            {dishName}
                                         </h3>
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                             <span>
-                                                Số lượng:{' '}
+                                                {t('orders.quantityLabel')}{' '}
                                                 <strong className="text-foreground">
                                                     ×{order?.quantity || 1}
                                                 </strong>
@@ -834,7 +902,9 @@ const MyOrders = () => {
 
                                 {cancelled && order?.cancelReason && (
                                     <div className="bg-rose-500/10 border border-rose-500/25 px-3 py-2 rounded-xl text-xs text-rose-600 dark:text-rose-400">
-                                        <strong>Lý do hủy:</strong>{' '}
+                                        <strong>
+                                            {t('orders.cancelReasonLabel')}
+                                        </strong>{' '}
                                         {order.cancelReason}
                                     </div>
                                 )}
@@ -851,8 +921,7 @@ const MyOrders = () => {
                                                       : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25'
                                             }`}
                                         >
-                                            {order?.payment_status ||
-                                                'Chờ thanh toán'}
+                                            {getPaymentStatusLabel(order)}
                                         </span>
 
                                         {getKitchenStatusBadge(order?.status)}
@@ -870,7 +939,7 @@ const MyOrders = () => {
                                                 className="h-9 px-3.5 rounded-xl text-xs font-medium flex items-center gap-1.5 text-amber-500 border-amber-500/30 hover:bg-amber-500/10 cursor-pointer"
                                             >
                                                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                                                Đánh giá
+                                                {t('orders.reviewBtn')}
                                             </Button>
                                         )}
                                         <Button
@@ -887,7 +956,7 @@ const MyOrders = () => {
                                             }}
                                             className="h-9 px-3.5 rounded-xl text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer"
                                         >
-                                            Đặt lại món
+                                            {t('orders.reorderBtn')}
                                         </Button>
                                     </div>
                                 </div>
@@ -913,12 +982,12 @@ const MyOrders = () => {
                                 <span className="p-2 rounded-xl bg-emerald-500/15 text-emerald-600">
                                     <Receipt className="h-5 w-5" />
                                 </span>
-                                Yêu cầu thanh toán · Bàn{' '}
-                                {activeTableOrder.tableNumber}
+                                {t('orders.paymentModal.title', {
+                                    table: activeTableOrder.tableNumber,
+                                })}
                             </DialogTitle>
                             <DialogDescription className="text-xs sm:text-sm">
-                                Gửi thông báo tới nhân viên phục vụ để in hóa
-                                đơn và mang tới bàn hỗ trợ thanh toán.
+                                {t('orders.paymentModal.desc')}
                             </DialogDescription>
                         </DialogHeader>
 
@@ -926,7 +995,7 @@ const MyOrders = () => {
                             <div className="p-3.5 rounded-xl bg-muted/40 border border-border flex items-center justify-between">
                                 <div>
                                     <span className="text-xs text-muted-foreground">
-                                        Tổng tiền tạm tính
+                                        {t('orders.paymentModal.estimatedTotal')}
                                     </span>
                                     <div className="text-xl font-bold text-primary">
                                         {DisplayPriceInVND(
@@ -935,31 +1004,40 @@ const MyOrders = () => {
                                     </div>
                                 </div>
                                 <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary">
-                                    {activeTableOrder.items?.length || 0} món ăn
+                                    {t('orders.paymentModal.dishesCount', {
+                                        count:
+                                            activeTableOrder.items?.length || 0,
+                                    })}
                                 </span>
                             </div>
 
                             <div>
                                 <label className="block text-xs sm:text-sm font-semibold text-foreground mb-2">
-                                    Hình thức thanh toán mong muốn:
+                                    {t('orders.paymentModal.methodLabel')}
                                 </label>
                                 <div className="grid grid-cols-3 gap-2 text-xs">
                                     {[
                                         {
                                             key: 'any',
-                                            label: 'Bất kỳ',
+                                            label: t(
+                                                'orders.paymentModal.methodAny'
+                                            ),
                                             icon: Sparkles,
                                             iconColor: 'text-amber-500',
                                         },
                                         {
                                             key: 'cash',
-                                            label: 'Tiền mặt',
+                                            label: t(
+                                                'orders.paymentModal.methodCash'
+                                            ),
                                             icon: Banknote,
                                             iconColor: 'text-emerald-500',
                                         },
                                         {
                                             key: 'qr',
-                                            label: 'Mã VietQR',
+                                            label: t(
+                                                'orders.paymentModal.methodQr'
+                                            ),
                                             icon: QrCode,
                                             iconColor: 'text-sky-500',
                                         },
@@ -999,7 +1077,7 @@ const MyOrders = () => {
                                     onClick={() => setOpenPaymentModal(false)}
                                     className="rounded-xl text-xs sm:text-sm h-10 px-4 font-medium cursor-pointer"
                                 >
-                                    Đóng
+                                    {t('common.close')}
                                 </Button>
                                 <Button
                                     type="button"
@@ -1008,8 +1086,8 @@ const MyOrders = () => {
                                     className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs sm:text-sm h-10 px-5 cursor-pointer"
                                 >
                                     {requestingPayment
-                                        ? 'Đang gửi…'
-                                        : 'Gửi yêu cầu thanh toán'}
+                                        ? t('orders.paymentModal.sending')
+                                        : t('orders.paymentModal.submit')}
                                 </Button>
                             </div>
                         </div>
@@ -1034,12 +1112,15 @@ const MyOrders = () => {
                                 <span className="p-2 rounded-xl bg-amber-500/15 text-amber-500">
                                     <Star className="fill-amber-400 h-5 w-5" />
                                 </span>
-                                Đánh giá món ăn
+                                {t('orders.reviewModal.title')}
                             </DialogTitle>
                             <DialogDescription className="text-xs sm:text-sm">
-                                Chia sẻ cảm nhận của bạn về món:{' '}
+                                {t('orders.reviewModal.descPrefix')}{' '}
                                 <strong className="text-foreground">
-                                    {reviewingOrder.product_details?.name}
+                                    {localize(
+                                        reviewingOrder.product_details,
+                                        'name'
+                                    ) || t('orders.dishFallback')}
                                 </strong>
                             </DialogDescription>
                         </DialogHeader>
@@ -1070,14 +1151,14 @@ const MyOrders = () => {
                                 </div>
                                 <div className="text-xs font-semibold text-amber-500">
                                     {rating === 5
-                                        ? 'Tuyệt vời, hương vị xuất sắc (5 sao)'
+                                        ? t('orders.reviewModal.rating5')
                                         : rating === 4
-                                          ? 'Rất ngon, hài lòng (4 sao)'
+                                          ? t('orders.reviewModal.rating4')
                                           : rating === 3
-                                            ? 'Bình thường, tạm ổn (3 sao)'
+                                            ? t('orders.reviewModal.rating3')
                                             : rating === 2
-                                              ? 'Chưa hợp khẩu vị (2 sao)'
-                                              : 'Cần cải thiện nhiều (1 sao)'}
+                                              ? t('orders.reviewModal.rating2')
+                                              : t('orders.reviewModal.rating1')}
                                 </div>
                             </div>
 
@@ -1087,7 +1168,7 @@ const MyOrders = () => {
                                     setComment(e.target.value);
                                     if (reviewModerationError) setReviewModerationError('');
                                 }}
-                                placeholder="Hãy chia sẻ cảm nhận của bạn về hương vị món ăn, cách trình bày, độ nóng sốt..."
+                                placeholder={t('orders.reviewModal.placeholder')}
                                 rows={4}
                                 required
                                 className="text-xs sm:text-sm rounded-xl bg-background"
@@ -1105,7 +1186,7 @@ const MyOrders = () => {
                                     onClick={() => setReviewingOrder(null)}
                                     className="rounded-xl text-xs sm:text-sm h-10 px-4 font-medium cursor-pointer"
                                 >
-                                    Hủy bỏ
+                                    {t('orders.reviewModal.cancel')}
                                 </Button>
                                 <Button
                                     type="submit"
@@ -1113,8 +1194,8 @@ const MyOrders = () => {
                                     className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl text-xs sm:text-sm h-10 px-5 cursor-pointer"
                                 >
                                     {submittingReview
-                                        ? 'Đang gửi…'
-                                        : 'Gửi đánh giá'}
+                                        ? t('orders.reviewModal.submitting')
+                                        : t('orders.reviewModal.submit')}
                                 </Button>
                             </div>
                         </form>

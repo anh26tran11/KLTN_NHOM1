@@ -18,6 +18,7 @@ import SummaryApi from '../common/SummaryApi';
 import { getSocket } from '../utils/socket';
 import toast from 'react-hot-toast';
 import { formatTime } from '../utils/formatTime';
+import { useLanguage } from '../context/LanguageContext';
 
 // Simple synthesized beep / chime using Web Audio API
 function playNotificationSound() {
@@ -44,6 +45,7 @@ function playNotificationSound() {
 }
 
 export default function NotificationBell({ enableRealtime = true }) {
+    const { t } = useLanguage();
     const navigate = useNavigate();
     const user = useSelector((state) => state.user);
     const [notifications, setNotifications] = useState([]);
@@ -124,14 +126,14 @@ export default function NotificationBell({ enableRealtime = true }) {
             const iconBadge = isPayment ? '💳' : (notification.type === 'DISH_DONE' ? '🍽️' : (notification.type === 'NEW_ORDER' ? '🍳' : '🔔'));
 
             toast.custom(
-                (t) => (
+                (toastItem) => (
                     <div
                         onClick={() => {
-                            toast.dismiss(t.id);
+                            toast.dismiss(toastItem.id);
                             handleNotificationItemClick(notification);
                         }}
                         className={`${
-                            t.visible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-2 scale-95'
+                            toastItem.visible ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-2 scale-95'
                         } transform transition-all duration-300 ease-out pointer-events-auto flex items-start gap-3 w-full max-w-sm sm:max-w-md p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-2xl ring-1 ring-black/5 dark:ring-white/10 cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-850`}
                     >
                         <div
@@ -159,9 +161,9 @@ export default function NotificationBell({ enableRealtime = true }) {
                         </div>
                         <button
                             type="button"
-                            onClick={() => toast.dismiss(t.id)}
+                            onClick={() => toast.dismiss(toastItem.id)}
                             className="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 p-1 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors shrink-0 -mr-1 -mt-1 cursor-pointer"
-                            title="Đóng thông báo"
+                            title={t('notifications.bell.closeToast')}
                         >
                             <X size={16} />
                         </button>
@@ -176,10 +178,10 @@ export default function NotificationBell({ enableRealtime = true }) {
             if (['WAITER', 'CASHIER', 'MANAGER'].includes(user.role)) {
                 if (soundEnabled) playNotificationSound();
                 toast(
-                    (t) => (
+                    (toastItem) => (
                         <div
                             onClick={() => {
-                                toast.dismiss(t.id);
+                                toast.dismiss(toastItem.id);
                                 if (data?.tableNumber) {
                                     navigate(
                                         `/dashboard/table-orders?table=${encodeURIComponent(
@@ -193,8 +195,13 @@ export default function NotificationBell({ enableRealtime = true }) {
                             className="flex items-center gap-2 cursor-pointer font-medium text-xs"
                         >
                             <span>
-                                🍽️ BÀN {data.tableNumber}: Món "{data.dishName}" đã nấu xong!{' '}
-                                <strong className="text-orange-600 underline">Bấm để phục vụ</strong>.
+                                {t('notifications.bell.dishReadyToast', {
+                                    table: data.tableNumber,
+                                    dish: data.dishName,
+                                })}{' '}
+                                <strong className="text-orange-600 underline">
+                                    {t('notifications.bell.tapToServe')}
+                                </strong>.
                             </span>
                         </div>
                     ),
@@ -210,10 +217,15 @@ export default function NotificationBell({ enableRealtime = true }) {
         const handleKitchenNewOrder = (data) => {
             if (['CHEF', 'MANAGER'].includes(user.role)) {
                 if (soundEnabled) playNotificationSound();
-                toast(`🍳 Bàn ${data.tableNumber} vừa có món mới cần nấu!`, {
-                    icon: '👨‍🍳',
-                    duration: 6000
-                });
+                toast(
+                    t('notifications.bell.kitchenNewOrderToast', {
+                        table: data.tableNumber,
+                    }),
+                    {
+                        icon: '👨‍🍳',
+                        duration: 6000,
+                    }
+                );
                 fetchNotifications();
             }
         };
@@ -229,7 +241,7 @@ export default function NotificationBell({ enableRealtime = true }) {
             socket.off('dish:ready', handleDishReady);
             socket.off('kitchen:new_order', handleKitchenNewOrder);
         };
-    }, [user?._id, user?.role, soundEnabled, enableRealtime, fetchNotifications]);
+    }, [user?._id, user?.role, soundEnabled, enableRealtime, fetchNotifications, t]);
 
     // Handle outside clicks
     useEffect(() => {
@@ -249,7 +261,7 @@ export default function NotificationBell({ enableRealtime = true }) {
             setNotifications((prev) =>
                 prev.map((n) => (n.isRead ? n : { ...n, isRead: true }))
             );
-            toast.success('Đã đánh dấu tất cả là đã đọc');
+            toast.success(t('notifications.toastMarkAllRead'));
         } catch (error) {
             console.error('Error marking all read:', error);
         }
@@ -378,7 +390,7 @@ export default function NotificationBell({ enableRealtime = true }) {
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
                 className="relative p-2 rounded-full hover:bg-muted transition-colors text-muted-foreground hover:text-foreground focus:outline-none"
-                title="Hộp thông báo"
+                title={t('notifications.title')}
             >
                 <Bell className="h-5 w-5" />
                 {effectiveUnread > 0 && (
@@ -393,10 +405,10 @@ export default function NotificationBell({ enableRealtime = true }) {
                     {/* Header */}
                     <div className="flex items-center justify-between border-b border-border px-4 py-3 bg-muted/30">
                         <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm">Thông báo</span>
+                            <span className="font-bold text-sm">{t('notifications.title')}</span>
                             {effectiveUnread > 0 && (
                                 <span className="bg-red-500/15 text-red-600 text-xs px-2 py-0.5 rounded-full font-bold">
-                                    {effectiveUnread} mới
+                                    {t('notifications.unreadBadge', { count: effectiveUnread })}
                                 </span>
                             )}
                         </div>
@@ -406,7 +418,7 @@ export default function NotificationBell({ enableRealtime = true }) {
                                 type="button"
                                 onClick={() => setSoundEnabled(!soundEnabled)}
                                 className="text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-muted"
-                                title={soundEnabled ? 'Tắt âm báo' : 'Bật âm báo'}
+                                title={soundEnabled ? t('notifications.bell.muteSound') : t('notifications.bell.unmuteSound')}
                             >
                                 {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} className="text-red-400" />}
                             </button>
@@ -415,9 +427,9 @@ export default function NotificationBell({ enableRealtime = true }) {
                                     type="button"
                                     onClick={markAllRead}
                                     className="text-xs text-orange-600 hover:underline flex items-center gap-1 font-bold pl-1"
-                                    title="Đánh dấu tất cả là đã đọc"
+                                    title={t('notifications.bell.markAllReadTitle')}
                                 >
-                                    <CheckCheck size={14} /> Đã đọc hết
+                                    <CheckCheck size={14} /> {t('notifications.markAllRead')}
                                 </button>
                             )}
                         </div>
@@ -434,7 +446,7 @@ export default function NotificationBell({ enableRealtime = true }) {
                                     : 'text-muted-foreground hover:text-foreground'
                             }`}
                         >
-                            Tất cả ({notifications.length})
+                            {t('notifications.bell.tabAll', { count: notifications.length })}
                         </button>
                         <button
                             type="button"
@@ -445,7 +457,7 @@ export default function NotificationBell({ enableRealtime = true }) {
                                     : 'text-muted-foreground hover:text-foreground'
                             }`}
                         >
-                            Chưa đọc ({effectiveUnread})
+                            {t('notifications.bell.tabUnread', { count: effectiveUnread })}
                         </button>
                     </div>
 
@@ -454,7 +466,7 @@ export default function NotificationBell({ enableRealtime = true }) {
                         {listToShow.length === 0 ? (
                             <div className="py-10 text-center text-xs text-muted-foreground space-y-1">
                                 <Bell className="mx-auto h-6 w-6 text-muted-foreground/30 mb-1" />
-                                <p className="font-semibold">Không có thông báo nào</p>
+                                <p className="font-semibold">{t('notifications.bell.empty')}</p>
                             </div>
                         ) : (
                             listToShow.slice(0, 8).map((item) => {
@@ -501,7 +513,7 @@ export default function NotificationBell({ enableRealtime = true }) {
                             onClick={() => setIsOpen(false)}
                             className="text-xs text-orange-600 hover:underline font-bold inline-flex items-center gap-1"
                         >
-                            Xem toàn bộ hộp thông báo <ExternalLink size={12} />
+                            {t('notifications.bell.viewAll')} <ExternalLink size={12} />
                         </Link>
                     </div>
                 </div>

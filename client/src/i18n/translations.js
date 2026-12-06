@@ -1,9 +1,18 @@
+import bookingPayment from './extra/bookingPayment.js';
+import accountOrders from './extra/accountOrders.js';
+import authNav from './extra/authNav.js';
+import storefrontExtra from './extra/storefrontExtra.js';
+
 export const STORAGE_KEY = 'restohub_lang';
 export const DEFAULT_LANGUAGE = 'vi';
 export const SUPPORTED_LANGUAGES = ['vi', 'en'];
 
 export const translations = {
     vi: {
+        ...bookingPayment.vi,
+        ...accountOrders.vi,
+        ...authNav.vi,
+        ...storefrontExtra.vi,
         common: {
             loading: 'Đang tải...',
             retry: 'Thử lại',
@@ -443,6 +452,10 @@ export const translations = {
         },
     },
     en: {
+        ...bookingPayment.en,
+        ...accountOrders.en,
+        ...authNav.en,
+        ...storefrontExtra.en,
         common: {
             loading: 'Loading...',
             retry: 'Retry',

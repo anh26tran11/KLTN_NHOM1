@@ -1,35 +1,31 @@
 import { useEffect, useState, FC } from 'react';
 import {
-    Link,
-    useLocation,
     useNavigate,
     useSearchParams,
 } from 'react-router-dom';
-import GlareHover from '../GlareHover';
 import { FaCheckCircle, FaTimesCircle, FaSpinner } from 'react-icons/fa';
 import Axios from '@/utils/Axios';
 import SummaryApi from '@/common/SummaryApi';
 import AxiosToastError from '@/utils/AxiosToastError';
+import { useLanguage } from '@/context/LanguageContext';
 
-interface LocationState {
-    email?: string;
-}
+type VerifyStatus = 'loading' | 'missing_code' | 'success' | 'error';
 
 const VerifyEmailForm: FC = () => {
+    const { t } = useLanguage();
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
-    const [isLoading, setIsLoading] = useState(true);
-    const [isSuccess, setIsSuccess] = useState(false);
-    const [message, setMessage] = useState('Đang xác nhận email của bạn...');
+    const [status, setStatus] = useState<VerifyStatus>('loading');
+    const [serverMessage, setServerMessage] = useState('');
 
     useEffect(() => {
+        let redirectTimer: ReturnType<typeof setTimeout> | undefined;
+
         const verifyEmail = async () => {
             const code = searchParams.get('code');
 
             if (!code) {
-                setMessage('Thiếu mã xác nhận');
-                setIsLoading(false);
-                setIsSuccess(false);
+                setStatus('missing_code');
                 return;
             }
 
@@ -40,48 +36,52 @@ const VerifyEmailForm: FC = () => {
                 });
 
                 if (response.data.success) {
-                    setMessage(
-                        'Xác nhận email thành công! Bạn sẽ được chuyển đến trang đăng nhập trong giây lát...'
-                    );
-                    setIsSuccess(true);
+                    setStatus('success');
 
                     // Redirect to login after 3 seconds
-                    setTimeout(() => {
+                    redirectTimer = setTimeout(() => {
                         navigate('/login', { replace: true });
                     }, 3000);
                 } else {
-                    setMessage(
-                        response.data.message ||
-                            'Có lỗi xảy ra khi xác nhận email'
-                    );
-                    setIsSuccess(false);
+                    setServerMessage(response.data.message || '');
+                    setStatus('error');
                 }
-            } catch (error) {
-                const errorMessage =
-                    error.response?.data?.message ||
-                    'Đã xảy ra lỗi khi xác nhận email';
-                setMessage(errorMessage);
-                setIsSuccess(false);
+            } catch (error: any) {
+                setServerMessage(error?.response?.data?.message || '');
+                setStatus('error');
                 AxiosToastError(error);
-            } finally {
-                setIsLoading(false);
             }
         };
 
         verifyEmail();
+
+        return () => {
+            if (redirectTimer) clearTimeout(redirectTimer);
+        };
     }, [searchParams, navigate]);
+
+    const displayMessage =
+        status === 'loading'
+            ? t('auth.verifyEmail.verifying')
+            : status === 'missing_code'
+              ? t('auth.verifyEmail.missingCode')
+              : status === 'success'
+                ? t('auth.verifyEmail.successDesc')
+                : serverMessage || t('auth.verifyEmail.errorDesc');
 
     return (
         <div className="flex items-center justify-center text-sm text-foreground font-bold">
             <div className="liquid-glass rounded-lg max-w-xl w-full space-y-8 sm:p-8 py-8 px-6 text-center">
-                {isLoading ? (
+                {status === 'loading' ? (
                     <>
                         <div className="flex justify-center">
                             <FaSpinner className="h-16 w-16 text-blue-500 animate-spin" />
                         </div>
-                        <p className="mt-4 text-lg text-gray-700">{message}</p>
+                        <p className="mt-4 text-lg text-gray-700 dark:text-muted-foreground">
+                            {displayMessage}
+                        </p>
                     </>
-                ) : isSuccess ? (
+                ) : status === 'success' ? (
                     <>
                         <div className="flex justify-center">
                             <div className="bg-orange-50 rounded-full p-3">
@@ -89,10 +89,10 @@ const VerifyEmailForm: FC = () => {
                             </div>
                         </div>
                         <h2 className="mt-6 pb-2 text-xl uppercase font-extrabold text-orange-700">
-                            Xác nhận thành công!
+                            {t('auth.verifyEmail.successTitle')}
                         </h2>
                         <p className="mt-4 font-bold text-orange-700 sm:text-base text-sm">
-                            {message}
+                            {displayMessage}
                         </p>
                     </>
                 ) : (
@@ -103,10 +103,10 @@ const VerifyEmailForm: FC = () => {
                             </div>
                         </div>
                         <h2 className="mt-6 sm:text-2xl text-lg font-extrabold text-red-700">
-                            Xác nhận không thành công
+                            {t('auth.verifyEmail.errorTitle')}
                         </h2>
                         <p className="mt-4 font-bold text-rose-500 sm:text-base text-sm">
-                            {message || 'Có sự cố xảy ra khi xác nhận email của bạn. Vui lòng thử lại sau.'}
+                            {displayMessage}
                         </p>
                         <div className="mt-6">
                             <button
@@ -115,7 +115,7 @@ const VerifyEmailForm: FC = () => {
                                     font-medium text-secondary-200 bg-white hover:bg-secondary-200 focus:outline-none focus:ring-2 focus:ring-offset-2
                                     focus:ring-indigo-500"
                             >
-                                Quay lại trang đăng ký
+                                {t('auth.verifyEmail.backToRegister')}
                             </button>
                         </div>
                     </>

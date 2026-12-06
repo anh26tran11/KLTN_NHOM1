@@ -19,8 +19,10 @@ import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
 import { formatTime } from '../utils/formatTime';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function NotificationsPage() {
+    const { t } = useLanguage();
     const navigate = useNavigate();
     const user = useSelector((state) => state.user);
     const [notifications, setNotifications] = useState([]);
@@ -103,11 +105,11 @@ export default function NotificationsPage() {
             }
         } catch (error) {
             console.error('Failed to load notifications:', error);
-            toast.error('Không thể tải thông báo');
+            toast.error(t('notifications.toastLoadError'));
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         fetchNotifications();
@@ -119,10 +121,10 @@ export default function NotificationsPage() {
             setNotifications((prev) =>
                 prev.map((n) => (n.isRead ? n : { ...n, isRead: true }))
             );
-            toast.success('Đã đánh dấu tất cả là đã đọc');
+            toast.success(t('notifications.toastMarkAllRead'));
         } catch (error) {
             console.error(error);
-            toast.error('Có lỗi xảy ra');
+            toast.error(t('notifications.toastGenericError'));
         }
     };
 
@@ -147,42 +149,42 @@ export default function NotificationsPage() {
                 method: SummaryApi.delete_notification.method
             });
             setNotifications((prev) => prev.filter((n) => n._id !== id));
-            toast.success('Đã xóa thông báo');
+            toast.success(t('notifications.toastDeleted'));
         } catch (error) {
             console.error(error);
-            toast.error('Không thể xóa thông báo');
+            toast.error(t('notifications.toastDeleteError'));
         }
     };
 
     const getTabsForRole = (role) => {
         if (role === 'USER') {
             return [
-                { key: 'ALL', label: 'Tất cả' },
-                { key: 'ANNOUNCEMENT', label: 'Thông báo từ Nhà hàng', shortLabel: 'Nhà hàng', icon: Megaphone },
-                { key: 'PAYMENT', label: 'Đơn hàng & Hóa đơn', shortLabel: 'Đơn hàng', icon: CreditCard }
+                { key: 'ALL', label: t('notifications.tabs.all') },
+                { key: 'ANNOUNCEMENT', label: t('notifications.tabs.restaurant'), icon: Megaphone },
+                { key: 'PAYMENT', label: t('notifications.tabs.ordersBills'), icon: CreditCard }
             ];
         }
         if (role === 'CHEF') {
             return [
-                { key: 'ALL', label: 'Tất cả' },
-                { key: 'KITCHEN', label: 'Món mới vào bếp', shortLabel: 'Món mới', icon: ChefHat },
-                { key: 'ANNOUNCEMENT', label: 'Thông báo Quản lý', shortLabel: 'Quản lý', icon: Megaphone }
+                { key: 'ALL', label: t('notifications.tabs.all') },
+                { key: 'KITCHEN', label: t('notifications.tabs.chefNewOrders'), icon: ChefHat },
+                { key: 'ANNOUNCEMENT', label: t('notifications.tabs.managerAnnouncements'), icon: Megaphone }
             ];
         }
         if (['WAITER', 'CASHIER'].includes(role)) {
             return [
-                { key: 'ALL', label: 'Tất cả' },
-                { key: 'KITCHEN', label: 'Món ăn hoàn tất', shortLabel: 'Món xong', icon: Utensils },
-                { key: 'PAYMENT', label: 'Hóa đơn & Thu tiền', shortLabel: 'Hóa đơn', icon: CreditCard },
-                { key: 'ANNOUNCEMENT', label: 'Thông báo Quản lý', shortLabel: 'Quản lý', icon: Megaphone }
+                { key: 'ALL', label: t('notifications.tabs.all') },
+                { key: 'KITCHEN', label: t('notifications.tabs.dishesReady'), icon: Utensils },
+                { key: 'PAYMENT', label: t('notifications.tabs.billsCollection'), icon: CreditCard },
+                { key: 'ANNOUNCEMENT', label: t('notifications.tabs.managerAnnouncements'), icon: Megaphone }
             ];
         }
         // ADMIN & MANAGER
         return [
-            { key: 'ALL', label: 'Tất cả' },
-            { key: 'KITCHEN', label: 'Bếp & Món ăn', shortLabel: 'Bếp & Món', icon: ChefHat },
-            { key: 'ANNOUNCEMENT', label: 'Thông báo Quản lý', shortLabel: 'Quản lý', icon: Megaphone },
-            { key: 'PAYMENT', label: 'Thanh toán & Hóa đơn', shortLabel: 'Thanh toán', icon: CreditCard }
+            { key: 'ALL', label: t('notifications.tabs.all') },
+            { key: 'KITCHEN', label: t('notifications.tabs.kitchenDishes'), icon: ChefHat },
+            { key: 'ANNOUNCEMENT', label: t('notifications.tabs.managerAnnouncements'), icon: Megaphone },
+            { key: 'PAYMENT', label: t('notifications.tabs.paymentsBills'), icon: CreditCard }
         ];
     };
 
@@ -209,12 +211,12 @@ export default function NotificationsPage() {
         const diffMs = Date.now() - new Date(value).getTime();
         if (Number.isNaN(diffMs) || diffMs < 0) return formatTime(value);
         const mins = Math.floor(diffMs / 60000);
-        if (mins < 1) return 'Vừa xong';
-        if (mins < 60) return `${mins} phút trước`;
+        if (mins < 1) return t('notifications.time.justNow');
+        if (mins < 60) return t('notifications.time.minutesAgo', { count: mins });
         const hours = Math.floor(mins / 60);
-        if (hours < 24) return `${hours} giờ trước`;
+        if (hours < 24) return t('notifications.time.hoursAgo', { count: hours });
         const days = Math.floor(hours / 24);
-        if (days < 7) return `${days} ngày trước`;
+        if (days < 7) return t('notifications.time.daysAgo', { count: days });
         return formatTime(value);
     };
 
@@ -228,7 +230,7 @@ export default function NotificationsPage() {
 
         if (isDishDone) {
             if (user?.role === 'USER') {
-                return { text: 'Xem đơn hàng của bạn', className: 'text-primary font-semibold' };
+                return { text: t('notifications.hints.viewYourOrder'), className: 'text-primary font-semibold' };
             }
             let tableNumber = item.metadata?.tableNumber;
             if (!tableNumber) {
@@ -237,8 +239,8 @@ export default function NotificationsPage() {
             }
             return {
                 text: tableNumber
-                    ? `Nhấn để mở POS Bàn ${tableNumber.toUpperCase().trim()}`
-                    : 'Nhấn để mở POS phục vụ',
+                    ? t('notifications.hints.openPosTable', { table: tableNumber.toUpperCase().trim() })
+                    : t('notifications.hints.openPos'),
                 className: 'text-primary font-semibold',
             };
         }
@@ -255,12 +257,12 @@ export default function NotificationsPage() {
                 combined.includes('xác nhận')
             ) {
                 return {
-                    text: 'Đã xác nhận',
+                    text: t('notifications.hints.confirmed'),
                     className: 'text-emerald-600 dark:text-emerald-400 font-semibold',
                 };
             }
             return {
-                text: user?.role === 'USER' ? 'Xem hóa đơn' : 'Nhấn để mở hóa đơn',
+                text: user?.role === 'USER' ? t('notifications.hints.viewBill') : t('notifications.hints.openBill'),
                 className: 'text-primary font-semibold',
             };
         }
@@ -268,18 +270,18 @@ export default function NotificationsPage() {
         if (item.type === 'NEW_ORDER') {
             return {
                 text: ['CHEF', 'MANAGER'].includes(user?.role)
-                    ? 'Nhấn để mở màn hình Bếp'
-                    : 'Nhấn để xem đơn hàng',
+                    ? t('notifications.hints.openKitchen')
+                    : t('notifications.hints.viewOrder'),
                 className: 'text-primary font-semibold',
             };
         }
 
         if (item.type === 'BOOKING' || item.title?.toLowerCase().includes('đặt bàn')) {
-            return { text: 'Nhấn để xem đặt bàn', className: 'text-primary font-semibold' };
+            return { text: t('notifications.hints.viewBooking'), className: 'text-primary font-semibold' };
         }
 
         return {
-            text: item.sender?.name || 'Quản lý nhà hàng',
+            text: item.sender?.name || t('notifications.defaultSender'),
             className: 'text-muted-foreground font-medium',
         };
     };
@@ -323,35 +325,22 @@ export default function NotificationsPage() {
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                             <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                                <span className="sm:hidden">Thông báo</span>
-                                <span className="hidden sm:inline">Hộp thông báo</span>
+                                {t('notifications.title')}
                             </h1>
                             {unreadCount > 0 && (
                                 <span className="text-[11px] sm:text-xs font-bold sm:font-semibold px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground sm:bg-primary/15 sm:text-primary sm:border sm:border-primary/25 whitespace-nowrap">
-                                    <span className="sm:hidden">{unreadCount} mới</span>
-                                    <span className="hidden sm:inline">{unreadCount} chưa đọc</span>
+                                    {t('notifications.unreadBadge', { count: unreadCount })}
                                 </span>
                             )}
                         </div>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                {user?.role === 'USER'
-                                    ? 'Đơn hàng, hóa đơn và ưu đãi.'
-                                    : user?.role === 'CHEF'
-                                      ? 'Món mới vào bếp và thông báo.'
-                                      : ['WAITER', 'CASHIER'].includes(user?.role)
-                                        ? 'Món hoàn tất và hóa đơn.'
-                                        : 'Cập nhật bếp, thanh toán và quản lý.'}
-                            </span>
-                            <span className="hidden sm:inline">
-                                {user?.role === 'USER'
-                                    ? 'Theo dõi trạng thái đơn hàng, hóa đơn thanh toán và các chương trình từ nhà hàng'
-                                    : user?.role === 'CHEF'
-                                      ? 'Món mới cần chế biến vào bếp và các thông báo nội bộ'
-                                      : ['WAITER', 'CASHIER'].includes(user?.role)
-                                        ? 'Món ăn hoàn tất cần bưng ra bàn và hóa đơn thanh toán'
-                                        : 'Toàn bộ thông báo hệ thống, món ăn, thanh toán và thông báo nhân sự'}
-                            </span>
+                            {user?.role === 'USER'
+                                ? t('notifications.subtitle.user')
+                                : user?.role === 'CHEF'
+                                  ? t('notifications.subtitle.chef')
+                                  : ['WAITER', 'CASHIER'].includes(user?.role)
+                                    ? t('notifications.subtitle.service')
+                                    : t('notifications.subtitle.manager')}
                         </p>
                     </div>
                 </div>
@@ -362,7 +351,7 @@ export default function NotificationsPage() {
                         variant="outline"
                         onClick={fetchNotifications}
                         disabled={loading}
-                        aria-label="Làm mới thông báo"
+                        aria-label={t('notifications.refreshAria')}
                         className={`${
                             unreadCount > 0
                                 ? 'hidden sm:inline-flex'
@@ -370,7 +359,7 @@ export default function NotificationsPage() {
                         } sm:w-auto sm:h-10 sm:px-3.5 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium items-center justify-center gap-2 cursor-pointer border-border/80`}
                     >
                         <RefreshCw className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
-                        <span className="hidden sm:inline">Làm mới</span>
+                        <span className="hidden sm:inline">{t('notifications.refresh')}</span>
                     </Button>
                     {unreadCount > 0 && (
                         <Button
@@ -380,8 +369,7 @@ export default function NotificationsPage() {
                             className="h-9 sm:h-10 px-3 sm:px-3.5 has-[>svg]:px-3 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-semibold sm:font-medium text-primary sm:text-emerald-600 sm:dark:text-emerald-400 hover:bg-primary/10 sm:hover:bg-emerald-500/10 flex items-center justify-center gap-1.5 sm:gap-2 border-border/80 sm:border-emerald-500/30 cursor-pointer shrink-0"
                         >
                             <CheckCheck className="w-4 h-4 shrink-0" />
-                            <span className="sm:hidden">Đọc tất cả</span>
-                            <span className="hidden sm:inline">Đã đọc hết</span>
+                            <span>{t('notifications.markAllRead')}</span>
                         </Button>
                     )}
                 </div>
@@ -404,12 +392,11 @@ export default function NotificationsPage() {
                                 }`}
                             >
                                 {tab.icon && <tab.icon className="hidden sm:block h-4 w-4 shrink-0" />}
-                                <span className="sm:hidden">
+                                <span>
                                     {tab.key === 'ALL'
                                         ? `${tab.label} (${notifications.length})`
-                                        : tab.shortLabel || tab.label}
+                                        : tab.label}
                                 </span>
-                                <span className="hidden sm:inline">{tab.label}</span>
                             </button>
                         );
                     })}
@@ -421,9 +408,9 @@ export default function NotificationsPage() {
                 {filteredList.length === 0 ? (
                     <div className="py-14 sm:py-16 px-4 text-center text-muted-foreground space-y-2 bg-card border border-border/80 rounded-2xl shadow-xs sm:border-0 sm:rounded-none sm:shadow-none">
                         <Inbox className="mx-auto h-12 w-12 text-muted-foreground/30 mb-1" />
-                        <p className="text-sm font-bold text-foreground">Không có thông báo nào trong danh mục này</p>
+                        <p className="text-sm font-bold text-foreground">{t('notifications.emptyTitle')}</p>
                         <p className="text-xs text-muted-foreground">
-                            Các thông báo mới sẽ xuất hiện tại đây ngay khi có hoạt động phát sinh.
+                            {t('notifications.emptyDesc')}
                         </p>
                     </div>
                 ) : (
@@ -465,17 +452,17 @@ export default function NotificationsPage() {
                                                     }`}
                                                 >
                                                     {item.type === 'DISH_DONE'
-                                                        ? '🍽️ Món hoàn tất'
+                                                        ? t('notifications.badges.dishDone')
                                                         : item.type === 'NEW_ORDER'
-                                                          ? '👨‍🍳 Đơn mới'
+                                                          ? t('notifications.badges.newOrder')
                                                           : ['PAYMENT', 'PAYMENT_REQUEST'].includes(item.type)
-                                                            ? '💳 Thanh toán'
-                                                            : '📢 Quản lý'}
+                                                            ? t('notifications.badges.payment')
+                                                            : t('notifications.badges.manager')}
                                                 </span>
 
                                                 {item.sender?.name && (
                                                     <span className="text-xs text-muted-foreground">
-                                                        Từ: <strong className="text-foreground">{item.sender.name}</strong>
+                                                        {t('notifications.fromLabel')} <strong className="text-foreground">{item.sender.name}</strong>
                                                     </span>
                                                 )}
 
@@ -509,13 +496,13 @@ export default function NotificationsPage() {
                                                 type="button"
                                                 variant="ghost"
                                                 size="icon"
-                                                aria-label="Đánh dấu đã đọc"
+                                                aria-label={t('notifications.markAsRead')}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     markOneRead(item._id);
                                                 }}
                                                 className="hidden sm:inline-flex h-8 w-8 has-[>svg]:px-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 rounded-lg cursor-pointer"
-                                                title="Đánh dấu đã đọc"
+                                                title={t('notifications.markAsRead')}
                                             >
                                                 <Check className="h-4 w-4" />
                                             </Button>
@@ -525,13 +512,13 @@ export default function NotificationsPage() {
                                                 type="button"
                                                 variant="ghost"
                                                 size="icon"
-                                                aria-label="Xóa thông báo"
+                                                aria-label={t('notifications.delete')}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     deleteNotif(item._id);
                                                 }}
                                                 className="h-8 w-8 has-[>svg]:px-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg cursor-pointer"
-                                                title="Xóa thông báo"
+                                                title={t('notifications.delete')}
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>

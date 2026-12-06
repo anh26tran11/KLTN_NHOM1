@@ -2,8 +2,10 @@
 
 import { Button } from '../../components/ui/button';
 import { useState } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 
 export function LogoMarquee() {
+    const { t } = useLanguage();
     const [pausedRow, setPausedRow] = useState<string | null>(null);
 
     // Logo data with colors and content
@@ -98,16 +100,16 @@ export function LogoMarquee() {
                 {/* Header */}
                 <div className="flex flex-col items-center justify-between mb-12 sm:flex-row sm:items-center">
                     <h2 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl lg:text-5xl text-center sm:text-left font-display">
-                        Khám phá{' '}
-                        <span className="text-highlight">thế giới món ăn</span>
+                        {t('storefrontExt.marqueePrefix')}{' '}
+                        <span className="text-highlight">{t('storefrontExt.marqueeHighlight')}</span>
                         <br />
-                        của chúng tôi
+                        {t('storefrontExt.marqueeSuffix')}
                     </h2>
                     <Button
                         variant="outline"
                         className="mt-4 sm:mt-0 rounded-xl border border-border/80 bg-card hover:bg-muted text-foreground shadow-xs"
                     >
-                        Khám phá ngay
+                        {t('storefrontExt.marqueeCta')}
                     </Button>
                 </div>
 

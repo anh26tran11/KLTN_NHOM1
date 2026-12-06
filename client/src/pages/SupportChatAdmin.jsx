@@ -613,10 +613,7 @@ export default function SupportChatAdmin() {
                                     : 'text-muted-foreground hover:text-foreground font-medium md:font-semibold border border-transparent'
                             }`}
                         >
-                            <span className="md:hidden">
-                                Tất cả ({conversations.length})
-                            </span>
-                            <span className="hidden md:inline">Tất cả</span>
+                            Tất cả ({conversations.length})
                         </button>
                         <button
                             type="button"
@@ -627,15 +624,7 @@ export default function SupportChatAdmin() {
                                     : 'text-muted-foreground hover:text-foreground font-medium md:font-semibold border border-transparent'
                             }`}
                         >
-                            <span className="md:hidden">
-                                Quản lý ({managerRequestsCount})
-                            </span>
-                            <span className="hidden md:inline">Trực tiếp</span>
-                            {managerRequestsCount > 0 && (
-                                <span className="hidden md:inline-flex px-1.5 py-0.5 text-[9px] font-bold bg-amber-500 text-white rounded-full leading-none">
-                                    {managerRequestsCount}
-                                </span>
-                            )}
+                            <span>Trực tiếp ({managerRequestsCount})</span>
                         </button>
                         <button
                             type="button"
@@ -646,10 +635,7 @@ export default function SupportChatAdmin() {
                                     : 'text-muted-foreground hover:text-foreground font-medium md:font-semibold border border-transparent'
                             }`}
                         >
-                            <span className="md:hidden">
-                                AI trực ({aiRequestsCount})
-                            </span>
-                            <span className="hidden md:inline">Chat AI</span>
+                            Chat AI ({aiRequestsCount})
                         </button>
                     </div>
 
@@ -739,23 +725,13 @@ export default function SupportChatAdmin() {
                                                 {conv.customerName || 'Khách vãng lai'}
                                             </span>
                                             {isManagerMode ? (
-                                                <>
-                                                    <span className="md:hidden px-2 py-0.5 text-[10px] font-bold bg-primary/15 text-primary rounded-full shrink-0">
-                                                        Quản lý
-                                                    </span>
-                                                    <span className="hidden md:inline-flex px-1.5 py-0.5 text-[9px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 rounded-md shrink-0">
-                                                        Hỗ trợ trực tiếp
-                                                    </span>
-                                                </>
+                                                <span className="px-2 md:px-1.5 py-0.5 text-[10px] md:text-[9px] font-bold bg-primary/15 md:bg-amber-500/15 text-primary md:text-amber-800 dark:md:text-amber-300 rounded-full md:rounded-md shrink-0">
+                                                    Trực tiếp
+                                                </span>
                                             ) : (
-                                                <>
-                                                    <span className="md:hidden px-2 py-0.5 text-[10px] font-semibold bg-muted text-muted-foreground rounded-full shrink-0">
-                                                        AI
-                                                    </span>
-                                                    <span className="hidden md:inline-flex px-1.5 py-0.5 text-[9px] font-medium bg-violet-500/15 text-violet-800 dark:text-violet-300 rounded-md shrink-0">
-                                                        Hội thoại AI
-                                                    </span>
-                                                </>
+                                                <span className="px-2 md:px-1.5 py-0.5 text-[10px] md:text-[9px] font-semibold md:font-medium bg-muted md:bg-violet-500/15 text-muted-foreground md:text-violet-800 dark:md:text-violet-300 rounded-full md:rounded-md shrink-0">
+                                                    Chat AI
+                                                </span>
                                             )}
                                         </div>
 
@@ -831,12 +807,12 @@ export default function SupportChatAdmin() {
                                         {selectedConv.chatMode === 'manager' ? (
                                             <span className="hidden md:inline-flex px-2 py-0.5 text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 rounded-full items-center gap-1">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                                Hỗ trợ trực tiếp
+                                                Trực tiếp
                                             </span>
                                         ) : (
                                             <span className="hidden md:inline-flex px-2 py-0.5 text-[10px] font-medium bg-violet-500/15 text-violet-800 dark:text-violet-300 rounded-full items-center gap-1">
                                                 <Sparkles size={10} />
-                                                Hội thoại AI
+                                                Chat AI
                                             </span>
                                         )}
                                     </div>
@@ -844,8 +820,8 @@ export default function SupportChatAdmin() {
                                     {/* Mobile mode subtitle */}
                                     <p className="md:hidden text-[11px] text-muted-foreground truncate mt-0.5">
                                         {selectedConv.chatMode === 'manager'
-                                            ? 'Chế độ: Quản lý tiếp nhận'
-                                            : 'Chế độ: AI đang trực'}
+                                            ? 'Chế độ: Trực tiếp'
+                                            : 'Chế độ: Chat AI'}
                                     </p>
 
                                     {/* Desktop conversation ID */}
@@ -872,12 +848,7 @@ export default function SupportChatAdmin() {
                                         title="Tiếp quản cuộc trò chuyện từ AI"
                                     >
                                         <Headphones size={14} />
-                                        <span className="md:hidden">
-                                            Tiếp nhận
-                                        </span>
-                                        <span className="hidden md:inline">
-                                            Tiếp quản hội thoại
-                                        </span>
+                                        <span>Tiếp nhận</span>
                                     </button>
                                 ) : (
                                     <button
@@ -891,12 +862,7 @@ export default function SupportChatAdmin() {
                                             size={13}
                                             className="hidden md:block"
                                         />
-                                        <span className="md:hidden">
-                                            Trả về AI
-                                        </span>
-                                        <span className="hidden md:inline">
-                                            Chuyển về cho AI
-                                        </span>
+                                        <span>Chuyển về AI</span>
                                     </button>
                                 )}
                             </div>

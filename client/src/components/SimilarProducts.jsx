@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import CardProduct from './CardProduct';
+import { useLanguage } from '../context/LanguageContext';
 
 const SimilarProducts = ({ categories }) => {
+    const { t } = useLanguage();
     const [products, setProducts] = useState([]);
 
     useEffect(() => {
@@ -43,7 +45,7 @@ const SimilarProducts = ({ categories }) => {
 
     return (
         <div className="mt-12 mb-8">
-            <h2 className="text-xl font-semibold mb-4">Sản phẩm tương tự</h2>
+            <h2 className="text-xl font-semibold mb-4">{t('storefrontExt.similarDishesTitle')}</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {products.map((p) => (
                     <CardProduct key={p._id} data={p} />

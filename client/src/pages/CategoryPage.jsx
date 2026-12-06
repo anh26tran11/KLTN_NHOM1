@@ -284,20 +284,10 @@ const CategoryPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            <span className="sm:hidden">Danh mục món</span>
-                            <span className="hidden sm:inline">
-                                Quản lý danh mục
-                            </span>
+                            Quản lý danh mục
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                            <span className="sm:hidden">
-                                Quản lý nhóm thực đơn đang hiển thị và danh mục
-                                đã xóa.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Tổ chức các nhóm thực đơn chính hiển thị cho
-                                khách hàng và khôi phục danh mục đã ẩn
-                            </span>
+                            Quản lý nhóm thực đơn đang hiển thị và khôi phục danh mục đã xóa.
                         </p>
                     </div>
                 </div>
@@ -346,12 +336,7 @@ const CategoryPage = () => {
                             className="w-full sm:w-auto px-2 sm:px-4 text-xs sm:text-sm"
                         >
                             <ArchiveRestore className="hidden sm:block w-4 h-4" />
-                            <span className="sm:hidden">
-                                Thùng rác ({deletedData.length})
-                            </span>
-                            <span className="hidden sm:inline">
-                                Đã xóa ({deletedData.length})
-                            </span>
+                            Đã xóa ({deletedData.length})
                         </TabsTrigger>
                     </TabsList>
 

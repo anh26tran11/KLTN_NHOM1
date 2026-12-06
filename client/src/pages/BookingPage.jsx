@@ -157,7 +157,9 @@ const formatCountdown = (seconds) => {
 const BookingPage = () => {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const { t } = useLanguage();
+    const { t, language, localize } = useLanguage();
+    const tRef = useRef(t);
+    tRef.current = t;
     const user = useSelector((state) => state.user);
     const [aiPrefillNotice, setAiPrefillNotice] = useState(false);
 
@@ -390,7 +392,7 @@ const BookingPage = () => {
                             }));
                             if (matched.status === 'full') {
                                 toast.error(
-                                    t('booking.slotFullErr', {
+                                    tRef.current('booking.slotFullErr', {
                                         time: matched.time,
                                         guests: isGuestsValid ? parsedGuests : 1,
                                     })
@@ -441,7 +443,7 @@ const BookingPage = () => {
                     setFormData((prev) => {
                         if (
                             prev.tableId &&
-                            !tables.some((t) => t._id === prev.tableId)
+                            !tables.some((tbl) => tbl._id === prev.tableId)
                         ) {
                             return { ...prev, tableId: '' };
                         }
@@ -564,21 +566,28 @@ const BookingPage = () => {
     // Bộ lọc khu vực bàn ăn
     const tableLocations = useMemo(() => {
         const counts = new Map();
-        availableTables.forEach((t) => {
-            const loc = (t.location || 'Khu vực chung').trim();
-            counts.set(loc, (counts.get(loc) || 0) + 1);
+        availableTables.forEach((tbl) => {
+            const rawLoc = (tbl.location || '').trim();
+            const key = rawLoc || '__COMMON__';
+            const label = rawLoc
+                ? localize(tbl, 'location') || rawLoc
+                : t('booking.commonArea');
+            const prev = counts.get(key);
+            counts.set(key, {
+                key,
+                label,
+                count: (prev?.count || 0) + 1,
+            });
         });
-        return Array.from(counts.entries()).map(([name, count]) => ({
-            name,
-            count,
-        }));
-    }, [availableTables]);
+        return Array.from(counts.values());
+    }, [availableTables, localize, t]);
 
     const filteredTables = useMemo(() => {
         if (locationFilter === 'ALL') return availableTables;
-        return availableTables.filter(
-            (t) => (t.location || 'Khu vực chung').trim() === locationFilter
-        );
+        return availableTables.filter((tbl) => {
+            const key = (tbl.location || '').trim() || '__COMMON__';
+            return key === locationFilter;
+        });
     }, [availableTables, locationFilter]);
 
     const bestFitCapacity = useMemo(() => {
@@ -640,7 +649,9 @@ const BookingPage = () => {
                     }
                     setIsDepositPaid(true);
                     setDepositExpired(false);
-                    toast.success(t('booking.depositPaidToast'), { duration: 7000 });
+                    toast.success(tRef.current('booking.depositPaidToast'), {
+                        duration: 7000,
+                    });
                 } else if (res.data?.success && res.data?.status === 'cancelled') {
                     try {
                         sessionStorage.removeItem(`restohub_booking_cancel_${code}`);
@@ -649,7 +660,9 @@ const BookingPage = () => {
                     }
                     setDepositExpired(true);
                 } else if (!silent) {
-                    toast(t('booking.depositNotFoundToast'), { icon: '⏳' });
+                    toast(tRef.current('booking.depositNotFoundToast'), {
+                        icon: '⏳',
+                    });
                 }
             } catch (error) {
                 if (
@@ -661,7 +674,7 @@ const BookingPage = () => {
                     return;
                 }
                 if (!silent) {
-                    toast.error(t('booking.depositCheckErr'));
+                    toast.error(tRef.current('booking.depositCheckErr'));
                 }
             } finally {
                 if (!silent && isMountedRef.current) setCheckingDeposit(false);
@@ -794,7 +807,7 @@ const BookingPage = () => {
                 setIsDepositPaid(true);
                 setDepositExpired(false);
                 toast.success(
-                    '🎉 Ting ting! Đã nhận đủ tiền cọc qua SePay. Đặt bàn của bạn đã được xác nhận thành công!',
+                    tRef.current('bookingExt.depositPaidRealtimeToast'),
                     { duration: 8000 }
                 );
             }
@@ -869,7 +882,7 @@ const BookingPage = () => {
 
     const handleCopy = (text, msg) => {
         navigator.clipboard.writeText(text);
-        toast.success(msg || 'Đã sao chép!');
+        toast.success(msg || t('common.copied'));
     };
 
     const handleSubmit = async (e) => {
@@ -881,27 +894,25 @@ const BookingPage = () => {
         });
 
         if (!isNameValid) {
-            toast.error('Vui lòng nhập họ và tên hợp lệ (tối thiểu 2 ký tự)');
+            toast.error(t('booking.nameErr'));
             document.getElementById('customerName')?.focus();
             return;
         }
 
         if (!isPhoneValid) {
-            toast.error(
-                'Vui lòng nhập số điện thoại hợp lệ (10–11 số, bắt đầu bằng 0)'
-            );
+            toast.error(t('bookingExt.submitPhoneErr'));
             document.getElementById('phone')?.focus();
             return;
         }
 
         if (!isEmailValid) {
-            toast.error('Địa chỉ email nhận xác nhận không đúng định dạng');
+            toast.error(t('booking.emailErr'));
             document.getElementById('email')?.focus();
             return;
         }
 
         if (rawGuestsStr === '') {
-            toast.error('Vui lòng nhập số lượng khách tham dự');
+            toast.error(t('bookingExt.guestsRequiredErr'));
             document.getElementById('numberOfGuests')?.focus();
             return;
         }
@@ -909,13 +920,13 @@ const BookingPage = () => {
         const guests = Number(rawGuestsStr);
 
         if (Number.isNaN(guests) || guests < 1) {
-            toast.error('Số lượng khách phải từ 1 người trở lên');
+            toast.error(t('bookingExt.guestsMinErr'));
             document.getElementById('numberOfGuests')?.focus();
             return;
         }
 
         if (!Number.isInteger(guests)) {
-            toast.error('Số lượng khách phải là số nguyên hợp lệ');
+            toast.error(t('bookingExt.guestsIntErr'));
             document.getElementById('numberOfGuests')?.focus();
             return;
         }
@@ -924,8 +935,7 @@ const BookingPage = () => {
             AxiosToastError({
                 response: {
                     data: {
-                        message:
-                            'Số lượng khách tối đa cho mỗi lần đặt bàn trực tuyến là 10 người. Với đoàn khách trên 10 người, vui lòng liên hệ trực tiếp hotline nhà hàng để được sắp xếp chu đáo nhất!',
+                        message: t('bookingExt.guestsMaxDetailErr'),
                     },
                 },
             });
@@ -934,12 +944,12 @@ const BookingPage = () => {
         }
 
         if (!formData.bookingDate || !formData.bookingTime) {
-            toast.error('Vui lòng chọn ngày đặt và khung giờ dùng bữa');
+            toast.error(t('bookingExt.dateTimeRequiredErr'));
             return;
         }
 
         if (!formData.tableId) {
-            toast.error('Vui lòng chọn vị trí bàn phù hợp');
+            toast.error(t('bookingExt.tableRequiredErr'));
             return;
         }
 
@@ -984,7 +994,11 @@ const BookingPage = () => {
                 setDepositTimeLeft(15 * 60);
                 setBookingSuccess(true);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
-                toast.success(response.data.message || 'Đặt bàn thành công!');
+                toast.success(
+                    language === 'en'
+                        ? t('booking.successTitle')
+                        : response.data.message || t('booking.successTitle')
+                );
 
                 setFormData((prev) => ({
                     customerName: user?.name || prev.customerName,
@@ -1018,7 +1032,7 @@ const BookingPage = () => {
     };
 
     const selectedTableObj = useMemo(
-        () => availableTables.find((t) => t._id === formData.tableId) || null,
+        () => availableTables.find((tbl) => tbl._id === formData.tableId) || null,
         [availableTables, formData.tableId]
     );
 
@@ -1026,8 +1040,16 @@ const BookingPage = () => {
         if (!formData.bookingDate) return null;
         const [y, m, d] = formData.bookingDate.split('-');
         if (!y || !m || !d) return formData.bookingDate;
+        if (language === 'en') {
+            const dt = new Date(Number(y), Number(m) - 1, Number(d));
+            return dt.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+            });
+        }
         return `${d}/${m}/${y}`;
-    }, [formData.bookingDate]);
+    }, [formData.bookingDate, language]);
 
     const step1Done = isNameValid && isPhoneValid && isEmailValid;
     const step2Done =
@@ -1038,13 +1060,13 @@ const BookingPage = () => {
 
     const missingFields = useMemo(() => {
         const list = [];
-        if (!isNameValid) list.push('Họ và tên');
-        if (!isPhoneValid) list.push('Số điện thoại');
-        if (!isEmailValid) list.push('Email đúng định dạng');
-        if (!isGuestsValid) list.push('Số lượng khách (1–10)');
-        if (!formData.bookingDate) list.push('Ngày đặt');
-        if (!formData.bookingTime) list.push('Khung giờ');
-        if (!formData.tableId) list.push('Vị trí bàn');
+        if (!isNameValid) list.push(t('booking.fullName'));
+        if (!isPhoneValid) list.push(t('booking.phone'));
+        if (!isEmailValid) list.push(t('bookingExt.missingValidEmail'));
+        if (!isGuestsValid) list.push(t('bookingExt.missingGuests'));
+        if (!formData.bookingDate) list.push(t('booking.bookingDate'));
+        if (!formData.bookingTime) list.push(t('bookingExt.missingTime'));
+        if (!formData.tableId) list.push(t('bookingExt.missingTable'));
         return list;
     }, [
         isNameValid,
@@ -1054,29 +1076,34 @@ const BookingPage = () => {
         formData.bookingDate,
         formData.bookingTime,
         formData.tableId,
+        t,
     ]);
 
     const renderSlotButton = (slot) => {
         const isSelected = formData.bookingTime === slot.time;
         const isDisabled = !slot.isAvailable;
 
-        let subLabel = 'Đang kiểm tra';
-        if (slot.status === 'past') subLabel = 'Đã qua';
-        else if (slot.status === 'too_soon') subLabel = 'Sát giờ';
-        else if (slot.status === 'full') subLabel = 'Hết bàn';
+        let subLabel = t('bookingExt.slotChecking');
+        if (slot.status === 'past') subLabel = t('bookingExt.slotPast');
+        else if (slot.status === 'too_soon') subLabel = t('bookingExt.slotTooSoon');
+        else if (slot.status === 'full') subLabel = t('bookingExt.slotFull');
         else if (slot.availableTables !== null) {
-            subLabel = `Còn ${slot.availableTables} bàn`;
+            subLabel = t('bookingExt.slotLeft', {
+                count: slot.availableTables,
+            });
         } else {
-            subLabel = 'Còn trống';
+            subLabel = t('bookingExt.slotAvailable');
         }
 
-        let tooltip = `Đặt bàn lúc ${slot.time}`;
+        let tooltip = t('bookingExt.slotTooltipBook', { time: slot.time });
         if (slot.status === 'past') {
-            tooltip = 'Khung giờ này đã qua';
+            tooltip = t('bookingExt.slotTooltipPast');
         } else if (slot.status === 'too_soon') {
-            tooltip = `Vui lòng đặt trước giờ nhận bàn ít nhất ${MIN_ADVANCE_MINUTES} phút`;
+            tooltip = t('bookingExt.slotTooltipTooSoon', {
+                minutes: MIN_ADVANCE_MINUTES,
+            });
         } else if (slot.status === 'full') {
-            tooltip = 'Đã hết bàn trống phù hợp trong khung giờ này';
+            tooltip = t('bookingExt.slotTooltipFull');
         }
 
         return (
@@ -1167,17 +1194,17 @@ const BookingPage = () => {
                         </div>
                         <CardTitle className="text-2xl sm:text-3xl text-orange-600 dark:text-orange-400 font-bold leading-snug">
                             {isDepositPaid
-                                ? 'Đặt bàn & Thanh toán cọc thành công!'
+                                ? t('bookingExt.successPaidTitle')
                                 : depositExpired
-                                ? 'Thời gian giữ bàn tạm thời đã hết'
-                                : 'Yêu cầu đặt bàn đã được tiếp nhận!'}
+                                ? t('bookingExt.successExpiredTitle')
+                                : t('bookingExt.successReceivedTitle')}
                         </CardTitle>
                         <CardDescription className="text-sm sm:text-base mt-2 max-w-lg mx-auto leading-relaxed">
                             {isDepositPaid
-                                ? 'Hệ thống đã ghi nhận tiền cọc qua SePay. Bàn của Quý khách đã được xác nhận giữ chỗ chắc chắn.'
+                                ? t('bookingExt.successPaidDesc')
                                 : depositExpired
-                                ? 'Yêu cầu đặt bàn đã quá hạn 15 phút chờ thanh toán cọc. Vui lòng tạo lại yêu cầu đặt bàn mới.'
-                                : 'Vui lòng hoàn tất chuyển khoản đặt cọc để nhà hàng giữ bàn chắc chắn cho Quý khách.'}
+                                ? t('bookingExt.successExpiredDesc')
+                                : t('bookingExt.successPendingDesc')}
                         </CardDescription>
                     </CardHeader>
 
@@ -1185,34 +1212,50 @@ const BookingPage = () => {
                         {/* Box mã đặt bàn */}
                         <div className="bg-orange-500/5 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/60 p-4 rounded-2xl text-center">
                             <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
-                                Mã đặt bàn của bạn
+                                {t('bookingExt.yourBookingCode')}
                             </span>
                             <p className="text-xl sm:text-2xl font-mono font-black text-orange-600 dark:text-orange-400 mt-1">
                                 #{bookingId.toString().slice(-6).toUpperCase()}
                             </p>
                             <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                                Thời gian:{' '}
+                                {t('bookingExt.timePrefix')}{' '}
                                 <strong className="text-foreground">
                                     {createdBooking?.bookingTime}
                                 </strong>{' '}
-                                ngày{' '}
+                                {t('bookingExt.dateConnector')}{' '}
                                 <strong className="text-foreground">
                                     {createdBooking?.bookingDate
                                         ? new Date(
                                               createdBooking.bookingDate
-                                          ).toLocaleDateString('vi-VN', {
-                                              timeZone: 'Asia/Ho_Chi_Minh',
-                                          })
+                                          ).toLocaleDateString(
+                                              language === 'en'
+                                                  ? 'en-US'
+                                                  : 'vi-VN',
+                                              {
+                                                  timeZone: 'Asia/Ho_Chi_Minh',
+                                                  ...(language === 'en'
+                                                      ? {
+                                                            year: 'numeric',
+                                                            month: 'short',
+                                                            day: 'numeric',
+                                                        }
+                                                      : {}),
+                                              }
+                                          )
                                         : ''}
                                 </strong>{' '}
                                 •{' '}
                                 <strong className="text-orange-600 dark:text-orange-400">
-                                    Bàn{' '}
-                                    {createdBooking?.tableId?.tableNumber ||
-                                        createdBooking?.tableNumber ||
-                                        ''}
+                                    {t('bookingExt.tableLabel', {
+                                        number:
+                                            createdBooking?.tableId
+                                                ?.tableNumber ||
+                                            createdBooking?.tableNumber ||
+                                            '',
+                                    })}
                                 </strong>{' '}
-                                ({createdBooking?.numberOfGuests} khách)
+                                ({createdBooking?.numberOfGuests}{' '}
+                                {t('common.guests')})
                             </p>
                         </div>
 
@@ -1221,25 +1264,25 @@ const BookingPage = () => {
                             <div className="bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500/40 rounded-2xl p-6 text-center space-y-2">
                                 <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-1" />
                                 <h4 className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
-                                    ĐÃ XÁC NHẬN THANH TOÁN TIỀN CỌC (
-                                    {depositAmount.toLocaleString('vi-VN')}đ)
+                                    {t('bookingExt.depositConfirmedHeading', {
+                                        amount: depositAmount.toLocaleString(
+                                            language === 'en'
+                                                ? 'en-US'
+                                                : 'vi-VN'
+                                        ),
+                                    })}
                                 </h4>
                                 <p className="text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 leading-relaxed max-w-md mx-auto">
-                                    Khoản cọc đã được hệ thống ghi nhận tự động
-                                    và sẽ khấu trừ 100% trực tiếp vào hóa đơn
-                                    khi Quý khách dùng bữa tại nhà hàng.
+                                    {t('bookingExt.depositConfirmedDesc')}
                                 </p>
                             </div>
                         ) : depositExpired ? (
                             <div className="bg-rose-500/10 border border-rose-500/35 rounded-2xl p-5 text-center space-y-2">
                                 <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">
-                                    Phiên chờ thanh toán cọc 15 phút đã kết thúc
+                                    {t('bookingExt.depositExpiredHeading')}
                                 </p>
                                 <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
-                                    Để tránh trùng lịch giữ chỗ, hệ thống tự
-                                    động giải phóng bàn chưa đặt cọc sau 15
-                                    phút. Quý khách vui lòng bấm &quot;Đặt bàn
-                                    mới&quot; bên dưới để chọn lại bàn.
+                                    {t('bookingExt.depositExpiredDesc')}
                                 </p>
                             </div>
                         ) : (
@@ -1248,7 +1291,7 @@ const BookingPage = () => {
                                     <div className="flex items-center gap-2">
                                         <QrCode className="w-5 h-5 text-orange-600 dark:text-orange-400 shrink-0" />
                                         <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
-                                            Mã VietQR thanh toán cọc SePay
+                                            {t('bookingExt.vietqrDepositTitle')}
                                         </span>
                                     </div>
                                     <span className="text-xs bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 font-bold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
@@ -1257,7 +1300,7 @@ const BookingPage = () => {
                                             className="animate-pulse"
                                         />
                                         <span>
-                                            Giữ chỗ còn:{' '}
+                                            {t('bookingExt.holdRemaining')}{' '}
                                             <strong className="font-mono">
                                                 {formatCountdown(
                                                     depositTimeLeft
@@ -1272,15 +1315,16 @@ const BookingPage = () => {
                                     <div className="flex flex-col items-center justify-center p-3 bg-white rounded-xl border border-zinc-200 shadow-xs">
                                         <PaymentQrImage
                                             src={qrUrl}
-                                            alt="VietQR Deposit"
+                                            alt={t('bookingExt.vietqrDepositAlt')}
                                             className="w-48 h-48 object-contain rounded-lg"
                                             containerClassName="min-w-[192px] min-h-[192px]"
                                             configLoading={paymentConfigLoading}
                                             configError={paymentConfigError}
                                             onRetryConfig={reloadPaymentConfig}
+                                            emptyMessage={t('payment.qrEmptyConfig')}
                                         />
                                         <span className="text-[11px] text-zinc-500 mt-1.5 font-medium">
-                                            Quét bằng ứng dụng ngân hàng bất kỳ
+                                            {t('bookingExt.scanAnyBankApp')}
                                         </span>
                                     </div>
 
@@ -1290,7 +1334,7 @@ const BookingPage = () => {
                                             <>
                                                 <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
                                                     <span className="text-muted-foreground">
-                                                        Ngân hàng:
+                                                        {t('bookingExt.bankLabel')}
                                                     </span>
                                                     <strong className="text-zinc-900 dark:text-zinc-100">
                                                         {displayBankName}
@@ -1298,7 +1342,7 @@ const BookingPage = () => {
                                                 </div>
                                                 <div className="flex justify-between items-center py-1 border-b border-zinc-100 dark:border-zinc-800">
                                                     <span className="text-muted-foreground">
-                                                        Số tài khoản:
+                                                        {t('bookingExt.accountNumberLabel')}
                                                     </span>
                                                     <div className="flex items-center gap-1">
                                                         <strong className="font-mono font-bold text-zinc-900 dark:text-zinc-100 text-sm">
@@ -1309,11 +1353,12 @@ const BookingPage = () => {
                                                             onClick={() =>
                                                                 handleCopy(
                                                                     accountNumber,
-                                                                    'Đã chép số tài khoản!'
+                                                                    t('bookingExt.copiedAccountNumber')
                                                                 )
                                                             }
                                                             className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded text-muted-foreground hover:text-foreground cursor-pointer"
-                                                            title="Sao chép"
+                                                            title={t('common.copy')}
+                                                            aria-label={t('common.copy')}
                                                         >
                                                             <Copy size={13} />
                                                         </button>
@@ -1321,7 +1366,7 @@ const BookingPage = () => {
                                                 </div>
                                                 <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
                                                     <span className="text-muted-foreground">
-                                                        Chủ tài khoản:
+                                                        {t('bookingExt.accountNameLabel')}
                                                     </span>
                                                     <strong className="text-zinc-900 dark:text-zinc-100 uppercase">
                                                         {accountName}
@@ -1331,21 +1376,23 @@ const BookingPage = () => {
                                         ) : (
                                             <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
                                                 {paymentConfigLoading
-                                                    ? 'Đang tải thông tin chuyển khoản từ hệ thống...'
+                                                    ? t('bookingExt.loadingBankConfig')
                                                     : paymentConfigError ||
-                                                      'Hệ thống chưa có thông tin tài khoản ngân hàng. Vui lòng thử lại hoặc liên hệ nhà hàng.'}
+                                                      t('bookingExt.missingBankConfig')}
                                             </div>
                                         )}
                                         <div className="flex justify-between items-center py-1 border-b border-zinc-100 dark:border-zinc-800">
                                             <span className="text-muted-foreground">
-                                                Số tiền chuyển:
+                                                {t('bookingExt.transferAmountLabel')}
                                             </span>
                                             <div className="flex items-center gap-1">
                                                 <strong className="text-orange-600 dark:text-orange-400 font-bold text-sm">
                                                     {transferAmount.toLocaleString(
-                                                        'vi-VN'
+                                                        language === 'en'
+                                                            ? 'en-US'
+                                                            : 'vi-VN'
                                                     )}{' '}
-                                                    đ
+                                                    {t('bookingExt.currencyUnit')}
                                                 </strong>
                                                 <button
                                                     type="button"
@@ -1354,11 +1401,12 @@ const BookingPage = () => {
                                                             String(
                                                                 transferAmount
                                                             ),
-                                                            'Đã chép số tiền!'
+                                                            t('bookingExt.copiedAmount')
                                                         )
                                                     }
                                                     className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded text-muted-foreground hover:text-foreground cursor-pointer"
-                                                    title="Sao chép"
+                                                    title={t('common.copy')}
+                                                    aria-label={t('common.copy')}
                                                 >
                                                     <Copy size={13} />
                                                 </button>
@@ -1366,20 +1414,25 @@ const BookingPage = () => {
                                         </div>
                                         {isTestAmount && (
                                             <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                                                * Chế độ thử nghiệm: Chuyển{' '}
-                                                {transferAmount.toLocaleString(
-                                                    'vi-VN'
-                                                )}
-                                                đ để xác nhận cọc{' '}
-                                                {depositAmount.toLocaleString(
-                                                    'vi-VN'
-                                                )}
-                                                đ
+                                                {t('bookingExt.testModeNotice', {
+                                                    transfer:
+                                                        transferAmount.toLocaleString(
+                                                            language === 'en'
+                                                                ? 'en-US'
+                                                                : 'vi-VN'
+                                                        ),
+                                                    deposit:
+                                                        depositAmount.toLocaleString(
+                                                            language === 'en'
+                                                                ? 'en-US'
+                                                                : 'vi-VN'
+                                                        ),
+                                                })}
                                             </p>
                                         )}
                                         <div className="flex justify-between items-center bg-orange-50 dark:bg-orange-950/40 p-2.5 rounded-xl border border-orange-200 dark:border-orange-900/60">
                                             <span className="text-orange-800 dark:text-orange-300 font-medium">
-                                                Nội dung CK:
+                                                {t('bookingExt.transferMemoLabel')}
                                             </span>
                                             <div className="flex items-center gap-1">
                                                 <span className="font-mono font-bold text-orange-700 dark:text-orange-300 text-sm">
@@ -1390,11 +1443,12 @@ const BookingPage = () => {
                                                     onClick={() =>
                                                         handleCopy(
                                                             paymentCode,
-                                                            'Đã chép nội dung chuyển khoản!'
+                                                            t('bookingExt.copiedMemo')
                                                         )
                                                     }
                                                     className="p-1 hover:bg-orange-200 dark:hover:bg-orange-900 rounded text-orange-700 dark:text-orange-300 cursor-pointer"
-                                                    title="Sao chép"
+                                                    title={t('common.copy')}
+                                                    aria-label={t('common.copy')}
                                                 >
                                                     <Copy size={13} />
                                                 </button>
@@ -1419,7 +1473,7 @@ const BookingPage = () => {
                                             <RefreshCw className="w-4 h-4" />
                                         )}
                                         <span>
-                                            Tôi đã chuyển khoản • Kiểm tra ngay
+                                            {t('bookingExt.checkTransferBtn')}
                                         </span>
                                     </Button>
                                 </div>
@@ -1429,15 +1483,13 @@ const BookingPage = () => {
                                         <Mail className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0 mt-0.5" />
                                         <p className="leading-relaxed">
                                             <strong>
-                                                Email xác nhận kèm mã VietQR
+                                                {t('bookingExt.emailVietqrLead')}
                                             </strong>{' '}
-                                            đã được gửi tới{' '}
+                                            {t('bookingExt.emailVietqrMid')}{' '}
                                             <strong>
                                                 {createdBooking.email}
                                             </strong>
-                                            . Quý khách có thể quét mã ngay bây
-                                            giờ hoặc mở hộp thư để thanh toán
-                                            trong vòng 15 phút.
+                                            {t('bookingExt.emailVietqrTail')}
                                         </p>
                                     </div>
                                 )}
@@ -1498,7 +1550,7 @@ const BookingPage = () => {
                     <div className="space-y-2 max-w-xl">
                         <div className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-600 dark:text-orange-400">
                             <Sparkles className="w-3.5 h-3.5" />
-                            <span>Đặt chỗ trực tuyến • RestoHub</span>
+                            <span>{t('bookingExt.heroBadge')}</span>
                         </div>
                         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-highlight">
                             {t('booking.title')}
@@ -1511,15 +1563,15 @@ const BookingPage = () => {
                     <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                         <div className="inline-flex items-center gap-2 rounded-2xl border border-border/70 bg-card/85 backdrop-blur-xs px-3.5 py-2 text-xs font-medium text-foreground shadow-2xs">
                             <Clock className="w-4 h-4 text-orange-500 shrink-0" />
-                            <span>Phục vụ: 10:00 – 22:00</span>
+                            <span>{t('bookingExt.hoursBadge')}</span>
                         </div>
                         <div className="inline-flex items-center gap-2 rounded-2xl border border-border/70 bg-card/85 backdrop-blur-xs px-3.5 py-2 text-xs font-medium text-foreground shadow-2xs">
                             <Users className="w-4 h-4 text-orange-500 shrink-0" />
-                            <span>1 – 10 khách / bàn</span>
+                            <span>{t('bookingExt.guestsRangeBadge')}</span>
                         </div>
                         <div className="inline-flex items-center gap-2 rounded-2xl border border-border/70 bg-card/85 backdrop-blur-xs px-3.5 py-2 text-xs font-medium text-foreground shadow-2xs">
                             <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                            <span>Giữ chỗ tức thì</span>
+                            <span>{t('bookingExt.instantHoldBadge')}</span>
                         </div>
                     </div>
                 </div>
@@ -1529,22 +1581,22 @@ const BookingPage = () => {
                     {[
                         {
                             step: 1,
-                            label: 'Thông tin liên hệ',
-                            shortLabel: 'Liên hệ',
+                            label: t('bookingExt.step1Label'),
+                            shortLabel: t('bookingExt.step1Short'),
                             done: step1Done,
                             active: !step1Done,
                         },
                         {
                             step: 2,
-                            label: 'Chọn giờ & bàn trống',
-                            shortLabel: 'Giờ & bàn',
+                            label: t('bookingExt.step2Label'),
+                            shortLabel: t('bookingExt.step2Short'),
                             done: step2Done,
                             active: step1Done && !step2Done,
                         },
                         {
                             step: 3,
-                            label: 'Đặt cọc giữ chỗ',
-                            shortLabel: 'Đặt cọc',
+                            label: t('bookingExt.step3Label'),
+                            shortLabel: t('bookingExt.step3Short'),
                             done: false,
                             active: step1Done && step2Done,
                         },
@@ -1594,6 +1646,7 @@ const BookingPage = () => {
                     <button
                         type="button"
                         onClick={() => setAiPrefillNotice(false)}
+                        aria-label={t('common.close')}
                         className="text-xs font-semibold opacity-75 hover:opacity-100 cursor-pointer shrink-0"
                     >
                         ✕
@@ -1621,8 +1674,7 @@ const BookingPage = () => {
                                             {t('booking.contactTitle')}
                                         </CardTitle>
                                         <CardDescription className="text-xs sm:text-sm mt-0.5">
-                                            Thông tin liên hệ để nhà hàng xác
-                                            nhận và gửi mã giữ bàn
+                                            {t('bookingExt.contactDesc')}
                                         </CardDescription>
                                     </div>
                                 </div>
@@ -1630,12 +1682,12 @@ const BookingPage = () => {
                                     (isNameValid && isPhoneValid ? (
                                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                                             <CheckCircle2 className="w-3.5 h-3.5" />
-                                            Đã điền đủ từ tài khoản
+                                            {t('bookingExt.autofilledBadge')}
                                         </span>
                                     ) : (
                                         <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 px-3 py-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                                             <AlertCircle className="w-3.5 h-3.5" />
-                                            Vui lòng bổ sung số điện thoại
+                                            {t('bookingExt.addPhoneBadge')}
                                         </span>
                                     ))}
                             </div>
@@ -1714,8 +1766,7 @@ const BookingPage = () => {
                                             {t('booking.email')}
                                         </Label>
                                         <span className="text-[11px] text-muted-foreground">
-                                            Nhận vé đặt bàn & mã VietQR qua hộp
-                                            thư
+                                            {t('bookingExt.emailHelper')}
                                         </span>
                                     </div>
                                     <div className="relative">
@@ -1729,7 +1780,7 @@ const BookingPage = () => {
                                             onBlur={() => handleBlur('email')}
                                             aria-invalid={showEmailError}
                                             className="h-11 pl-10 rounded-xl bg-background/50"
-                                            placeholder="email@example.com"
+                                            placeholder={t('booking.emailPlaceholder')}
                                         />
                                     </div>
                                     {showEmailError && (
@@ -1754,8 +1805,7 @@ const BookingPage = () => {
                                         {t('booking.scheduleTitle')}
                                     </CardTitle>
                                     <CardDescription className="text-xs sm:text-sm mt-0.5">
-                                        Chọn số lượng khách, ngày giờ còn trống
-                                        và vị trí bàn mong muốn
+                                        {t('bookingExt.scheduleDesc')}
                                     </CardDescription>
                                 </div>
                             </div>
@@ -1771,13 +1821,13 @@ const BookingPage = () => {
                                             htmlFor="numberOfGuests"
                                             className="text-sm font-semibold text-foreground"
                                         >
-                                            Số lượng khách{' '}
+                                            {t('booking.guestCount')}{' '}
                                             <span className="text-red-500">
                                                 *
                                             </span>
                                         </Label>
                                         <span className="text-[11px] text-muted-foreground">
-                                            Tối đa 10 khách/bàn
+                                            {t('bookingExt.maxGuestsHint')}
                                         </span>
                                     </div>
 
@@ -1792,7 +1842,7 @@ const BookingPage = () => {
                                                     parsedGuests <= 1)
                                             }
                                             onClick={() => handleStepGuests(-1)}
-                                            aria-label="Giảm số người"
+                                            aria-label={t('bookingExt.decreaseGuestsAria')}
                                             className="h-11 w-11 shrink-0 rounded-xl border-border/80 bg-background/50 hover:bg-muted cursor-pointer disabled:opacity-40"
                                         >
                                             <Minus className="w-4 h-4" />
@@ -1818,7 +1868,7 @@ const BookingPage = () => {
                                                 required
                                             />
                                             <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-medium">
-                                                khách
+                                                {t('common.guests')}
                                             </span>
                                         </div>
 
@@ -1831,7 +1881,7 @@ const BookingPage = () => {
                                                 parsedGuests >= 10
                                             }
                                             onClick={() => handleStepGuests(1)}
-                                            aria-label="Tăng số người"
+                                            aria-label={t('bookingExt.increaseGuestsAria')}
                                             className="h-11 w-11 shrink-0 rounded-xl border-border/80 bg-background/50 hover:bg-muted cursor-pointer disabled:opacity-40"
                                         >
                                             <Plus className="w-4 h-4" />
@@ -1860,7 +1910,9 @@ const BookingPage = () => {
                                                             : 'bg-background/60 text-muted-foreground border-border/70 hover:border-orange-500/50 hover:text-foreground'
                                                     }`}
                                                 >
-                                                    {preset} người
+                                                    {t('bookingExt.guestPreset', {
+                                                        count: preset,
+                                                    })}
                                                 </button>
                                             );
                                         })}
@@ -1873,8 +1925,10 @@ const BookingPage = () => {
                                         >
                                             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
                                             <span>
-                                                Số lượng khách phải từ{' '}
-                                                <strong>1 người trở lên</strong>
+                                                {t('bookingExt.guestsTooLowPre')}{' '}
+                                                <strong>
+                                                    {t('bookingExt.guestsTooLowBold')}
+                                                </strong>
                                                 .
                                             </span>
                                         </div>
@@ -1887,8 +1941,7 @@ const BookingPage = () => {
                                         >
                                             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
                                             <span>
-                                                Vui lòng nhập số nguyên hợp lệ
-                                                (1 – 10 khách).
+                                                {t('bookingExt.guestsNotIntHint')}
                                             </span>
                                         </div>
                                     )}
@@ -1900,31 +1953,32 @@ const BookingPage = () => {
                                         >
                                             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
                                             <span>
-                                                Đặt trực tuyến tối đa{' '}
+                                                {t('bookingExt.guestsTooHighPre')}{' '}
                                                 <strong>
-                                                    10 người/lần đặt
+                                                    {t('bookingExt.guestsTooHighBold')}
                                                 </strong>
-                                                . Đoàn trên 10 khách vui lòng
-                                                liên hệ hotline nhà hàng.
+                                                {t('bookingExt.guestsTooHighPost')}
                                             </span>
                                         </div>
                                     )}
                                 </div>
 
-                                {/* Ngày đặt - Lịch tiếng Việt sạch đẹp, không trùng icon lịch */}
+                                {/* Ngày đặt */}
                                 <div className="space-y-2.5">
                                     <div className="flex items-center justify-between gap-2">
                                         <Label
                                             htmlFor="bookingDate"
                                             className="text-sm font-semibold text-foreground"
                                         >
-                                            Ngày dùng bữa{' '}
+                                            {t('booking.bookingDate')}{' '}
                                             <span className="text-red-500">
                                                 *
                                             </span>
                                         </Label>
                                         <span className="text-[11px] text-muted-foreground">
-                                            Đặt trước tối đa 60 ngày
+                                            {t('bookingExt.maxAdvanceHint', {
+                                                days: MAX_ADVANCE_DAYS,
+                                            })}
                                         </span>
                                     </div>
 
@@ -1944,13 +1998,16 @@ const BookingPage = () => {
                                     {/* Gợi ý chọn nhanh ngày - 1 hàng 3 ô khớp đúng chiều cao h-8 */}
                                     <div className="grid grid-cols-3 gap-1.5">
                                         {[
-                                            { label: 'Hôm nay', value: today },
                                             {
-                                                label: 'Ngày mai',
+                                                label: t('booking.today'),
+                                                value: today,
+                                            },
+                                            {
+                                                label: t('booking.tomorrow'),
                                                 value: tomorrow,
                                             },
                                             {
-                                                label: 'Ngày kia',
+                                                label: t('booking.dayAfter'),
                                                 value: dayAfterTomorrow,
                                             },
                                         ].map((d) => {
@@ -1982,9 +2039,7 @@ const BookingPage = () => {
                                     {autoSwitchedTodayRef.current &&
                                         formData.bookingDate === tomorrow && (
                                             <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                                                Hôm nay đã qua khung giờ nhận
-                                                đặt bàn, hệ thống đã chọn sẵn
-                                                Ngày mai cho bạn.
+                                                {t('bookingExt.autoSwitchedTomorrow')}
                                             </p>
                                         )}
                                 </div>
@@ -1998,7 +2053,7 @@ const BookingPage = () => {
                                     <div>
                                         <Label className="text-sm font-semibold text-foreground flex items-center gap-2">
                                             <span>
-                                                Khung giờ nhận bàn{' '}
+                                                {t('booking.bookingTime')}{' '}
                                                 <span className="text-red-500">
                                                     *
                                                 </span>
@@ -2008,12 +2063,11 @@ const BookingPage = () => {
                                             )}
                                         </Label>
                                         <p className="text-xs text-muted-foreground mt-0.5">
-                                            Mỗi lượt đặt giữ bàn tiêu chuẩn 2
-                                            tiếng • Còn{' '}
+                                            {t('bookingExt.slotDurationPre')}{' '}
                                             <strong className="text-orange-600 dark:text-orange-400">
                                                 {slotSummary.openAll}
                                             </strong>{' '}
-                                            khung giờ trống
+                                            {t('bookingExt.slotDurationPost')}
                                         </p>
                                     </div>
 
@@ -2023,15 +2077,25 @@ const BookingPage = () => {
                                             {[
                                                 {
                                                     key: 'all',
-                                                    label: 'Tất cả',
+                                                    label: t('booking.periodAll'),
                                                 },
                                                 {
                                                     key: 'lunch',
-                                                    label: `Trưa (${slotSummary.openLunch})`,
+                                                    label: t(
+                                                        'bookingExt.periodLunchCount',
+                                                        {
+                                                            count: slotSummary.openLunch,
+                                                        }
+                                                    ),
                                                 },
                                                 {
                                                     key: 'dinner',
-                                                    label: `Tối (${slotSummary.openDinner})`,
+                                                    label: t(
+                                                        'bookingExt.periodDinnerCount',
+                                                        {
+                                                            count: slotSummary.openDinner,
+                                                        }
+                                                    ),
                                                 },
                                             ].map((tab) => (
                                                 <button
@@ -2065,7 +2129,7 @@ const BookingPage = () => {
                                             }`}
                                         >
                                             <Filter className="w-3.5 h-3.5" />
-                                            <span>Chỉ hiện giờ trống</span>
+                                            <span>{t('booking.onlyAvailable')}</span>
                                         </button>
                                     </div>
                                 </div>
@@ -2074,8 +2138,7 @@ const BookingPage = () => {
                                     <div className="rounded-2xl border border-dashed border-border/80 bg-muted/20 p-5 text-center space-y-2">
                                         <Clock className="w-6 h-6 text-muted-foreground mx-auto" />
                                         <p className="text-sm font-semibold text-foreground">
-                                            Không còn khung giờ trống phù hợp
-                                            với bộ lọc hiện tại
+                                            {t('bookingExt.noSlotsMatchFilter')}
                                         </p>
                                         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                                             {onlyAvailableSlots && (
@@ -2090,7 +2153,7 @@ const BookingPage = () => {
                                                     }
                                                     className="h-8 rounded-lg text-xs cursor-pointer"
                                                 >
-                                                    Hiện tất cả khung giờ
+                                                    {t('bookingExt.showAllSlotsBtn')}
                                                 </Button>
                                             )}
                                             {formData.bookingDate === today && (
@@ -2105,7 +2168,7 @@ const BookingPage = () => {
                                                     }
                                                     className="h-8 rounded-lg text-xs bg-orange-500 hover:bg-orange-600 text-white cursor-pointer"
                                                 >
-                                                    Chuyển sang Ngày mai
+                                                    {t('bookingExt.switchToTomorrowBtn')}
                                                 </Button>
                                             )}
                                         </div>
@@ -2117,7 +2180,7 @@ const BookingPage = () => {
                                                 <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                                                     <Sun className="w-3.5 h-3.5 text-amber-500" />
                                                     <span>
-                                                        Ca Trưa (10:00 – 13:30)
+                                                        {t('bookingExt.lunchShiftHeading')}
                                                     </span>
                                                 </div>
                                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -2133,8 +2196,7 @@ const BookingPage = () => {
                                                 <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                                                     <Moon className="w-3.5 h-3.5 text-orange-500" />
                                                     <span>
-                                                        Ca Chiều & Tối (17:00 –
-                                                        21:30)
+                                                        {t('bookingExt.dinnerShiftHeading')}
                                                     </span>
                                                 </div>
                                                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -2154,7 +2216,7 @@ const BookingPage = () => {
                             <div className="space-y-3.5">
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <Label className="text-sm font-semibold text-foreground">
-                                        Chọn vị trí bàn{' '}
+                                        {t('bookingExt.chooseTableLabel')}{' '}
                                         <span className="text-red-500">*</span>
                                     </Label>
                                     {formData.bookingDate &&
@@ -2163,8 +2225,14 @@ const BookingPage = () => {
                                         !loadingTables && (
                                             <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
                                                 {availableTables.length > 0
-                                                    ? `Còn ${availableTables.length} bàn trống phù hợp cho ${parsedGuests} khách`
-                                                    : 'Hết bàn trống khung giờ này'}
+                                                    ? t(
+                                                          'bookingExt.tablesAvailableForGuests',
+                                                          {
+                                                              count: availableTables.length,
+                                                              guests: parsedGuests,
+                                                          }
+                                                      )
+                                                    : t('bookingExt.noTablesSlot')}
                                             </span>
                                         )}
                                 </div>
@@ -2178,20 +2246,20 @@ const BookingPage = () => {
                                         </div>
                                         <p className="text-sm font-semibold text-foreground">
                                             {!formData.bookingTime
-                                                ? 'Vui lòng chọn khung giờ nhận bàn ở trên'
-                                                : 'Chưa đủ thông tin để tra cứu bàn trống'}
+                                                ? t('bookingExt.pickTimeFirstTitle')
+                                                : t('bookingExt.incompleteInfoTitle')}
                                         </p>
                                         <p className="text-xs text-muted-foreground max-w-md mx-auto">
                                             {isGuestsInvalid
-                                                ? 'Vui lòng nhập số lượng người hợp lệ (từ 1 đến 10 khách) để hệ thống gợi ý bàn phù hợp.'
-                                                : 'Ngay khi bạn chọn khung giờ còn trống, sơ đồ danh sách các bàn phù hợp sẽ hiển thị tại đây.'}
+                                                ? t('bookingExt.enterValidGuestsHint')
+                                                : t('bookingExt.selectSlotToSeeTablesHint')}
                                         </p>
                                     </div>
                                 ) : loadingTables ? (
                                     <div className="rounded-2xl border border-border/70 bg-muted/15 p-6 flex flex-col items-center justify-center gap-2.5 text-muted-foreground">
                                         <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
                                         <span className="text-xs sm:text-sm font-medium">
-                                            Đang kiểm tra danh sách bàn trống...
+                                            {t('bookingExt.checkingTables')}
                                         </span>
                                     </div>
                                 ) : availableTables.length === 0 ? (
@@ -2199,14 +2267,16 @@ const BookingPage = () => {
                                         <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                                         <div className="space-y-1 text-xs sm:text-sm">
                                             <p className="font-semibold">
-                                                Không còn bàn trống cho{' '}
-                                                {parsedGuests} khách vào lúc{' '}
-                                                {formData.bookingTime}
+                                                {t(
+                                                    'bookingExt.noTablesForTimeHeading',
+                                                    {
+                                                        guests: parsedGuests,
+                                                        time: formData.bookingTime,
+                                                    }
+                                                )}
                                             </p>
                                             <p className="opacity-90 text-xs">
-                                                Vui lòng chọn một khung giờ còn
-                                                trống khác ở phía trên hoặc đổi
-                                                sang ngày khác.
+                                                {t('bookingExt.noTablesForTimeSub')}
                                             </p>
                                         </div>
                                     </div>
@@ -2226,28 +2296,28 @@ const BookingPage = () => {
                                                             : 'border-border/70 bg-background/60 text-muted-foreground hover:text-foreground'
                                                     }`}
                                                 >
-                                                    Tất cả khu vực (
+                                                    {t('booking.allAreas')} (
                                                     {availableTables.length})
                                                 </button>
                                                 {tableLocations.map((loc) => (
                                                     <button
-                                                        key={loc.name}
+                                                        key={loc.key}
                                                         type="button"
                                                         onClick={() =>
                                                             setLocationFilter(
-                                                                loc.name
+                                                                loc.key
                                                             )
                                                         }
                                                         className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1 ${
                                                             locationFilter ===
-                                                            loc.name
+                                                            loc.key
                                                                 ? 'border-orange-500 bg-orange-500 text-white'
                                                                 : 'border-border/70 bg-background/60 text-muted-foreground hover:text-foreground'
                                                         }`}
                                                     >
                                                         <MapPin className="w-3 h-3" />
                                                         <span>
-                                                            {loc.name} (
+                                                            {loc.label} (
                                                             {loc.count})
                                                         </span>
                                                     </button>
@@ -2264,6 +2334,14 @@ const BookingPage = () => {
                                                     bestFitCapacity !== null &&
                                                     table.capacity ===
                                                         bestFitCapacity;
+                                                const tableDesc = localize(
+                                                    table,
+                                                    'description'
+                                                );
+                                                const tableLoc = localize(
+                                                    table,
+                                                    'location'
+                                                );
                                                 return (
                                                     <button
                                                         key={table._id}
@@ -2293,16 +2371,16 @@ const BookingPage = () => {
                                                                 </span>
                                                                 <div className="min-w-0">
                                                                     <span className="font-bold text-sm text-foreground block truncate">
-                                                                        Bàn{' '}
-                                                                        {
-                                                                            table.tableNumber
-                                                                        }
+                                                                        {t(
+                                                                            'bookingExt.tableLabel',
+                                                                            {
+                                                                                number: table.tableNumber,
+                                                                            }
+                                                                        )}
                                                                     </span>
                                                                     {isBestFit && (
                                                                         <span className="inline-block text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                                                                            Phù
-                                                                            hợp
-                                                                            nhất
+                                                                            {t('bookingExt.bestFitBadge')}
                                                                         </span>
                                                                     )}
                                                                 </div>
@@ -2312,28 +2390,27 @@ const BookingPage = () => {
                                                             )}
                                                         </div>
 
-                                                        {table.description && (
+                                                        {tableDesc && (
                                                             <p className="text-[11px] text-muted-foreground line-clamp-1">
-                                                                {
-                                                                    table.description
-                                                                }
+                                                                {tableDesc}
                                                             </p>
                                                         )}
 
                                                         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground pt-2 border-t border-border/50">
                                                             <span className="inline-flex items-center gap-1 font-medium">
                                                                 <Users className="w-3.5 h-3.5 text-orange-500/80" />
-                                                                Tối đa{' '}
-                                                                {table.capacity}{' '}
-                                                                chỗ
+                                                                {t(
+                                                                    'bookingExt.maxSeats',
+                                                                    {
+                                                                        count: table.capacity,
+                                                                    }
+                                                                )}
                                                             </span>
-                                                            {table.location && (
+                                                            {tableLoc && (
                                                                 <span className="inline-flex items-center gap-1 truncate max-w-[120px] font-medium text-foreground/85">
                                                                     <MapPin className="w-3 h-3 text-orange-500 shrink-0" />
                                                                     <span className="truncate">
-                                                                        {
-                                                                            table.location
-                                                                        }
+                                                                        {tableLoc}
                                                                     </span>
                                                                 </span>
                                                             )}
@@ -2361,13 +2438,12 @@ const BookingPage = () => {
                                             {t('booking.noteTitle')}
                                         </CardTitle>
                                         <CardDescription className="text-xs sm:text-sm mt-0.5">
-                                            Ghi chú thêm để nhân viên chuẩn bị
-                                            trước cho bàn của bạn
+                                            {t('bookingExt.noteDesc')}
                                         </CardDescription>
                                     </div>
                                 </div>
                                 <span className="text-xs text-muted-foreground font-medium px-2.5 py-1 rounded-full bg-background/60 border border-border/60">
-                                    Tùy chọn
+                                    {t('bookingExt.optionalBadge')}
                                 </span>
                             </div>
                         </CardHeader>
@@ -2421,11 +2497,10 @@ const BookingPage = () => {
                         <CardHeader className="px-5 sm:px-6 pt-5 pb-3">
                             <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
                                 <UtensilsCrossed className="w-5 h-5 text-orange-500 shrink-0" />
-                                <span>Tóm tắt đặt bàn</span>
+                                <span>{t('bookingExt.summaryTitle')}</span>
                             </CardTitle>
                             <CardDescription className="text-xs mt-0.5">
-                                Kiểm tra lại thông tin trước khi gửi yêu cầu giữ
-                                chỗ
+                                {t('bookingExt.summaryDesc')}
                             </CardDescription>
                         </CardHeader>
 
@@ -2433,12 +2508,12 @@ const BookingPage = () => {
                             <div className="rounded-2xl border border-border/70 bg-background/50 p-4 space-y-3 text-xs sm:text-sm">
                                 <div className="flex items-start justify-between gap-3">
                                     <span className="text-muted-foreground shrink-0">
-                                        Khách hàng:
+                                        {t('bookingExt.summaryCustomer')}
                                     </span>
                                     <span className="font-semibold text-foreground text-right break-words">
                                         {formData.customerName.trim() || (
                                             <span className="text-muted-foreground font-normal italic">
-                                                Chưa nhập
+                                                {t('bookingExt.notEntered')}
                                             </span>
                                         )}
                                     </span>
@@ -2446,7 +2521,7 @@ const BookingPage = () => {
 
                                 <div className="flex items-center justify-between gap-3">
                                     <span className="text-muted-foreground shrink-0">
-                                        Điện thoại:
+                                        {t('bookingExt.summaryPhone')}
                                     </span>
                                     <span
                                         className={`font-semibold text-right ${
@@ -2460,7 +2535,7 @@ const BookingPage = () => {
                                             normalizeVNPhone(formData.phone)
                                         ) : (
                                             <span className="text-amber-600 dark:text-amber-400 font-medium italic">
-                                                Cần nhập SĐT
+                                                {t('bookingExt.phoneNeeded')}
                                             </span>
                                         )}
                                     </span>
@@ -2468,35 +2543,37 @@ const BookingPage = () => {
 
                                 <div className="border-t border-border/60 pt-3 flex items-center justify-between gap-3">
                                     <span className="text-muted-foreground shrink-0">
-                                        Số lượng khách:
+                                        {t('bookingExt.summaryGuests')}
                                     </span>
                                     {isGuestsValid ? (
                                         <span className="font-bold text-foreground">
-                                            {parsedGuests} người
+                                            {t('bookingExt.guestPreset', {
+                                                count: parsedGuests,
+                                            })}
                                         </span>
                                     ) : isGuestsTooLow ? (
                                         <span className="font-semibold text-red-500 text-xs">
-                                            Không hợp lệ (&lt; 1)
+                                            {t('bookingExt.guestsInvalidLow')}
                                         </span>
                                     ) : isGuestsTooHigh ? (
                                         <span className="font-semibold text-amber-500 text-xs">
-                                            Quá giới hạn (&gt; 10)
+                                            {t('bookingExt.guestsInvalidHigh')}
                                         </span>
                                     ) : (
                                         <span className="text-muted-foreground italic">
-                                            Chưa chọn
+                                            {t('bookingExt.notSelected')}
                                         </span>
                                     )}
                                 </div>
 
                                 <div className="flex items-center justify-between gap-3">
                                     <span className="text-muted-foreground shrink-0">
-                                        Ngày dùng bữa:
+                                        {t('bookingExt.summaryDate')}
                                     </span>
                                     <span className="font-semibold text-foreground text-right">
                                         {formattedSelectedDate || (
                                             <span className="text-muted-foreground font-normal italic">
-                                                Chưa chọn
+                                                {t('bookingExt.notSelected')}
                                             </span>
                                         )}
                                     </span>
@@ -2504,7 +2581,7 @@ const BookingPage = () => {
 
                                 <div className="flex items-center justify-between gap-3">
                                     <span className="text-muted-foreground shrink-0">
-                                        Khung giờ:
+                                        {t('bookingExt.summaryTime')}
                                     </span>
                                     <span className="font-semibold text-foreground text-right">
                                         {formData.bookingTime ? (
@@ -2513,7 +2590,7 @@ const BookingPage = () => {
                                             </span>
                                         ) : (
                                             <span className="text-muted-foreground font-normal italic">
-                                                Chưa chọn giờ
+                                                {t('bookingExt.timeNotSelected')}
                                             </span>
                                         )}
                                     </span>
@@ -2521,20 +2598,31 @@ const BookingPage = () => {
 
                                 <div className="flex items-start justify-between gap-3">
                                     <span className="text-muted-foreground shrink-0">
-                                        Vị trí bàn:
+                                        {t('bookingExt.summaryTable')}
                                     </span>
                                     {selectedTableObj ? (
                                         <span className="font-bold text-orange-600 dark:text-orange-400 text-right">
-                                            Bàn {selectedTableObj.tableNumber} (
-                                            {selectedTableObj.capacity} chỗ
-                                            {selectedTableObj.location
-                                                ? ` • ${selectedTableObj.location}`
+                                            {t('bookingExt.tableLabel', {
+                                                number: selectedTableObj.tableNumber,
+                                            })}{' '}
+                                            (
+                                            {t('booking.seats', {
+                                                count: selectedTableObj.capacity,
+                                            })}
+                                            {localize(
+                                                selectedTableObj,
+                                                'location'
+                                            )
+                                                ? ` • ${localize(
+                                                      selectedTableObj,
+                                                      'location'
+                                                  )}`
                                                 : ''}
                                             )
                                         </span>
                                     ) : (
                                         <span className="text-muted-foreground italic">
-                                            Chưa chọn bàn
+                                            {t('bookingExt.tableNotSelected')}
                                         </span>
                                     )}
                                 </div>
@@ -2544,7 +2632,7 @@ const BookingPage = () => {
                             {missingFields.length > 0 && (
                                 <div className="rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
                                     <span className="font-semibold text-foreground">
-                                        Cần hoàn tất:{' '}
+                                        {t('bookingExt.missingPrefix')}{' '}
                                     </span>
                                     <span>{missingFields.join(' • ')}</span>
                                 </div>
@@ -2555,36 +2643,38 @@ const BookingPage = () => {
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="font-bold text-orange-700 dark:text-orange-300 flex items-center gap-1.5">
                                         <QrCode className="w-4 h-4 shrink-0" />
-                                        Phí đặt cọc giữ bàn
+                                        {t('bookingExt.depositPolicyTitle')}
                                     </span>
                                     <span className="font-extrabold text-sm text-orange-600 dark:text-orange-400">
-                                        500.000 VNĐ
+                                        {t('bookingExt.depositPolicyAmount')}
                                     </span>
                                 </div>
                                 <ul className="space-y-1.5 text-orange-950/90 dark:text-orange-200/90 leading-relaxed">
                                     <li className="flex items-start gap-1.5">
                                         <CheckCircle2 className="w-3.5 h-3.5 text-orange-500 shrink-0 mt-0.5" />
                                         <span>
-                                            Tạo mã{' '}
-                                            <strong>VietQR SePay</strong> tự
-                                            động & gửi qua email ngay sau khi
-                                            đặt.
+                                            {t('bookingExt.depositPolicyItem1Pre')}{' '}
+                                            <strong>VietQR SePay</strong>{' '}
+                                            {t('bookingExt.depositPolicyItem1Post')}
                                         </span>
                                     </li>
                                     <li className="flex items-start gap-1.5">
                                         <CheckCircle2 className="w-3.5 h-3.5 text-orange-500 shrink-0 mt-0.5" />
                                         <span>
-                                            <strong>Khấu trừ 100%</strong> vào
-                                            tổng hóa đơn khi dùng bữa tại nhà
-                                            hàng.
+                                            <strong>
+                                                {t('bookingExt.depositPolicyItem2Bold')}
+                                            </strong>{' '}
+                                            {t('bookingExt.depositPolicyItem2Post')}
                                         </span>
                                     </li>
                                     <li className="flex items-start gap-1.5">
                                         <Clock className="w-3.5 h-3.5 text-orange-500 shrink-0 mt-0.5" />
                                         <span>
-                                            Giữ yêu cầu đặt bàn trong{' '}
-                                            <strong>15 phút</strong> chờ thanh
-                                            toán cọc.
+                                            {t('bookingExt.depositPolicyItem3Pre')}{' '}
+                                            <strong>
+                                                {t('bookingExt.depositPolicyItem3Bold')}
+                                            </strong>{' '}
+                                            {t('bookingExt.depositPolicyItem3Post')}
                                         </span>
                                     </li>
                                 </ul>
@@ -2609,9 +2699,7 @@ const BookingPage = () => {
                             </Button>
 
                             <p className="text-[11px] text-center text-muted-foreground leading-relaxed">
-                                Đoàn khách trên 10 người hoặc đặt tiệc riêng vui
-                                lòng liên hệ trực tiếp hotline nhà hàng để được
-                                sắp xếp ghép bàn chu đáo.
+                                {t('bookingExt.groupBookingFootnote')}
                             </p>
                         </CardContent>
                     </Card>

@@ -62,12 +62,12 @@ const Search = ({ compact = false, className = '' }) => {
                         </div>
                     )}
                 </div>
-                <div className="w-full h-full outline-none flex items-center">
+                <div className="flex-1 min-w-0 h-full outline-none flex items-center overflow-hidden">
                     {!isSearchPage ? (
                         // Not in Search Page
                         <div
                             onClick={redirectToSearchPage}
-                            className="w-full h-full flex items-center font-medium text-muted-foreground"
+                            className="w-full h-full min-w-0 overflow-hidden flex items-center font-medium text-muted-foreground whitespace-nowrap"
                         >
                             <TypeAnimation
                                 key={language}
@@ -84,13 +84,14 @@ const Search = ({ compact = false, className = '' }) => {
                                     1000,
                                 ]}
                                 wrapper="span"
+                                className="block truncate max-w-full"
                                 speed={60}
                                 repeat={Infinity}
                             />
                         </div>
                     ) : (
                         // Search Page
-                        <div className="relative w-full h-full outline-none flex items-center">
+                        <div className="relative w-full min-w-0 h-full outline-none flex items-center">
                             <input
                                 type="text"
                                 placeholder={t('search.placeholder')}

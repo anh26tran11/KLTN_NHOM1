@@ -38,24 +38,24 @@ const ROUTE_TITLE_RULES = [
     { match: (p) => p.startsWith('/checkout') || p.startsWith('/payment/'), titleKey: 'titles.checkout' },
     { match: (p) => p.startsWith('/login'), titleKey: 'titles.login' },
     { match: (p) => p.startsWith('/register'), titleKey: 'titles.register' },
-    { match: (p) => p.startsWith('/dashboard/knowledge'), title: 'Tri thức Chatbot AI' },
-    { match: (p) => p.startsWith('/dashboard/report'), title: 'Báo cáo & Thống kê' },
-    { match: (p) => p.startsWith('/dashboard/kitchen'), title: 'Màn hình bếp' },
-    { match: (p) => p.startsWith('/dashboard/table-orders'), title: 'Gọi món tại bàn' },
-    { match: (p) => p.startsWith('/dashboard/booking'), title: 'Quản lý đặt bàn' },
-    { match: (p) => p.startsWith('/dashboard/bill'), title: 'Quản lý hóa đơn' },
-    { match: (p) => p.startsWith('/dashboard/category'), title: 'Quản lý danh mục' },
-    { match: (p) => p.startsWith('/dashboard/subcategory') || p.startsWith('/dashboard/sub-category'), title: 'Danh mục phụ' },
-    { match: (p) => p.startsWith('/dashboard/product'), title: 'Quản lý món ăn' },
-    { match: (p) => p.startsWith('/dashboard/table'), title: 'Quản lý bàn' },
-    { match: (p) => p.startsWith('/dashboard/voucher'), title: 'Quản lý voucher' },
-    { match: (p) => p.startsWith('/dashboard/employee'), title: 'Quản lý nhân sự' },
-    { match: (p) => p.startsWith('/dashboard/user-management'), title: 'Quản lý khách hàng' },
-    { match: (p) => p.startsWith('/dashboard/review-management'), title: 'Quản lý đánh giá' },
-    { match: (p) => p.startsWith('/dashboard/support-chat'), title: 'Hỗ trợ trực tuyến' },
-    { match: (p) => p.startsWith('/dashboard/notification'), title: 'Thông báo' },
-    { match: (p) => p.startsWith('/dashboard/my-orders'), title: 'Đơn món & Tiến độ' },
-    { match: (p) => p.startsWith('/dashboard/profile'), title: 'Tài khoản' },
+    { match: (p) => p.startsWith('/dashboard/knowledge'), titleKey: 'dashboardNav.items.knowledge' },
+    { match: (p) => p.startsWith('/dashboard/report'), titleKey: 'userMenu.items.report' },
+    { match: (p) => p.startsWith('/dashboard/kitchen'), titleKey: 'dashboardNav.items.kitchen' },
+    { match: (p) => p.startsWith('/dashboard/table-orders'), titleKey: 'dashboardNav.items.tableOrders' },
+    { match: (p) => p.startsWith('/dashboard/booking'), titleKey: 'userMenu.items.booking' },
+    { match: (p) => p.startsWith('/dashboard/bill'), titleKey: 'userMenu.items.bill' },
+    { match: (p) => p.startsWith('/dashboard/category'), titleKey: 'userMenu.items.category' },
+    { match: (p) => p.startsWith('/dashboard/subcategory') || p.startsWith('/dashboard/sub-category'), titleKey: 'userMenu.items.subCategory' },
+    { match: (p) => p.startsWith('/dashboard/product'), titleKey: 'userMenu.items.product' },
+    { match: (p) => p.startsWith('/dashboard/table'), titleKey: 'userMenu.items.table' },
+    { match: (p) => p.startsWith('/dashboard/voucher'), titleKey: 'userMenu.items.voucher' },
+    { match: (p) => p.startsWith('/dashboard/employee'), titleKey: 'userMenu.items.employeeManagement' },
+    { match: (p) => p.startsWith('/dashboard/user-management'), titleKey: 'userMenu.items.userManagement' },
+    { match: (p) => p.startsWith('/dashboard/review-management'), titleKey: 'userMenu.items.reviews' },
+    { match: (p) => p.startsWith('/dashboard/support-chat'), titleKey: 'userMenu.items.supportChat' },
+    { match: (p) => p.startsWith('/dashboard/notification'), titleKey: 'userMenu.items.notifications' },
+    { match: (p) => p.startsWith('/dashboard/my-orders'), titleKey: 'userMenu.items.myOrders' },
+    { match: (p) => p.startsWith('/dashboard/profile'), titleKey: 'dashboardNav.items.profile' },
 ];
 
 function App() {
@@ -84,9 +84,13 @@ function App() {
     const isFullScreenChat = location.pathname === '/ai-chat';
     const isPublicTrackingRoute = location.pathname.startsWith('/track/');
 
-    // Tự động cuộn lên đầu trang & cập nhật tiêu đề tab trình duyệt khi chuyển route
+    // Tự động cuộn lên đầu trang khi chuyển route (không cuộn khi chỉ đổi ngôn ngữ)
     useEffect(() => {
         window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }, [location.pathname]);
+
+    // Cập nhật tiêu đề tab trình duyệt khi chuyển route hoặc đổi ngôn ngữ
+    useEffect(() => {
         const matched = ROUTE_TITLE_RULES.find((rule) => rule.match(location.pathname));
         const resolvedTitle = matched?.titleKey ? t(matched.titleKey) : matched?.title;
         document.title = resolvedTitle ? `${resolvedTitle} · RestoHub` : 'RestoHub Restaurant';

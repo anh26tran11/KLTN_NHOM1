@@ -4,13 +4,14 @@ import { useGlobalContext } from '../provider/GlobalProvider';
 import {
     FaCheckCircle,
     FaShoppingBag,
-    FaHome,
     FaListAlt,
 } from 'react-icons/fa';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
+import { useLanguage } from '../context/LanguageContext';
 
 const SuccessPage = () => {
+    const { t } = useLanguage();
     const { reloadAfterPayment } = useGlobalContext();
     const navigate = useNavigate();
     const location = useLocation();
@@ -28,8 +29,8 @@ const SuccessPage = () => {
             setIsBooking(!!bookingId);
 
             const message = bookingId
-                ? 'Thanh toán thành công! Đặt bàn và món ăn của bạn đã được xác nhận.'
-                : 'Thanh toán thành công! Đơn hàng của bạn đã được cập nhật.';
+                ? t('payment.successBookingToast')
+                : t('payment.successOrderToast');
 
             toast.success(message, {
                 duration: 4000,
@@ -41,7 +42,7 @@ const SuccessPage = () => {
         } else if (!sessionId) {
             navigate('/');
         }
-    }, [reloadAfterPayment, navigate, location, isLoaded]);
+    }, [reloadAfterPayment, navigate, location, isLoaded, t]);
 
     const containerVariants = {
         hidden: { opacity: 0 },
@@ -84,16 +85,16 @@ const SuccessPage = () => {
                         variants={itemVariants}
                     >
                         {isBooking
-                            ? 'Đặt Bàn Thành Công!'
-                            : 'Đặt Hàng Thành Công!'}
+                            ? t('payment.successBookingTitle')
+                            : t('payment.successOrderTitle')}
                     </motion.h1>
                     <motion.p
                         className="text-emerald-50 sm:text-lg text-base"
                         variants={itemVariants}
                     >
                         {isBooking
-                            ? 'Cảm ơn quý khách đã đặt bàn tại nhà hàng'
-                            : 'Cảm ơn quý khách đã đặt món tại nhà hàng'}
+                            ? t('payment.successBookingSubtitle')
+                            : t('payment.successOrderSubtitle')}
                     </motion.p>
                 </div>
 
@@ -105,8 +106,8 @@ const SuccessPage = () => {
                     <div className="bg-emerald-500/10 rounded-e-xl border-l-4 border-emerald-500 p-4">
                         <p className="text-foreground sm:text-base text-xs">
                             {isBooking
-                                ? 'Đặt bàn và món ăn của bạn đã được xác nhận. Vui lòng đến đúng giờ đã đặt.'
-                                : 'Đơn hàng của bạn đã được xác nhận và đang được xử lý.'}
+                                ? t('payment.successBookingInfo')
+                                : t('payment.successOrderInfo')}
                         </p>
                     </div>
 
@@ -119,7 +120,9 @@ const SuccessPage = () => {
                         >
                             <FaListAlt className="text-blue-600 dark:text-blue-400 text-2xl mb-2" />
                             <span className="text-sm font-semibold text-foreground">
-                                {isBooking ? 'Xem đặt bàn' : 'Xem đơn hàng'}
+                                {isBooking
+                                    ? t('payment.viewBooking')
+                                    : t('payment.viewOrder')}
                             </span>
                         </motion.button>
 
@@ -132,21 +135,18 @@ const SuccessPage = () => {
                             <FaShoppingBag className="text-orange-600 dark:text-orange-400 text-2xl mb-2" />
                             <span className="text-sm font-semibold text-foreground">
                                 {isBooking
-                                    ? 'Đặt bàn khác'
-                                    : 'Tiếp tục mua sắm'}
+                                    ? t('booking.bookAnother')
+                                    : t('payment.continueOrdering')}
                             </span>
                         </motion.button>
                     </div>
 
                     <div className="pt-6 border-t border-border/70 mt-8">
                         <h3 className="sm:text-lg text-sm font-bold mb-2">
-                            Cần hỗ trợ?
+                            {t('payment.needHelpTitle')}
                         </h3>
                         <div className="space-y-1.5 sm:text-sm text-xs text-muted-foreground">
-                            <p>
-                                Nếu bạn có bất kỳ câu hỏi nào, vui lòng liên hệ
-                                với bộ phận chăm sóc khách hàng của chúng tôi.
-                            </p>
+                            <p>{t('payment.successSupportDesc')}</p>
                             <p>Email: contact@restohub.vn</p>
                             <p>Hotline: +84 123 456 789</p>
                         </div>

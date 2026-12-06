@@ -188,7 +188,11 @@ export default function Header() {
                                             key={l.href}
                                             to={l.href}
                                             onClick={handleClick}
-                                            className={`px-2.5 lg:px-3 py-1.5 rounded-full transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+                                            className={`px-2.5 lg:px-3 py-1.5 rounded-full transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                                                isBookingLink
+                                                    ? 'min-w-[116px] lg:min-w-[132px]'
+                                                    : 'min-w-[84px] lg:min-w-[96px]'
+                                            } ${
                                                 isActiveLink
                                                     ? 'bg-primary/15 text-primary font-bold'
                                                     : 'text-foreground/85 hover:text-primary hover:bg-muted/60 font-semibold'
@@ -314,7 +318,7 @@ export default function Header() {
                                 ) : (
                                     <button
                                         onClick={redirectToLoginPage}
-                                        className="text-sm font-semibold text-foreground hover:text-primary transition-colors px-2 py-1 whitespace-nowrap"
+                                        className="text-sm font-semibold text-foreground hover:text-primary transition-colors px-2 py-1 whitespace-nowrap min-w-[86px] text-center"
                                     >
                                         {t('header.login')}
                                     </button>
@@ -326,7 +330,7 @@ export default function Header() {
                                                 ? () => setOpenCartSection(true)
                                                 : redirectToLoginPage
                                         }
-                                        className="h-9 lg:h-10 flex items-center gap-1.5 lg:gap-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-sans font-semibold text-xs lg:text-sm leading-none tracking-normal rounded-full px-3 lg:px-4 shadow-sm hover:shadow-md transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                        className="h-9 lg:h-10 min-w-[98px] lg:min-w-[112px] flex items-center justify-center gap-1.5 lg:gap-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-sans font-semibold text-xs lg:text-sm leading-none tracking-normal rounded-full px-3 lg:px-4 shadow-sm hover:shadow-md transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                                     >
                                         <FaCartPlus
                                             size={15}

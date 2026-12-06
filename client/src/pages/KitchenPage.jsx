@@ -310,19 +310,10 @@ export default function KitchenPage() {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            <span className="sm:hidden">Quản lý bếp (KDS)</span>
-                            <span className="hidden sm:inline">
-                                Màn hình quản lý bếp (KDS)
-                            </span>
+                            Màn hình bếp (KDS)
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                Theo dõi món gọi theo thời gian thực và báo phục vụ.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Đầu bếp theo dõi danh sách món gọi theo thời gian thực và
-                                bấm hoàn tất để tự động gửi thông báo tới nhân viên phục vụ
-                            </span>
+                            Theo dõi món gọi theo thời gian thực và báo nhân viên phục vụ khi hoàn tất.
                         </p>
                     </div>
                 </div>
@@ -400,8 +391,7 @@ export default function KitchenPage() {
                             )}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            <span className="sm:hidden">Chờ nấu</span>
-                            <span className="hidden sm:inline">Chờ chế biến (chưa bắt đầu nấu)</span>
+                            Chờ chế biến
                         </div>
                     </div>
                 </button>
@@ -434,8 +424,7 @@ export default function KitchenPage() {
                             )}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            <span className="sm:hidden">Đang nấu</span>
-                            <span className="hidden sm:inline">Đang chế biến trực tiếp</span>
+                            Đang chế biến
                         </div>
                     </div>
                 </button>
@@ -468,8 +457,7 @@ export default function KitchenPage() {
                             )}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            <span className="sm:hidden">Hoàn tất</span>
-                            <span className="hidden sm:inline">Đã hoàn tất (chờ phục vụ bưng ra bàn)</span>
+                            Đã hoàn tất
                         </div>
                     </div>
                 </button>
@@ -824,12 +812,7 @@ export default function KitchenPage() {
                                             <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-emerald-700 dark:text-emerald-400 font-bold min-w-0">
                                                 <CheckCircle2 className="size-4 sm:size-5 shrink-0" />
                                                 <span className="leading-snug truncate">
-                                                    <span className="sm:hidden">
-                                                        Đã báo phục vụ
-                                                    </span>
-                                                    <span className="hidden sm:inline">
-                                                        Đã báo phục vụ bưng món
-                                                    </span>
+                                                    Đã báo phục vụ
                                                 </span>
                                             </div>
                                             <Button

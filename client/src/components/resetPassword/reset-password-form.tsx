@@ -13,11 +13,13 @@ import AxiosToastError from '@/utils/AxiosToastError';
 import Loading from '../Loading';
 import { Eye, EyeOff } from 'lucide-react';
 import { IoIosArrowRoundBack } from 'react-icons/io';
+import { useLanguage } from '@/context/LanguageContext';
 
 export function ResetPasswordForm({
     className,
     ...props
 }: React.ComponentPropsWithoutRef<'form'>) {
+    const { t } = useLanguage();
     const [data, setData] = useState({
         email: '',
         newPassword: '',
@@ -59,17 +61,17 @@ export function ResetPasswordForm({
         e.preventDefault();
 
         if (!data.newPassword || !data.confirmNewPassword) {
-            toast.error('Vui lòng nhập đầy đủ thông tin');
+            toast.error(t('auth.validation.fillAll'));
             return;
         }
 
         if (data.newPassword !== data.confirmNewPassword) {
-            toast.error('Mật khẩu mới và xác nhận mật khẩu không khớp');
+            toast.error(t('auth.resetPassword.mismatch'));
             return;
         }
 
         if (data.newPassword.length < 6) {
-            toast.error('Mật khẩu phải có ít nhất 6 ký tự');
+            toast.error(t('auth.validation.passwordMinLength'));
             return;
         }
 
@@ -77,7 +79,7 @@ export function ResetPasswordForm({
             location?.state?.fromProfile &&
             data.newPassword === location.state.currentPassword
         ) {
-            toast.error('Mật khẩu mới phải khác mật khẩu hiện tại');
+            toast.error(t('auth.resetPassword.sameAsCurrent'));
             return;
         }
 
@@ -146,22 +148,27 @@ export function ResetPasswordForm({
             onSubmit={handleSubmit}
         >
             <div className="flex flex-col items-center gap-1.5 text-center">
-                <h1 className="text-2xl font-bold">Đổi mật khẩu</h1>
+                <h1 className="text-2xl font-bold">
+                    {t('auth.resetPassword.title')}
+                </h1>
                 <p className="text-balance text-sm text-muted-foreground">
-                    Nhập mật khẩu mới của bạn và xác nhận để cập nhật mật khẩu
-                    tài khoản.
+                    {t('auth.resetPassword.subtitle')}
                 </p>
             </div>
             <div className="grid gap-5">
                 <div className="grid gap-2">
-                    <Label htmlFor="newPassword">Mật khẩu mới</Label>
+                    <Label htmlFor="newPassword">
+                        {t('auth.resetPassword.newPassword')}
+                    </Label>
                     <div className="relative">
                         <Input
                             id="newPassword"
                             type={showNewPassword ? 'text' : 'password'}
                             name="newPassword"
                             autoFocus
-                            placeholder="Nhập mật khẩu mới"
+                            placeholder={t(
+                                'auth.resetPassword.newPasswordPlaceholder'
+                            )}
                             onChange={handleChange}
                             value={data.newPassword}
                             className="h-11 pr-10 border-border/80 focus:border-primary focus:ring-1 focus:ring-primary/30 rounded-xl bg-background/80 shadow-2xs"
@@ -170,6 +177,11 @@ export function ResetPasswordForm({
                             type="button"
                             variant="ghost"
                             size="sm"
+                            aria-label={
+                                showNewPassword
+                                    ? t('auth.fields.hidePassword')
+                                    : t('auth.fields.showPassword')
+                            }
                             className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent cursor-pointer"
                             onClick={() => setShowNewPassword(!showNewPassword)}
                         >
@@ -183,14 +195,16 @@ export function ResetPasswordForm({
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="confirmNewPassword">
-                        Xác nhận mật khẩu mới
+                        {t('auth.resetPassword.confirmNewPassword')}
                     </Label>
                     <div className="relative">
                         <Input
                             id="confirmNewPassword"
                             type={showConfirmNewPassword ? 'text' : 'password'}
                             name="confirmNewPassword"
-                            placeholder="Nhập lại mật khẩu để xác nhận"
+                            placeholder={t(
+                                'auth.fields.confirmPasswordPlaceholder'
+                            )}
                             onChange={handleChange}
                             value={data.confirmNewPassword}
                             className="h-11 pr-10 border-border/80 focus:border-primary focus:ring-1 focus:ring-primary/30 rounded-xl bg-background/80 shadow-2xs"
@@ -199,6 +213,11 @@ export function ResetPasswordForm({
                             type="button"
                             variant="ghost"
                             size="sm"
+                            aria-label={
+                                showConfirmNewPassword
+                                    ? t('auth.fields.hidePassword')
+                                    : t('auth.fields.showPassword')
+                            }
                             className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent cursor-pointer"
                             onClick={() =>
                                 setShowConfirmNewPassword(
@@ -219,7 +238,7 @@ export function ResetPasswordForm({
                     type="submit"
                     className="bg-primary hover:bg-primary/90 text-primary-foreground w-full h-11 font-semibold rounded-xl shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99]"
                 >
-                    {loading ? <Loading /> : 'Xác nhận thay đổi'}
+                    {loading ? <Loading /> : t('auth.resetPassword.submit')}
                 </Button>
             </div>
             <Link
@@ -228,7 +247,7 @@ export function ResetPasswordForm({
                 hover:opacity-80 cursor-pointer text-highlight"
             >
                 <IoIosArrowRoundBack size={28} className="mb-0.5" />
-                Quay lại.
+                {t('auth.resetPassword.back')}
             </Link>
         </form>
     );

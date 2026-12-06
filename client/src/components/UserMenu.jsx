@@ -34,34 +34,36 @@ import defaultAvatar from '@/assets/defaultAvatar.png';
 import { useGlobalContext } from '../provider/GlobalProvider';
 import ConfirmBox from './ConfirmBox';
 import { destroySocket } from '../utils/socket';
+import { useLanguage } from '../context/LanguageContext';
 
 const ROLE_META = {
     MANAGER: {
-        label: 'Quản lý',
+        labelKey: 'userMenu.roles.MANAGER',
         badgeClass:
             'bg-orange-500/15 text-orange-500 border-orange-500/30',
     },
     WAITER: {
-        label: 'Phục vụ',
+        labelKey: 'userMenu.roles.WAITER',
         badgeClass:
             'bg-purple-500/15 text-purple-400 border-purple-500/30',
     },
     CASHIER: {
-        label: 'Thu ngân',
+        labelKey: 'userMenu.roles.CASHIER',
         badgeClass: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
     },
     CHEF: {
-        label: 'Đầu bếp',
+        labelKey: 'userMenu.roles.CHEF',
         badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
     },
     USER: {
-        label: 'Khách hàng',
+        labelKey: 'userMenu.roles.USER',
         badgeClass:
             'bg-emerald-500/15 text-emerald-500 border-emerald-500/30',
     },
 };
 
 const UserMenu = ({ close }) => {
+    const { t } = useLanguage();
     const user = useSelector((state) => state.user);
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -159,7 +161,7 @@ const UserMenu = ({ close }) => {
                     );
             });
 
-            toast.success('Đăng xuất thành công');
+            toast.success(t('userMenu.logoutSuccess'));
             setOpenConfirmLogout(false);
             navigate('/login', { replace: true });
             setTimeout(() => setIsLoggingOut(false), 300);
@@ -255,10 +257,10 @@ const UserMenu = ({ close }) => {
     const roleMeta = ROLE_META[user?.role] || ROLE_META.USER;
 
     const getStaffWorkspaceTitle = () => {
-        if (user?.role === 'WAITER') return 'Nghiệp vụ Phục vụ';
-        if (user?.role === 'CASHIER') return 'Nghiệp vụ Thu ngân';
-        if (user?.role === 'CHEF') return 'Nghiệp vụ Bếp (KDS)';
-        return 'Khu vực làm việc';
+        if (user?.role === 'WAITER') return t('userMenu.staffWorkspace.WAITER');
+        if (user?.role === 'CASHIER') return t('userMenu.staffWorkspace.CASHIER');
+        if (user?.role === 'CHEF') return t('userMenu.staffWorkspace.CHEF');
+        return t('userMenu.staffWorkspace.default');
     };
 
     return (
@@ -271,22 +273,22 @@ const UserMenu = ({ close }) => {
                 to="/dashboard/profile"
                 onClick={handleClose}
                 className="p-3.5 sm:p-4 flex items-center gap-3 hover:bg-muted/40 transition-colors shrink-0 border-b border-border/70 group"
-                title="Xem hồ sơ tài khoản"
+                title={t('userMenu.viewProfileTitle')}
             >
                 <img
                     src={user?.avatar || defaultAvatar}
-                    alt={user?.name || 'User'}
+                    alt={user?.name || t('userMenu.defaultUser')}
                     className="w-12 h-12 rounded-full object-cover ring-2 ring-primary/60 shrink-0"
                 />
                 <div className="min-w-0 flex-1 text-left space-y-0.5">
                     <div className="flex items-center gap-2 min-w-0">
                         <span className="text-sm font-bold text-foreground truncate">
-                            {user?.name || 'Người dùng'}
+                            {user?.name || t('userMenu.defaultUser')}
                         </span>
                         <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${roleMeta.badgeClass}`}
                         >
-                            {roleMeta.label}
+                            {t(roleMeta.labelKey)}
                         </span>
                     </div>
                     <p className="text-xs text-muted-foreground truncate">
@@ -302,109 +304,109 @@ const UserMenu = ({ close }) => {
                 {user?.role === 'MANAGER' && (
                     <div className="space-y-1">
                         <CollapsibleGroup
-                            title="Quản lý Thực đơn"
+                            title={t('userMenu.groups.menu')}
                             icon={Package}
                             sectionKey="products"
                         >
                             <MenuLink
                                 to="/dashboard/category"
-                                label="Danh mục món"
+                                label={t('userMenu.items.category')}
                                 icon={Layers}
                             />
                             <MenuLink
                                 to="/dashboard/sub-category"
-                                label="Loại sản phẩm"
+                                label={t('userMenu.items.subCategory')}
                                 icon={Layers}
                             />
                             <MenuLink
                                 to="/dashboard/product"
-                                label="Danh sách Món ăn"
+                                label={t('userMenu.items.product')}
                                 icon={Package}
                             />
                         </CollapsibleGroup>
 
                         <CollapsibleGroup
-                            title="Nhà hàng & Bếp"
+                            title={t('userMenu.groups.restaurant')}
                             icon={Utensils}
                             sectionKey="restaurant"
                         >
                             <MenuLink
                                 to="/dashboard/table"
-                                label="Quản lý Bàn ăn"
+                                label={t('userMenu.items.table')}
                                 icon={Utensils}
                             />
                             <MenuLink
                                 to="/dashboard/table-orders"
-                                label="Đơn gọi món (POS)"
+                                label={t('userMenu.items.tableOrders')}
                                 icon={ClipboardList}
                             />
                             <MenuLink
                                 to="/dashboard/kitchen"
-                                label="Màn hình Bếp (KDS)"
+                                label={t('userMenu.items.kitchen')}
                                 icon={ChefHat}
                             />
                             <MenuLink
                                 to="/dashboard/booking"
-                                label="Danh sách Đặt bàn"
+                                label={t('userMenu.items.booking')}
                                 icon={CalendarCheck}
                             />
                             <MenuLink
                                 to="/dashboard/bill"
-                                label="Hóa đơn & Thanh toán"
+                                label={t('userMenu.items.bill')}
                                 icon={Receipt}
                             />
                             <MenuLink
                                 to="/dashboard/review-management"
-                                label="Đánh giá món ăn"
+                                label={t('userMenu.items.reviews')}
                                 icon={Star}
                             />
                             <MenuLink
                                 to="/dashboard/report"
-                                label="Báo cáo & Thống kê"
+                                label={t('userMenu.items.report')}
                                 icon={BarChart3}
                             />
                         </CollapsibleGroup>
 
                         <CollapsibleGroup
-                            title="Nhân sự & Tài khoản"
+                            title={t('userMenu.groups.hr')}
                             icon={Users}
                             sectionKey="hr"
                         >
                             <MenuLink
                                 to="/dashboard/user-management"
-                                label="Tài khoản khách hàng"
+                                label={t('userMenu.items.userManagement')}
                                 icon={UserCheck}
                             />
                             <MenuLink
                                 to="/dashboard/employee-management"
-                                label="Hồ sơ nhân viên"
+                                label={t('userMenu.items.employeeManagement')}
                                 icon={Users}
                             />
                             <MenuLink
                                 to="/dashboard/notification-management"
-                                label="Tạo thông báo nội bộ"
+                                label={t('userMenu.items.notificationManagement')}
                                 icon={Send}
                             />
                         </CollapsibleGroup>
 
                         <CollapsibleGroup
-                            title="Khuyến mãi & CSKH"
+                            title={t('userMenu.groups.marketing')}
                             icon={TicketPercent}
                             sectionKey="marketing"
                         >
                             <MenuLink
                                 to="/dashboard/voucher"
-                                label="Quản lý Mã giảm giá"
+                                label={t('userMenu.items.voucher')}
                                 icon={TicketPercent}
                             />
                             <MenuLink
                                 to="/dashboard/knowledge"
-                                label="Tri thức Chatbot AI"
+                                label={t('userMenu.items.knowledge')}
                                 icon={BookOpen}
                             />
                             <MenuLink
                                 to="/dashboard/support-chat"
-                                label="Hỗ trợ khách hàng"
+                                label={t('userMenu.items.supportChat')}
                                 icon={MessageSquare}
                             />
                         </CollapsibleGroup>
@@ -412,12 +414,12 @@ const UserMenu = ({ close }) => {
                         <div className="pt-1.5 mt-1.5 border-t border-border/60 space-y-0.5">
                             <MenuLink
                                 to="/dashboard/notifications"
-                                label="Hộp thông báo"
+                                label={t('userMenu.items.notifications')}
                                 icon={Bell}
                             />
                             <MenuLink
                                 to="/dashboard/profile"
-                                label="Cài đặt tài khoản"
+                                label={t('userMenu.items.accountSettings')}
                                 icon={UserCog}
                             />
                         </div>
@@ -437,17 +439,17 @@ const UserMenu = ({ close }) => {
                                 <>
                                     <MenuLink
                                         to="/dashboard/table-orders"
-                                        label="Đơn gọi món (POS)"
+                                        label={t('userMenu.items.tableOrders')}
                                         icon={ClipboardList}
                                     />
                                     <MenuLink
                                         to="/dashboard/booking"
-                                        label="Danh sách Đặt bàn"
+                                        label={t('userMenu.items.booking')}
                                         icon={CalendarCheck}
                                     />
                                     <MenuLink
                                         to="/dashboard/bill"
-                                        label="Hóa đơn & Thanh toán"
+                                        label={t('userMenu.items.bill')}
                                         icon={Receipt}
                                     />
                                 </>
@@ -456,7 +458,7 @@ const UserMenu = ({ close }) => {
                             {user?.role === 'CHEF' && (
                                 <MenuLink
                                     to="/dashboard/kitchen"
-                                    label="Màn hình Quản lý Bếp (KDS)"
+                                    label={t('userMenu.items.kitchenManagement')}
                                     icon={ChefHat}
                                 />
                             )}
@@ -464,18 +466,18 @@ const UserMenu = ({ close }) => {
 
                         <div className="pt-2 border-t border-border/60 space-y-1">
                             <div className="px-3 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Nội bộ & Cá nhân
+                                {t('userMenu.groups.internalPersonal')}
                             </div>
 
                             <MenuLink
                                 to="/dashboard/notifications"
-                                label="Thông báo nội bộ"
+                                label={t('userMenu.items.internalNotifications')}
                                 icon={Bell}
                             />
 
                             <MenuLink
                                 to="/dashboard/profile"
-                                label="Tài khoản cá nhân"
+                                label={t('userMenu.items.personalAccount')}
                                 icon={UserCog}
                             />
                         </div>
@@ -486,21 +488,21 @@ const UserMenu = ({ close }) => {
                 {user?.role === 'USER' && (
                     <div className="space-y-1">
                         <div className="px-3 pt-1 pb-0.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                            Tài khoản của tôi
+                            {t('userMenu.groups.myAccount')}
                         </div>
                         <MenuLink
                             to="/dashboard/profile"
-                            label="Thông tin cá nhân"
+                            label={t('userMenu.items.profileInfo')}
                             icon={UserCog}
                         />
                         <MenuLink
                             to="/dashboard/my-orders"
-                            label="Đơn món & Tiến độ món"
+                            label={t('userMenu.items.myOrders')}
                             icon={ShoppingBag}
                         />
                         <MenuLink
                             to="/dashboard/notifications"
-                            label="Hộp thông báo"
+                            label={t('userMenu.items.notifications')}
                             icon={Bell}
                         />
                     </div>
@@ -515,7 +517,7 @@ const UserMenu = ({ close }) => {
                     className="w-full h-10 flex items-center justify-center gap-2 text-sm font-bold text-rose-500 bg-rose-500/5 hover:bg-rose-600 hover:text-white rounded-xl border border-rose-500/25 hover:border-rose-600 transition-colors cursor-pointer"
                 >
                     <LogOut className="w-4 h-4 shrink-0" />
-                    <span>Đăng xuất</span>
+                    <span>{t('userMenu.logout')}</span>
                 </button>
             </div>
 
@@ -524,10 +526,10 @@ const UserMenu = ({ close }) => {
                     close={() => setOpenConfirmLogout(false)}
                     cancel={() => setOpenConfirmLogout(false)}
                     confirm={handleLogout}
-                    title="Xác nhận đăng xuất"
-                    message="Bạn có chắc chắn muốn đăng xuất khỏi hệ thống không?"
-                    confirmText="Đăng xuất"
-                    cancelText="Hủy"
+                    title={t('userMenu.logoutConfirmTitle')}
+                    message={t('userMenu.logoutConfirmMessage')}
+                    confirmText={t('userMenu.logout')}
+                    cancelText={t('common.cancel')}
                     confirmVariant="destructive"
                 />
             )}

@@ -278,7 +278,7 @@ const SearchPage = () => {
                         placeholder={t('search.max')}
                         className="w-24 text-sm border-border/80 focus:border-primary focus:ring-1 focus:ring-primary/30 rounded-xl bg-background"
                     />
-                    <span className="text-muted-foreground">VNĐ</span>
+                    <span className="text-muted-foreground">{t('storefrontExt.currencyVnd')}</span>
                 </div>
 
                 <div className="flex items-center gap-2.5 text-sm">
@@ -498,7 +498,7 @@ const SearchPage = () => {
                         onClick={scrollToTop}
                         className="fixed bottom-24 sm:bottom-28 right-4 sm:right-8 transition-transform hover:scale-105 active:scale-95 focus:outline-none focus:ring-2
                                 focus:ring-primary bg-primary text-primary-foreground shadow-lg rounded-full p-3 sm:p-3.5 z-50 flex items-center justify-center"
-                        aria-label="Lên đầu trang"
+                        aria-label={t('search.scrollTop')}
                     >
                         <FaArrowUp size={18} />
                     </button>

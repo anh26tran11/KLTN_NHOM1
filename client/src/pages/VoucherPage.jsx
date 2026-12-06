@@ -530,32 +530,22 @@ const VoucherPage = () => {
     return (
         <section className="w-full flex flex-col gap-3.5 sm:gap-4 z-10 pb-4 min-w-0">
             {/* Header Card */}
-            <Card className="order-1 p-4 sm:p-6 flex flex-row sm:flex-col lg:flex-row justify-between items-center sm:items-start lg:items-center gap-3 sm:gap-4 bg-card rounded-xl border border-border/80 shadow-xs">
+            <Card className="order-1 p-4 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 sm:gap-4 bg-card rounded-xl border border-border/80 shadow-xs">
                 <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                     <div className="p-2.5 sm:p-3 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
                         <TicketPercent className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground truncate">
-                            <span className="sm:hidden">Mã giảm giá</span>
-                            <span className="hidden sm:inline">
-                                Quản lý mã giảm giá
-                            </span>
+                            Quản lý mã giảm giá
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                Tạo, bật/tắt và theo dõi lượt dùng voucher.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Thiết lập chương trình khuyến mãi, điều kiện đơn
-                                hàng tối thiểu, thời hạn hiệu lực và theo dõi
-                                hiệu quả sử dụng
-                            </span>
+                            Tạo chương trình khuyến mãi, điều kiện áp dụng và theo dõi lượt dùng voucher.
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 sm:gap-2.5 sm:w-full lg:w-auto shrink-0 sm:flex-wrap">
+                <div className="flex items-center gap-2 sm:gap-2.5 w-full lg:w-auto shrink-0 sm:flex-wrap">
                     <Button
                         variant="outline"
                         onClick={fetchVoucher}
@@ -584,13 +574,10 @@ const VoucherPage = () => {
 
                     <Button
                         onClick={() => setOpenUploadVoucher(true)}
-                        className="h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 sm:flex-1 lg:flex-initial shrink-0 cursor-pointer"
+                        className="w-full sm:w-auto h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 sm:flex-1 lg:flex-initial shrink-0 cursor-pointer"
                     >
                         <Plus className="w-4 h-4" />
-                        <span className="sm:hidden">Tạo mã</span>
-                        <span className="hidden sm:inline">
-                            Thêm mã giảm giá
-                        </span>
+                        <span>Thêm mã giảm giá</span>
                     </Button>
                 </div>
             </Card>
@@ -606,10 +593,7 @@ const VoucherPage = () => {
                             {stats.total}
                         </div>
                         <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
-                            <span className="sm:hidden">Tổng số mã</span>
-                            <span className="hidden sm:inline">
-                                Tổng mã giảm giá
-                            </span>
+                            Tổng mã giảm giá
                         </div>
                     </div>
                 </div>
@@ -651,10 +635,7 @@ const VoucherPage = () => {
                             {stats.expiredOrInactive}
                         </div>
                         <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
-                            <span className="sm:hidden">Hết hạn / Tắt</span>
-                            <span className="hidden sm:inline">
-                                Đã tắt / Hết hạn
-                            </span>
+                            Đã tắt / Hết hạn
                         </div>
                     </div>
                 </div>
@@ -672,10 +653,7 @@ const VoucherPage = () => {
                         className="w-full sm:w-auto sm:flex-initial text-xs sm:text-sm cursor-pointer data-[state=active]:text-primary sm:data-[state=active]:text-foreground"
                     >
                         <ListFilter className="hidden sm:block w-4 h-4" />
-                        <span className="sm:hidden">Danh sách mã</span>
-                        <span className="hidden sm:inline">
-                            Danh sách ({stats.total})
-                        </span>
+                        Danh sách ({stats.total})
                     </TabsTrigger>
                     <TabsTrigger
                         value="analytics"
@@ -718,25 +696,17 @@ const VoucherPage = () => {
                         </div>
 
                         <div className="flex items-center gap-2 sm:gap-3 shrink-0 sm:flex-wrap lg:flex-nowrap">
-                            <div className="w-[115px] sm:w-48 shrink-0">
+                            <div className="w-[150px] sm:w-48 shrink-0">
                                 <Select
                                     value={statusFilter}
                                     onValueChange={setStatusFilter}
                                 >
                                     <SelectTrigger className="w-full h-10 text-xs sm:text-sm rounded-xl bg-card sm:bg-background border-border/80">
-                                        <SelectValue placeholder="Tất cả" />
+                                        <SelectValue placeholder="Tất cả trạng thái" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem
-                                            value="all"
-                                            textValue="Tất cả trạng thái"
-                                        >
-                                            <span className="sm:hidden">
-                                                Tất cả
-                                            </span>
-                                            <span className="hidden sm:inline">
-                                                Tất cả trạng thái
-                                            </span>
+                                        <SelectItem value="all">
+                                            Tất cả trạng thái
                                         </SelectItem>
                                         <SelectItem value="applying">
                                             Đang áp dụng

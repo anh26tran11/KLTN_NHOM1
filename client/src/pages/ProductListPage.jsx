@@ -38,6 +38,8 @@ const getCacheKey = (catId, subCatId, sort, min, max, targetPage = 1) =>
 
 const ProductListPage = () => {
     const { t, localize } = useLanguage();
+    const tRef = useRef(t);
+    tRef.current = t;
     const [data, setData] = useState([]);
     const [page, setPage] = useState(1);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -247,7 +249,7 @@ const ProductListPage = () => {
                 if (errorMessage) {
                     AxiosToastError({
                         message:
-                            errorMessage || 'Đã xảy ra lỗi không xác định',
+                            errorMessage || tRef.current('common.errorGeneric'),
                     });
                 }
             } finally {
@@ -503,7 +505,7 @@ const ProductListPage = () => {
                                                             s.image ||
                                                             '/placeholder-category.jpg'
                                                         }
-                                                        alt={s.name}
+                                                        alt={localize(s, 'name')}
                                                         onError={
                                                             handleImageError
                                                         }
@@ -529,8 +531,8 @@ const ProductListPage = () => {
                                                         }`}
                                                         aria-label={
                                                             isExpanded
-                                                                ? 'Thu gọn'
-                                                                : 'Mở rộng'
+                                                                ? t('common.collapse')
+                                                                : t('common.expand')
                                                         }
                                                     >
                                                         <ChevronDown
@@ -586,9 +588,10 @@ const ProductListPage = () => {
                                                                             subCat.image ||
                                                                             '/placeholder-category.jpg'
                                                                         }
-                                                                        alt={
-                                                                            subCat.name
-                                                                        }
+                                                                        alt={localize(
+                                                                            subCat,
+                                                                            'name'
+                                                                        )}
                                                                         onError={
                                                                             handleImageError
                                                                         }
@@ -743,7 +746,7 @@ const ProductListPage = () => {
                                                                 subCat.image ||
                                                                 '/placeholder-category.jpg'
                                                             }
-                                                            alt={subCat.name}
+                                                            alt={localize(subCat, 'name')}
                                                             onError={
                                                                 handleImageError
                                                             }

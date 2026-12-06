@@ -1,13 +1,17 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { FaTimesCircle, FaShoppingBag, FaHome } from 'react-icons/fa';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
+import { useLanguage } from '../context/LanguageContext';
 
 const Cancel = () => {
+    const { t } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
     const [isBooking, setIsBooking] = React.useState(false);
+    const tRef = useRef(t);
+    tRef.current = t;
 
     useEffect(() => {
         const params = new URLSearchParams(location.search);
@@ -15,7 +19,7 @@ const Cancel = () => {
 
         setIsBooking(!!bookingId);
 
-        toast.error('Thanh toán đã bị hủy', {
+        toast.error(tRef.current('payment.cancelPageToast'), {
             duration: 4000,
             style: {
                 background: '#F44336',
@@ -65,15 +69,17 @@ const Cancel = () => {
                         className="text-xl sm:text-3xl font-bold text-white mb-2"
                         variants={itemVariants}
                     >
-                        {isBooking ? 'Đặt Bàn Đã Bị Hủy' : 'Đơn Hàng Đã Bị Hủy'}
+                        {isBooking
+                            ? t('payment.cancelBookingTitle')
+                            : t('payment.cancelOrderTitle')}
                     </motion.h1>
                     <motion.p
                         className="text-rose-50 sm:text-lg text-base"
                         variants={itemVariants}
                     >
                         {isBooking
-                            ? 'Rất tiếc, đặt bàn của bạn đã bị hủy'
-                            : 'Rất tiếc, đơn hàng của bạn đã bị hủy'}
+                            ? t('payment.cancelBookingSubtitle')
+                            : t('payment.cancelOrderSubtitle')}
                     </motion.p>
                 </div>
 
@@ -85,8 +91,8 @@ const Cancel = () => {
                     <div className="bg-rose-500/10 rounded-e-xl border-l-4 border-rose-500 p-4">
                         <p className="text-foreground sm:text-base text-xs">
                             {isBooking
-                                ? 'Đặt bàn của bạn đã bị hủy. Nếu đây là sự nhầm lẫn, vui lòng thử lại hoặc liên hệ với bộ phận hỗ trợ của chúng tôi.'
-                                : 'Đơn hàng của bạn đã bị hủy. Nếu đây là sự nhầm lẫn, vui lòng thử lại hoặc liên hệ với bộ phận hỗ trợ của chúng tôi.'}
+                                ? t('payment.cancelBookingInfo')
+                                : t('payment.cancelOrderInfo')}
                         </p>
                     </div>
 
@@ -106,8 +112,8 @@ const Cancel = () => {
                             <FaShoppingBag className="text-foreground/80 text-2xl mb-2" />
                             <span className="text-sm font-semibold text-foreground">
                                 {isBooking
-                                    ? 'Thử đặt lại'
-                                    : 'Quay lại giỏ hàng'}
+                                    ? t('payment.tryBookingAgain')
+                                    : t('payment.backToCart')}
                             </span>
                         </motion.button>
 
@@ -119,21 +125,17 @@ const Cancel = () => {
                         >
                             <FaHome className="text-orange-600 dark:text-orange-400 text-2xl mb-2" />
                             <span className="text-sm font-semibold text-foreground">
-                                Về trang chủ
+                                {t('common.backHome')}
                             </span>
                         </motion.button>
                     </div>
 
                     <div className="pt-6 border-t border-border/70 mt-8">
                         <h3 className="sm:text-lg text-sm font-bold mb-2">
-                            Cần hỗ trợ?
+                            {t('payment.needHelpTitle')}
                         </h3>
                         <div className="space-y-1.5 sm:text-sm text-xs text-muted-foreground">
-                            <p>
-                                Nếu bạn cần hỗ trợ hoặc có bất kỳ câu hỏi nào,
-                                vui lòng liên hệ với bộ phận chăm sóc khách hàng
-                                của chúng tôi.
-                            </p>
+                            <p>{t('payment.cancelSupportDesc')}</p>
                             <p>Email: contact@restohub.vn</p>
                             <p>Hotline: +84 123 456 789</p>
                         </div>

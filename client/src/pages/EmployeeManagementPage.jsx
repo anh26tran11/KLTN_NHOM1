@@ -612,32 +612,22 @@ const EmployeeManagementPage = () => {
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
             {/* Header */}
-            <Card className="p-4 sm:p-6 flex flex-row sm:flex-col lg:flex-row justify-between items-center sm:items-start lg:items-center gap-3 sm:gap-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs">
+            <Card className="p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs">
                 <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                     <div className="w-11 h-11 sm:w-12 sm:h-12 bg-primary/10 rounded-xl text-primary flex items-center justify-center shrink-0">
                         <IdCard className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            <span className="sm:hidden">Quản lý nhân viên</span>
-                            <span className="hidden sm:inline">
-                                Quản lý hồ sơ nhân viên
-                            </span>
+                            Quản lý nhân viên
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                Phân quyền phục vụ, đầu bếp và thu ngân.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Nắm bắt hồ sơ nhân sự nhà hàng, phân công vai
-                                trò nhiệm vụ (Phục vụ, Đầu bếp, Thu ngân) và
-                                quản lý trạng thái làm việc
-                            </span>
+                            Quản lý hồ sơ nhân sự, phân quyền phục vụ, đầu bếp, thu ngân và trạng thái làm việc.
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 shrink-0 sm:w-full lg:w-auto">
+                <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
                     <Button
                         variant="outline"
                         onClick={fetchEmployees}
@@ -653,11 +643,10 @@ const EmployeeManagementPage = () => {
                     </Button>
                     <Button
                         onClick={openAddModal}
-                        className="h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer"
+                        className="w-full sm:w-auto h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer"
                     >
                         <UserPlus className="w-4 h-4" />
-                        <span className="sm:hidden">Thêm</span>
-                        <span className="hidden sm:inline">Thêm nhân viên</span>
+                        <span>Thêm nhân viên</span>
                     </Button>
                 </div>
             </Card>
@@ -739,25 +728,15 @@ const EmployeeManagementPage = () => {
                     </TabsTrigger>
                     <TabsTrigger
                         value="working"
-                        className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-nowrap justify-center"
+                        className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-normal sm:whitespace-nowrap leading-tight justify-center text-center"
                     >
-                        <span className="sm:hidden">
-                            Đang làm ({stats.active})
-                        </span>
-                        <span className="hidden sm:inline">
-                            Đang làm việc ({stats.active})
-                        </span>
+                        Đang làm việc ({stats.active})
                     </TabsTrigger>
                     <TabsTrigger
                         value="inactive_group"
-                        className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-nowrap justify-center"
+                        className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-normal sm:whitespace-nowrap leading-tight justify-center text-center"
                     >
-                        <span className="sm:hidden">
-                            Nghỉ việc ({stats.resigned + stats.paused})
-                        </span>
-                        <span className="hidden sm:inline">
-                            Nghỉ việc / Tạm ngưng ({stats.resigned + stats.paused})
-                        </span>
+                        Nghỉ / Tạm ngưng ({stats.resigned + stats.paused})
                     </TabsTrigger>
                 </TabsList>
             </Tabs>

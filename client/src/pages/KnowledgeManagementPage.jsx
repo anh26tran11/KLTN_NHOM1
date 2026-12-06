@@ -35,12 +35,12 @@ import {
 } from '@/components/ui/select';
 
 const CATEGORY_OPTIONS = [
-    { value: 'policy', label: 'Chính sách & Giờ mở cửa', shortLabel: 'Chính sách', badge: 'bg-primary/10 text-primary border-primary/25' },
-    { value: 'booking_guide', label: 'Hướng dẫn đặt bàn & Cọc', shortLabel: 'Đặt bàn & Cọc', badge: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
-    { value: 'menu_guide', label: 'Tư vấn thực đơn', shortLabel: 'Thực đơn', badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
-    { value: 'promotion', label: 'Khuyến mãi & Ưu đãi', shortLabel: 'Khuyến mãi', badge: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
-    { value: 'faq', label: 'Câu hỏi thường gặp (FAQ)', shortLabel: 'FAQ', badge: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30' },
-    { value: 'other', label: 'Khác', shortLabel: 'Khác', badge: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30' },
+    { value: 'policy', label: 'Chính sách & Giờ mở cửa', badge: 'bg-primary/10 text-primary border-primary/25' },
+    { value: 'booking_guide', label: 'Đặt bàn & Cọc', badge: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
+    { value: 'menu_guide', label: 'Tư vấn thực đơn', badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
+    { value: 'promotion', label: 'Khuyến mãi & Ưu đãi', badge: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
+    { value: 'faq', label: 'Câu hỏi thường gặp (FAQ)', badge: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30' },
+    { value: 'other', label: 'Khác', badge: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30' },
 ];
 
 const CATEGORY_MAP = Object.fromEntries(CATEGORY_OPTIONS.map((c) => [c.value, c]));
@@ -297,24 +297,21 @@ export default function KnowledgeManagementPage() {
     const kpiCards = useMemo(
         () => [
             {
-                label: 'Tổng tài liệu tri thức',
-                shortLabel: 'Tổng số',
+                label: 'Tổng tài liệu',
                 value: stats.total,
                 accent: 'text-foreground',
                 bg: 'bg-primary/10 text-primary',
                 icon: Database,
             },
             {
-                label: 'Đang kích hoạt cho AI',
-                shortLabel: 'Đang bật',
+                label: 'Đang bật',
                 value: stats.active,
                 accent: 'text-emerald-600 dark:text-emerald-400',
                 bg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
                 icon: CheckCircle2,
             },
             {
-                label: 'Đang tạm tắt',
-                shortLabel: 'Tạm tắt',
+                label: 'Tạm tắt',
                 value: stats.inactive,
                 accent: 'text-primary dark:text-amber-400',
                 bg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
@@ -340,12 +337,7 @@ export default function KnowledgeManagementPage() {
                             Quản lý Tri thức Chatbot AI
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                            <span className="sm:hidden">
-                                Cập nhật giờ mở cửa, đặt cọc, ưu đãi &amp; FAQ động cho trợ lý AI.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Cập nhật giờ mở cửa, chính sách đặt cọc, ưu đãi &amp; FAQ động — Chatbot AI tự động đọc ngay lập tức không cần sửa code.
-                            </span>
+                            Cập nhật giờ mở cửa, chính sách đặt cọc, ưu đãi &amp; FAQ động cho Chatbot AI.
                         </p>
                     </div>
                 </div>
@@ -356,25 +348,23 @@ export default function KnowledgeManagementPage() {
                         variant="outline"
                         disabled={seeding}
                         onClick={handleSeedDefaults}
-                        className="h-10 rounded-xl text-[13px] sm:text-sm font-semibold cursor-pointer w-full sm:w-auto"
+                        className="h-10 px-2.5 sm:px-3.5 has-[>svg]:px-2.5 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer w-full sm:w-auto"
                     >
                         {seeding ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
                         ) : (
                             <Sparkles className="w-4 h-4 text-primary" />
                         )}
-                        <span className="sm:hidden">Nạp mẫu</span>
-                        <span className="hidden sm:inline">Nạp tri thức mẫu</span>
+                        <span>Nạp tri thức mẫu</span>
                     </Button>
                     <Button
                         type="button"
                         data-testid="kb-create-btn"
                         onClick={openCreateModal}
-                        className="h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-[13px] sm:text-sm cursor-pointer shadow-xs w-full sm:w-auto"
+                        className="h-10 px-2.5 sm:px-4 has-[>svg]:px-2.5 sm:has-[>svg]:px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm cursor-pointer shadow-xs w-full sm:w-auto"
                     >
                         <Plus className="w-4 h-4" />
-                        <span className="sm:hidden">Thêm tài liệu</span>
-                        <span className="hidden sm:inline">Thêm tài liệu mới</span>
+                        <span>Thêm tài liệu</span>
                     </Button>
                 </div>
             </Card>
@@ -390,8 +380,7 @@ export default function KnowledgeManagementPage() {
                         >
                             <div className="min-w-0">
                                 <p className="text-[11px] sm:text-xs font-medium sm:font-semibold text-muted-foreground truncate">
-                                    <span className="sm:hidden">{item.shortLabel}</span>
-                                    <span className="hidden sm:inline">{item.label}</span>
+                                    {item.label}
                                 </p>
                                 <p className={`text-2xl sm:text-3xl font-extrabold sm:font-black mt-0.5 sm:mt-1 tabular-nums leading-tight ${item.accent}`}>
                                     {item.value}
@@ -538,8 +527,7 @@ export default function KnowledgeManagementPage() {
                                             <span
                                                 className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${catMeta.badge}`}
                                             >
-                                                <span className="sm:hidden">{catMeta.shortLabel}</span>
-                                                <span className="hidden sm:inline">{catMeta.label}</span>
+                                                {catMeta.label}
                                             </span>
                                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-muted/70 text-foreground/85 border border-border/80">
                                                 <span className="hidden sm:inline">Ưu tiên&nbsp;</span>P{doc.priority || 5}
@@ -557,12 +545,7 @@ export default function KnowledgeManagementPage() {
                                                         : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
                                                 }`}
                                             >
-                                                <span className="sm:hidden">
-                                                    {doc.isActive ? 'Đang bật' : 'Tạm tắt'}
-                                                </span>
-                                                <span className="hidden sm:inline">
-                                                    {doc.isActive ? 'Đang bật cho AI' : 'Đang tạm tắt'}
-                                                </span>
+                                                {doc.isActive ? 'Đang bật' : 'Tạm tắt'}
                                             </span>
                                         </div>
 

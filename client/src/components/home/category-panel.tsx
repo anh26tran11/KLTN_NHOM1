@@ -91,7 +91,7 @@ export function CategoryPanel() {
                                         }
                                     }}
                                     className="bg-card/95 border border-border shadow-md p-2.5 rounded-full text-foreground hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer"
-                                    aria-label="Previous categories"
+                                    aria-label={t('home.categories.prevAria')}
                                 >
                                     <ChevronLeft className="w-5 h-5" />
                                 </button>
@@ -158,7 +158,7 @@ export function CategoryPanel() {
                                         }
                                     }}
                                     className="bg-card/95 border border-border shadow-md p-2.5 rounded-full text-foreground hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer"
-                                    aria-label="Next categories"
+                                    aria-label={t('home.categories.nextAria')}
                                 >
                                     <ChevronRight className="w-5 h-5" />
                                 </button>
@@ -173,7 +173,7 @@ export function CategoryPanel() {
 
 function PhoneCard({
     title = '',
-    sub = 'Khám phá ngay',
+    sub = '',
     imageSrc,
 }: {
     title?: string;

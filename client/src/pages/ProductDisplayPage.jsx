@@ -138,7 +138,13 @@ const ProductDisplayPage = () => {
                     !selectedOptions.find((sel) => sel.optionName === opt.name)
             );
             if (missingOptions.length > 0) {
-                toast.error(t('product.selectOptionErr', { option: missingOptions[0].name }));
+                toast.error(
+                    t('product.selectOptionErr', {
+                        option:
+                            localize(missingOptions[0], 'name') ||
+                            missingOptions[0].name,
+                    })
+                );
                 return;
             }
         }
@@ -228,7 +234,7 @@ const ProductDisplayPage = () => {
                     >
                         <img
                             src={data.image[image]}
-                            alt={data.name}
+                            alt={localize(data, 'name')}
                             className="object-scale-down max-h-full rounded-xl cursor-pointer transition-transform hover:scale-105"
                             onClick={() => setImageURL(data.image[image])}
                         />
@@ -244,7 +250,7 @@ const ProductDisplayPage = () => {
                                         ? 'bg-primary w-6'
                                         : 'bg-muted-foreground/30 hover:bg-muted-foreground/60 w-2.5'
                                 }`}
-                                aria-label={`Ảnh ${index + 1}`}
+                                aria-label={t('storefrontExt.imageAria', { index: index + 1 })}
                             />
                         ))}
                     </div>
@@ -268,6 +274,7 @@ const ProductDisplayPage = () => {
                                     >
                                         <img
                                             src={img}
+                                            alt={t('storefrontExt.imageAria', { index: index + 1 })}
                                             className="object-cover sm:h-20 sm:w-20 w-[70px] h-[70px]"
                                         />
                                     </div>
@@ -279,6 +286,7 @@ const ProductDisplayPage = () => {
                                     <div className="left-0 absolute hidden lg:block cursor-pointer text-foreground hover:opacity-80">
                                         <button
                                             onClick={handleScrollLeft}
+                                            aria-label={t('storefrontExt.prevImageAria')}
                                             className="z-10 bg-card/90 hover:bg-card border border-border/80 shadow-md text-foreground text-sm
                                                p-2 rounded-full transition-transform hover:scale-105"
                                         >
@@ -289,6 +297,7 @@ const ProductDisplayPage = () => {
                                     <div className="right-0 absolute hidden lg:block cursor-pointer text-foreground hover:opacity-80">
                                         <button
                                             onClick={handleScrollRight}
+                                            aria-label={t('storefrontExt.nextImageAria')}
                                             className="z-10 bg-card/90 hover:bg-card border border-border/80 shadow-md text-foreground text-sm
                                                p-2 rounded-full transition-transform hover:scale-105"
                                         >
@@ -376,6 +385,41 @@ const ProductDisplayPage = () => {
                                             </div>
                                         </div>
 
+                                        {data?.subCategory &&
+                                            data.subCategory.filter(Boolean).length > 0 && (
+                                                <div className="flex gap-4">
+                                                    <span className="font-semibold text-nowrap">
+                                                        {t('product.subCategoryLabel')}{' '}
+                                                    </span>
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {data.subCategory
+                                                            .filter(Boolean)
+                                                            .map((sub, index) => {
+                                                                const primaryCat = data?.category?.[0];
+                                                                const subUrl = primaryCat?._id
+                                                                    ? `/${valideURLConvert(primaryCat.name)}-${primaryCat._id}/${valideURLConvert(sub.name)}-${sub._id}`
+                                                                    : null;
+                                                                return subUrl ? (
+                                                                    <Link
+                                                                        key={sub._id || index}
+                                                                        to={subUrl}
+                                                                        className="hover:underline text-primary font-medium"
+                                                                    >
+                                                                        {localize(sub, 'name')}
+                                                                    </Link>
+                                                                ) : (
+                                                                    <span
+                                                                        key={sub._id || index}
+                                                                        className="text-foreground font-medium"
+                                                                    >
+                                                                        {localize(sub, 'name')}
+                                                                    </span>
+                                                                );
+                                                            })}
+                                                    </div>
+                                                </div>
+                                            )}
+
                                         <div className="flex gap-4">
                                             <span className="font-semibold">
                                                 {t('product.statusLabel')}
@@ -413,7 +457,7 @@ const ProductDisplayPage = () => {
                                 {tab === 'reviews' && (
                                     <ProductReviews
                                         productId={data?._id || productId}
-                                        productName={data?.name}
+                                        productName={localize(data, 'name')}
                                     />
                                 )}
                             </div>
@@ -481,7 +525,7 @@ const ProductDisplayPage = () => {
                                 {data.options.map((option, idx) => (
                                     <div key={idx} className="mb-4">
                                         <h3 className="font-semibold mb-2 text-foreground text-sm">
-                                            {option.name}
+                                            {localize(option, 'name') || option.name}
                                         </h3>
                                         <div className="flex flex-wrap gap-2.5">
                                             {option.choices.map(
@@ -511,7 +555,7 @@ const ProductDisplayPage = () => {
                                                             )}
                                                         />
                                                         <div className="px-3.5 py-1.5 rounded-xl border border-border/80 peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:text-primary text-foreground/80 font-medium transition-all text-xs sm:text-sm shadow-2xs">
-                                                            {choice.name}{' '}
+                                                            {localize(choice, 'name') || choice.name}{' '}
                                                             {choice.priceModifier >
                                                                 0 &&
                                                                 `(+${DisplayPriceInVND(
@@ -571,7 +615,7 @@ const ProductDisplayPage = () => {
                             <div className="flex items-center gap-4 py-3">
                                 <img
                                     src={image1}
-                                    alt="fresh food"
+                                    alt={t('product.why1Title')}
                                     className="sm:w-16 sm:h-16 w-12 h-12 object-cover rounded-xl border border-border/60 flex-shrink-0"
                                 />
                                 <div className="flex flex-col gap-0.5">
@@ -586,7 +630,7 @@ const ProductDisplayPage = () => {
                             <div className="flex items-center gap-4 py-3">
                                 <img
                                     src={image2}
-                                    alt="Best prices offers"
+                                    alt={t('product.why2Title')}
                                     className="sm:w-16 sm:h-16 w-12 h-12 object-cover rounded-xl border border-border/60 flex-shrink-0"
                                 />
                                 <div className="flex flex-col gap-0.5">
@@ -601,7 +645,7 @@ const ProductDisplayPage = () => {
                             <div className="flex items-center gap-4 py-3">
                                 <img
                                     src={image3}
-                                    alt="Secure payment"
+                                    alt={t('product.why3Title')}
                                     className="sm:w-16 sm:h-16 w-12 h-12 object-cover rounded-xl border border-border/60 flex-shrink-0"
                                 />
                                 <div className="flex flex-col gap-0.5">
@@ -686,6 +730,40 @@ const ProductDisplayPage = () => {
                                         )}
                                     </div>
                                 </div>
+                                {data?.subCategory &&
+                                    data.subCategory.filter(Boolean).length > 0 && (
+                                        <div className="flex gap-4">
+                                            <span className="font-semibold text-nowrap">
+                                                {t('product.subCategoryLabel')}{' '}
+                                            </span>
+                                            <div className="flex flex-wrap">
+                                                {data.subCategory
+                                                    .filter(Boolean)
+                                                    .map((sub, index) => {
+                                                        const primaryCat = data?.category?.[0];
+                                                        const subUrl = primaryCat?._id
+                                                            ? `/${valideURLConvert(primaryCat.name)}-${primaryCat._id}/${valideURLConvert(sub.name)}-${sub._id}`
+                                                            : null;
+                                                        return subUrl ? (
+                                                            <Link
+                                                                key={sub._id || index}
+                                                                to={subUrl}
+                                                                className="hover:underline text-primary font-medium px-2"
+                                                            >
+                                                                {localize(sub, 'name')}
+                                                            </Link>
+                                                        ) : (
+                                                            <span
+                                                                key={sub._id || index}
+                                                                className="text-foreground font-medium px-2"
+                                                            >
+                                                                {localize(sub, 'name')}
+                                                            </span>
+                                                        );
+                                                    })}
+                                            </div>
+                                        </div>
+                                    )}
                                 <div className="flex gap-4">
                                     <span className="font-semibold">
                                         {t('product.statusLabel')}
@@ -723,7 +801,7 @@ const ProductDisplayPage = () => {
                         {tab === 'reviews' && (
                             <ProductReviews
                                 productId={data?._id || productId}
-                                productName={data?.name}
+                                productName={localize(data, 'name')}
                             />
                         )}
                     </div>

@@ -12,6 +12,7 @@ import defaultAvatar from '@/assets/defaultAvatar.png';
 import logo from '@/assets/logo.png';
 import logoLight from '@/assets/logo2.png';
 import { ThemeToggle } from '../theme-toggle';
+import LanguageToggle from '../LanguageToggle';
 import UserMenu from '../UserMenu';
 import { MessageSquare, Menu } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -21,12 +22,14 @@ import {
     getDefaultWorkspaceByRole,
     isRestaurantStaff,
 } from '@/utils/routePermissions';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface TopNavProps {
     onToggleMobileMenu?: () => void;
 }
 
 export function TopNav({ onToggleMobileMenu }: TopNavProps) {
+    const { t } = useLanguage();
     const user = useSelector((state: any) => state.user);
     const { unreadCount } = useSupportChat();
     const [openDropdown, setOpenDropdown] = useState(false);
@@ -55,7 +58,7 @@ export function TopNav({ onToggleMobileMenu }: TopNavProps) {
                         size="icon"
                         onClick={onToggleMobileMenu}
                         className="h-9 w-9 p-0 text-foreground"
-                        aria-label="Mở menu điều hướng"
+                        aria-label={t('dashboardNav.openNavMenu')}
                     >
                         <Menu className="h-5 w-5" />
                     </Button>
@@ -73,12 +76,13 @@ export function TopNav({ onToggleMobileMenu }: TopNavProps) {
                     </Link>
                 </div>
 
-                <div className="flex items-center gap-2 sm:gap-4 ml-auto">
+                <div className="flex items-center gap-1.5 sm:gap-3 ml-auto shrink-0">
                     {user?.role === 'MANAGER' && (
                         <Link
                             to="/dashboard/support-chat"
                             className="relative p-2 rounded-full hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                            title="Hỗ trợ khách hàng"
+                            title={t('dashboardNav.items.supportChat')}
+                            aria-label={t('dashboardNav.items.supportChat')}
                         >
                             <MessageSquare className="h-5 w-5" />
                             {unreadCount > 0 && (
@@ -89,18 +93,20 @@ export function TopNav({ onToggleMobileMenu }: TopNavProps) {
                         </Link>
                     )}
                     <NotificationBell />
+                    <LanguageToggle compact />
                     <ThemeToggle />
                     <DropdownMenu open={openDropdown} onOpenChange={setOpenDropdown}>
                         <DropdownMenuTrigger asChild>
                             <Button
                                 variant="ghost"
                                 className="relative h-8 w-8 rounded-full"
+                                aria-label={t('dashboardNav.accountMenuAria')}
                             >
                                 <Avatar className="h-8 w-8">
                                     {user?.avatar ? (
                                         <AvatarImage
                                             src={user.avatar || defaultAvatar}
-                                            alt={user.name || 'User'}
+                                            alt={user.name || t('userMenu.defaultUser')}
                                             className="object-cover"
                                         />
                                     ) : null}

@@ -153,7 +153,7 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
         if (updatingRef.current) return;
 
         if (!cartItemDetails?._id || qty < 0) {
-            toast.error('Sản phẩm không hợp lệ');
+            toast.error(t('storefrontExt.invalidCartItem'));
             return;
         }
 
@@ -164,8 +164,12 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
         if (totalAfterIncrease > effectiveMax) {
             toast.error(
                 siblingQty > 0
-                    ? `Tổng số lượng trong giỏ (${siblingQty + qty}/${effectiveMax}) đã đạt giới hạn (các dòng khác đã có ${siblingQty})`
-                    : `Đã đạt số lượng tối đa cho phép (${effectiveMax})`
+                    ? t('storefrontExt.cartTotalLimitWithSiblings', {
+                          current: siblingQty + qty,
+                          max: effectiveMax,
+                          siblings: siblingQty,
+                      })
+                    : t('storefrontExt.cartMaxLimitReached', { max: effectiveMax })
             );
             return;
         }
@@ -207,7 +211,7 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
         e.preventDefault();
         e.stopPropagation();
         if (!cartItemDetails?._id || qty <= 0) {
-            toast.error('Sản phẩm không hợp lệ');
+            toast.error(t('storefrontExt.invalidCartItem'));
             return;
         }
 
@@ -300,8 +304,12 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
         if (siblingQty + parsedQty > effectiveMax) {
             toast.error(
                 siblingQty > 0
-                    ? `Tổng số lượng không được vượt quá ${effectiveMax} (các dòng khác đã có ${siblingQty}, dòng này tối đa ${maxForThisRow})`
-                    : `Chỉ còn tối đa ${effectiveMax} sản phẩm cho phép`
+                    ? t('storefrontExt.cartExceedLimitWithSiblings', {
+                          max: effectiveMax,
+                          siblings: siblingQty,
+                          rowMax: maxForThisRow,
+                      })
+                    : t('storefrontExt.cartOnlyMaxAllowed', { max: effectiveMax })
             );
             if (maxForThisRow < 1) {
                 setInputValue(String(qty));

@@ -489,8 +489,7 @@ const TableManagementPage = () => {
                         }`}
                     >
                         <Clock className="hidden sm:block w-4 h-4 shrink-0" />
-                        <span className="sm:hidden">Lọc theo khung giờ</span>
-                        <span className="hidden sm:inline">Lọc bàn theo khung giờ tương lai</span>
+                        <span>Lọc theo khung giờ</span>
                     </button>
                 </div>
             </div>
@@ -536,8 +535,7 @@ const TableManagementPage = () => {
                                     {stats.occupied}
                                 </div>
                                 <div className="order-1 sm:order-2 text-xs text-muted-foreground font-medium sm:font-normal leading-snug sm:mt-0.5">
-                                    <span className="sm:hidden">Đang dùng</span>
-                                    <span className="hidden sm:inline">Đang sử dụng</span>
+                                    Đang sử dụng
                                 </div>
                             </div>
                         </div>
@@ -551,8 +549,7 @@ const TableManagementPage = () => {
                                     {stats.reserved}
                                 </div>
                                 <div className="order-1 sm:order-2 text-xs text-muted-foreground font-medium sm:font-normal leading-snug sm:mt-0.5">
-                                    <span className="sm:hidden">Đã đặt</span>
-                                    <span className="hidden sm:inline">Đã đặt trước</span>
+                                    Đã đặt trước
                                 </div>
                             </div>
                         </div>
@@ -876,8 +873,7 @@ const TableManagementPage = () => {
                                     {timeSlotStats.reservedCount}
                                 </div>
                                 <div className="order-1 sm:order-2 text-xs text-muted-foreground font-medium sm:font-normal leading-snug sm:mt-0.5">
-                                    <span className="sm:hidden">Đã đặt</span>
-                                    <span className="hidden sm:inline">Bàn đã có khách đặt</span>
+                                    Đã đặt trước
                                 </div>
                             </div>
                         </div>

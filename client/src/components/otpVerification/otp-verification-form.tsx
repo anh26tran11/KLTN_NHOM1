@@ -11,11 +11,13 @@ import SummaryApi from '@/common/SummaryApi';
 import toast from 'react-hot-toast';
 import AxiosToastError from '@/utils/AxiosToastError';
 import Loading from '../Loading';
+import { useLanguage } from '@/context/LanguageContext';
 
 export function OtpVerificationForm({
     className,
     ...props
 }: React.ComponentPropsWithoutRef<'form'>) {
+    const { t } = useLanguage();
     const [data, setData] = useState(['', '', '', '', '', '']);
     const navigate = useNavigate();
     const inputRef = useRef<(HTMLInputElement | null)[]>([]);
@@ -32,7 +34,7 @@ export function OtpVerificationForm({
         e.preventDefault();
 
         if (!data.join('')) {
-            toast.error('Vui lòng nhập mã OTP');
+            toast.error(t('auth.otp.otpRequired'));
             return;
         }
 
@@ -80,15 +82,14 @@ export function OtpVerificationForm({
             onSubmit={handleSubmit}
         >
             <div className="flex flex-col items-center gap-1.5 text-center">
-                <h1 className="text-2xl font-bold">Xác nhận OTP</h1>
+                <h1 className="text-2xl font-bold">{t('auth.otp.title')}</h1>
                 <p className="text-balance text-sm text-muted-foreground">
-                    Nhập mã OTP đã được gửi đến email của bạn để tiếp tục quy
-                    trình đặt lại mật khẩu.
+                    {t('auth.otp.subtitle')}
                 </p>
             </div>
             <div className="grid gap-6">
                 <div className="grid gap-2">
-                    <Label htmlFor="email">Mã OTP</Label>
+                    <Label htmlFor="otp-0">{t('auth.otp.label')}</Label>
                     <div className="flex items-center justify-between gap-2">
                         {data.map((element, index) => {
                             return (
@@ -98,6 +99,9 @@ export function OtpVerificationForm({
                                     inputMode="numeric"
                                     pattern="[0-9]*"
                                     id={`otp-${index}`}
+                                    aria-label={t('auth.otp.digitAria', {
+                                        index: index + 1,
+                                    })}
                                     ref={(el) => {
                                         inputRef.current[index] = el;
                                     }}
@@ -147,16 +151,16 @@ export function OtpVerificationForm({
                     type="submit"
                     className="bg-primary hover:bg-primary/90 text-primary-foreground w-full h-11 font-semibold rounded-xl shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99]"
                 >
-                    {loading ? <Loading /> : 'Xác nhận OTP'}
+                    {loading ? <Loading /> : t('auth.otp.submit')}
                 </Button>
             </div>
             <div className="text-center text-sm">
-                Nhớ mật khẩu?{' '}
+                {t('auth.forgotPassword.rememberPassword')}{' '}
                 <Link
                     to={'/login'}
                     className="p-0 h-auto text-sm hover:text-opacity-80 font-medium cursor-pointer text-highlight"
                 >
-                    Quay lại đăng nhập.
+                    {t('auth.forgotPassword.backToLogin')}
                 </Link>
             </div>
         </form>

@@ -11,7 +11,8 @@ import {
     isSameMonth,
     addDays,
 } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { vi, enUS } from 'date-fns/locale';
+import { useLanguage } from '../context/LanguageContext';
 import {
     CalendarDays,
     ChevronLeft,
@@ -25,7 +26,7 @@ import {
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
-const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const FALLBACK_WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 const parseLocalDateStr = (dateStr) => {
     if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
@@ -34,10 +35,13 @@ const parseLocalDateStr = (dateStr) => {
     return Number.isNaN(dt.getTime()) ? null : dt;
 };
 
-const formatDisplayVN = (dateStr) => {
+const formatDisplayDate = (dateStr, language) => {
     const dt = parseLocalDateStr(dateStr);
     if (!dt) return '';
-    const raw = format(dt, 'EEEE, dd/MM/yyyy', { locale: vi });
+    const isEn = language === 'en';
+    const raw = format(dt, isEn ? 'EEEE, MMM dd, yyyy' : 'EEEE, dd/MM/yyyy', {
+        locale: isEn ? enUS : vi,
+    });
     return raw.charAt(0).toUpperCase() + raw.slice(1);
 };
 
@@ -50,7 +54,13 @@ const BookingDatePicker = ({
     disabled = false,
     className = '',
 }) => {
+    const { t, language } = useLanguage();
     const [open, setOpen] = useState(false);
+
+    const weekdays = useMemo(() => {
+        const list = t('bookingExt.weekdays');
+        return Array.isArray(list) ? list : FALLBACK_WEEKDAYS_VI;
+    }, [t]);
 
     const todayObj = useMemo(
         () => parseLocalDateStr(minDateStr) || new Date(),
@@ -110,15 +120,18 @@ const BookingDatePicker = ({
 
     const relativeBadge = useMemo(() => {
         if (!value) return null;
-        if (value === minDateStr) return 'Hôm nay';
-        if (value === tomorrowStr) return 'Ngày mai';
+        if (value === minDateStr) return t('booking.today');
+        if (value === tomorrowStr) return t('booking.tomorrow');
         return null;
-    }, [value, minDateStr, tomorrowStr]);
+    }, [value, minDateStr, tomorrowStr, t]);
 
     const monthLabel = useMemo(() => {
-        const raw = format(viewMonth, 'MMMM, yyyy', { locale: vi });
+        const isEn = language === 'en';
+        const raw = format(viewMonth, isEn ? 'MMMM yyyy' : 'MMMM, yyyy', {
+            locale: isEn ? enUS : vi,
+        });
         return raw.charAt(0).toUpperCase() + raw.slice(1);
-    }, [viewMonth]);
+    }, [viewMonth, language]);
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
@@ -140,11 +153,11 @@ const BookingDatePicker = ({
                         <CalendarDays className="w-4 h-4 text-orange-500 shrink-0" />
                         {value ? (
                             <span className="font-semibold text-foreground truncate">
-                                {formatDisplayVN(value)}
+                                {formatDisplayDate(value, language)}
                             </span>
                         ) : (
                             <span className="text-muted-foreground font-normal truncate">
-                                Chọn ngày dùng bữa
+                                {t('bookingExt.datePlaceholder')}
                             </span>
                         )}
                     </span>
@@ -176,7 +189,7 @@ const BookingDatePicker = ({
                         type="button"
                         disabled={!canPrevMonth}
                         onClick={() => setViewMonth((m) => subMonths(m, 1))}
-                        aria-label="Tháng trước"
+                        aria-label={t('bookingExt.prevMonthAria')}
                         className="w-8 h-8 rounded-lg border border-border/70 bg-background/60 hover:bg-muted flex items-center justify-center text-foreground disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
                     >
                         <ChevronLeft className="w-4 h-4" />
@@ -190,7 +203,7 @@ const BookingDatePicker = ({
                         type="button"
                         disabled={!canNextMonth}
                         onClick={() => setViewMonth((m) => addMonths(m, 1))}
-                        aria-label="Tháng sau"
+                        aria-label={t('bookingExt.nextMonthAria')}
                         className="w-8 h-8 rounded-lg border border-border/70 bg-background/60 hover:bg-muted flex items-center justify-center text-foreground disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
                     >
                         <ChevronRight className="w-4 h-4" />
@@ -199,7 +212,7 @@ const BookingDatePicker = ({
 
                 {/* Tiêu đề thứ trong tuần */}
                 <div className="grid grid-cols-7 gap-1 mb-1.5">
-                    {WEEKDAYS.map((wd, idx) => (
+                    {weekdays.map((wd, idx) => (
                         <div
                             key={wd}
                             className={cn(
@@ -253,14 +266,14 @@ const BookingDatePicker = ({
                 {/* Phím tắt chọn nhanh trong lịch */}
                 <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between gap-1.5">
                     {[
-                        { label: 'Hôm nay', dateStr: minDateStr },
-                        { label: 'Ngày mai', dateStr: tomorrowStr },
-                        { label: 'Cuối tuần', dateStr: weekendStr },
+                        { key: 'today', label: t('booking.today'), dateStr: minDateStr },
+                        { key: 'tomorrow', label: t('booking.tomorrow'), dateStr: tomorrowStr },
+                        { key: 'weekend', label: t('bookingExt.weekend'), dateStr: weekendStr },
                     ].map((quick) => {
                         const active = value === quick.dateStr;
                         return (
                             <button
-                                key={quick.label}
+                                key={quick.key}
                                 type="button"
                                 onClick={() => handleSelectDate(quick.dateStr)}
                                 className={cn(

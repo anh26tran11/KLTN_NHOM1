@@ -19,6 +19,8 @@ import { useLanguage } from '../context/LanguageContext';
 
 const CheckoutPage = () => {
     const { t, localize } = useLanguage();
+    const tRef = useRef(t);
+    tRef.current = t;
     const { reloadAfterPayment } = useGlobalContext();
     const [showConfirmModal, setShowConfirmModal] = useState({
         show: false,
@@ -162,14 +164,16 @@ const CheckoutPage = () => {
                     console.error('Vouchers API error:', response.data);
                     toast.error(
                         response.data.message ||
-                            'Không thể tải danh sách voucher'
+                            tRef.current('checkoutExt.loadVouchersErr')
                     );
                 }
             } catch (error) {
-                console.error('Lỗi khi tải voucher:', error);
+                console.error('Error loading vouchers:', error);
                 toast.error(
-                    'Có lỗi xảy ra khi tải danh sách voucher: ' +
-                        (error.response?.data?.message || error.message)
+                    tRef.current('checkoutExt.loadVouchersErrPrefix', {
+                        message:
+                            error.response?.data?.message || error.message,
+                    })
                 );
             } finally {
                 setLoadingVouchers(false);
@@ -321,7 +325,7 @@ const CheckoutPage = () => {
                 const formattedVoucher = {
                     ...voucher, // Spread the voucher data from API first
                     code: voucher.code || voucherCode.trim(),
-                    name: voucher.name || 'Mã giảm giá',
+                    name: voucher.name || '',
                     // Use discountValue if available, otherwise fallback to discount
                     discountValue: Number(
                         voucher.discountValue || voucher.discount || 0
@@ -348,10 +352,10 @@ const CheckoutPage = () => {
                 );
             }
         } catch (error) {
-            console.error('Lỗi khi áp dụng mã giảm giá:', error);
+            console.error('Error applying voucher:', error);
             setVoucherError(
                 error.response?.data?.message ||
-                    'Có lỗi xảy ra khi áp dụng mã giảm giá'
+                    t('checkoutExt.applyVoucherErr')
             );
         } finally {
             setLoadingVouchers(false);
@@ -435,7 +439,7 @@ const CheckoutPage = () => {
                 prev[voucherType]?._id === voucher._id
             ) {
                 newVouchers[voucherType] = null;
-                toast.success('Đã bỏ chọn mã giảm giá');
+                toast.success(t('checkoutExt.deselectedVoucherToast'));
                 return newVouchers;
             }
 
@@ -459,28 +463,33 @@ const CheckoutPage = () => {
             const displayDiscount = formattedVoucher.discount;
             if (formattedVoucher.discountType === 'percentage') {
                 toast.success(
-                    `Áp dụng giảm giá ${displayDiscount}% thành công!`
+                    t('checkoutExt.appliedPercentToast', {
+                        value: displayDiscount,
+                    })
                 );
             } else if (formattedVoucher.discountType === 'fixed') {
                 toast.success(
-                    `Áp dụng giảm giá ${DisplayPriceInVND(
-                        displayDiscount || 0
-                    )} thành công!`
+                    t('checkoutExt.appliedFixedToast', {
+                        amount: DisplayPriceInVND(displayDiscount || 0),
+                    })
                 );
             }
 
             setShowVouchers(false);
             return newVouchers;
         });
-    }, []);
+    }, [t]);
 
-    const removeVoucher = useCallback((voucherType) => {
-        setSelectedVouchers((prev) => ({
-            ...prev,
-            [voucherType]: null,
-        }));
-        toast.success('Đã xóa mã giảm giá');
-    }, []);
+    const removeVoucher = useCallback(
+        (voucherType) => {
+            setSelectedVouchers((prev) => ({
+                ...prev,
+                [voucherType]: null,
+            }));
+            toast.success(t('checkoutExt.removedVoucherToast'));
+        },
+        [t]
+    );
 
     const voucherDiscount = calculateVoucherDiscount();
     const finalTotal = Math.max(
@@ -508,19 +517,19 @@ const CheckoutPage = () => {
                 !customerContact.email ||
                 !customerContact.phone
             ) {
-                toast.error('Vui lòng điền đầy đủ thông tin liên hệ.');
+                toast.error(t('checkoutExt.contactRequiredErr'));
                 return;
             }
             // Basic email validation
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             if (!emailRegex.test(customerContact.email)) {
-                toast.error('Email không hợp lệ.');
+                toast.error(t('booking.emailErr'));
                 return;
             }
         }
 
         if (orderType === 'dine_in' && !tableNumber) {
-            toast.error('Vui lòng chọn bàn.');
+            toast.error(t('checkoutExt.selectTableErr'));
             return;
         }
 
@@ -566,12 +575,10 @@ const CheckoutPage = () => {
 
             // Validate amount is within application limits (allow 0 VND for 100% voucher free orders)
             if (amountInVND > 99999999) {
-                throw new Error(
-                    'Số tiền thanh toán vượt quá giới hạn cho phép (99,999,999 VND)'
-                );
+                throw new Error(t('checkoutExt.amountTooHighErr'));
             }
             if (amountInVND > 0 && amountInVND < 1000) {
-                throw new Error('Số tiền thanh toán tối thiểu là 1,000 VND');
+                throw new Error(t('checkoutExt.amountTooLowErr'));
             }
 
             const checkoutPayload = {
@@ -630,7 +637,7 @@ const CheckoutPage = () => {
                 checkoutIdemRef.current = { fingerprint: '', key: '' };
                 window.location.href = responseData.url;
             } else {
-                toast.error('Không khởi tạo được phiên thanh toán');
+                toast.error(t('checkoutExt.initPaymentErr'));
             }
         } catch (error) {
             const status = error?.response?.status;
@@ -639,7 +646,11 @@ const CheckoutPage = () => {
             if (status && status >= 400 && status < 500 && !isInProgress) {
                 checkoutIdemRef.current = { fingerprint: '', key: '' };
             }
-            toast.error(error.response?.data?.message || error.message || 'Thanh toán thất bại');
+            toast.error(
+                error.response?.data?.message ||
+                    error.message ||
+                    t('checkoutExt.paymentFailedErr')
+            );
         } finally {
             inFlightCheckoutRef.current = false;
             setLoading(false);
@@ -706,14 +717,16 @@ const CheckoutPage = () => {
                     });
                     if (response.data.success) {
                         let tables = (response.data.data || []).filter(
-                            (t) => t.status !== 'maintenance' && t.isActive !== false
+                            (tbl) =>
+                                tbl.status !== 'maintenance' &&
+                                tbl.isActive !== false
                         );
                         // Nếu khách đang dùng tại một bàn, đảm bảo bàn đó xuất hiện trong danh sách
                         if (
                             activeTableOrder?.tableNumber &&
                             !tables.some(
-                                (t) =>
-                                    t.tableNumber?.toUpperCase() ===
+                                (tbl) =>
+                                    tbl.tableNumber?.toUpperCase() ===
                                     activeTableOrder.tableNumber?.toUpperCase()
                             )
                         ) {
@@ -722,7 +735,7 @@ const CheckoutPage = () => {
                                     _id: activeTableOrder.tableId || 'active-table',
                                     tableNumber: activeTableOrder.tableNumber,
                                     capacity: 4,
-                                    location: 'Bàn bạn đang dùng bữa',
+                                    location: '',
                                 },
                                 ...tables,
                             ];
@@ -731,7 +744,7 @@ const CheckoutPage = () => {
                     }
                 } catch (error) {
                     console.error('Error fetching tables:', error);
-                    toast.error('Không thể tải danh sách bàn');
+                    toast.error(tRef.current('checkoutExt.loadTablesErr'));
                 } finally {
                     setLoadingTables(false);
                 }
@@ -743,7 +756,7 @@ const CheckoutPage = () => {
 
     const handlePlaceOrderToKitchen = () => {
         if (orderType === 'dine_in' && !tableNumber) {
-            toast.error('Vui lòng chọn bàn bạn đang ngồi.');
+            toast.error(t('checkoutExt.selectSeatedTableErr'));
             return;
         }
         setShowConfirmModal({ show: true, type: 'kitchen' });
@@ -772,8 +785,12 @@ const CheckoutPage = () => {
             if (response.data.success) {
                 toast.success(
                     isOrderingMore
-                        ? `Đã gọi thêm ${items.length} món gửi tới bếp thành công!`
-                        : `Đã gửi đơn món tới bếp thành công! Bếp đang chuẩn bị món cho Bàn ${tableNumber}.`,
+                        ? t('checkoutExt.addedMoreDishesToast', {
+                              count: items.length,
+                          })
+                        : t('checkoutExt.sentToKitchenToast', {
+                              table: tableNumber,
+                          }),
                     { icon: '🍳', duration: 5000 }
                 );
                 // Dọn dẹp đúng các dòng giỏ hàng đã chọn
@@ -791,7 +808,7 @@ const CheckoutPage = () => {
             console.error('Error placing order to kitchen:', error);
             const errMsg =
                 error.response?.data?.message ||
-                'Không thể gửi đơn đặt món tới bếp';
+                t('checkoutExt.sendToKitchenErr');
             toast.error(errMsg);
             if (error.response?.status === 409 || /bảo trì|ngừng/i.test(errMsg)) {
                 setTableNumber('');
@@ -800,7 +817,9 @@ const CheckoutPage = () => {
                         if (res.data?.success) {
                             setAvailableTables(
                                 (res.data.data || []).filter(
-                                    (t) => t.status !== 'maintenance' && t.isActive !== false
+                                    (tbl) =>
+                                        tbl.status !== 'maintenance' &&
+                                        tbl.isActive !== false
                                 )
                             );
                         }
@@ -832,15 +851,17 @@ const CheckoutPage = () => {
                                 <span className="text-2xl">🍽️</span>
                                 <div>
                                     <p className="font-bold text-sm text-orange-600 dark:text-orange-400">
-                                        Bạn đang dùng bữa tại Bàn {tableNumber}
+                                        {t('checkoutExt.diningAtTable', {
+                                            table: tableNumber,
+                                        })}
                                     </p>
                                     <p className="text-xs text-muted-foreground">
-                                        Món mới sẽ được chuyển trực tiếp tới bếp và gộp vào hóa đơn hiện tại của bạn. Chưa cần thanh toán ngay.
+                                        {t('checkoutExt.diningAtTableDesc')}
                                     </p>
                                 </div>
                             </div>
                             <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-orange-500/20 text-orange-700 dark:text-orange-300 shrink-0">
-                                Đang phục vụ
+                                {t('checkoutExt.servingBadge')}
                             </span>
                         </div>
                     )}
@@ -848,11 +869,11 @@ const CheckoutPage = () => {
                     {/* Order Type Selection */}
                     <div className="liquid-glass p-4 rounded-xl mb-4 border border-border/60">
                         <h3 className="sm:text-lg text-sm font-bold mb-3">
-                            Loại đơn hàng
+                            {t('checkoutExt.orderTypeTitle')}
                         </h3>
                         <div className="flex items-center gap-2">
                             <span className="font-medium text-sm px-3 py-1.5 rounded-lg bg-primary/10 text-primary border border-primary/20 inline-flex items-center gap-2">
-                                🍽️ Dùng tại bàn (Chưa cần thanh toán ngay)
+                                {t('checkoutExt.dineInBadge')}
                             </span>
                         </div>
 
@@ -860,16 +881,16 @@ const CheckoutPage = () => {
                         {orderType === 'dine_in' && (
                             <div className="mt-4">
                                 <label className="block mb-2 font-semibold text-sm">
-                                    Bàn phục vụ:{' '}
+                                    {t('checkoutExt.servingTableLabel')}{' '}
                                     <span className="text-rose-500">*</span>
                                 </label>
                                 {loadingTables ? (
                                     <div className="w-full p-2.5 rounded-xl bg-white/10 border border-border text-muted-foreground text-sm">
-                                        Đang tải danh sách bàn...
+                                        {t('checkoutExt.loadingTables')}
                                     </div>
                                 ) : availableTables.length === 0 ? (
                                     <div className="w-full p-2.5 rounded-xl bg-white/10 border border-red-500 text-red-400 text-sm">
-                                        Hiện không có bàn trống
+                                        {t('checkoutExt.noTablesAvailable')}
                                     </div>
                                 ) : (
                                     <select
@@ -883,13 +904,17 @@ const CheckoutPage = () => {
                                             value=""
                                             className="bg-card text-foreground"
                                         >
-                                            -- Chọn bàn --
+                                            {t('checkoutExt.selectTableOption')}
                                         </option>
                                         {availableTables.map((table) => {
                                             const isCurrentDiningTable =
                                                 activeTableOrder?.tableNumber &&
                                                 table.tableNumber?.toUpperCase() ===
                                                     activeTableOrder.tableNumber?.toUpperCase();
+                                            const tableLoc = localize(
+                                                table,
+                                                'location'
+                                            );
                                             return (
                                                 <option
                                                     key={table._id}
@@ -897,11 +922,18 @@ const CheckoutPage = () => {
                                                     className="bg-card text-foreground"
                                                 >
                                                     {table.tableNumber} -{' '}
-                                                    {table.capacity} người
+                                                    {t(
+                                                        'checkoutExt.tableCapacity',
+                                                        {
+                                                            count: table.capacity,
+                                                        }
+                                                    )}
                                                     {isCurrentDiningTable
-                                                        ? ' ★ (Bàn bạn đang ngồi)'
-                                                        : table.location
-                                                        ? ` (${table.location})`
+                                                        ? t(
+                                                              'checkoutExt.currentTableTag'
+                                                          )
+                                                        : tableLoc
+                                                        ? ` (${tableLoc})`
                                                         : ''}
                                                 </option>
                                             );
@@ -916,14 +948,14 @@ const CheckoutPage = () => {
                     {orderType === 'pre_order' && (
                         <>
                             <h3 className="sm:text-lg text-sm font-bold">
-                                Thông tin liên hệ
+                                {t('checkoutExt.contactInfoTitle')}
                             </h3>
                             <Divider />
 
                             <div className="liquid-glass rounded-xl p-4 space-y-4 border border-border/60">
                                 <div>
                                     <label className="block mb-2 font-semibold text-sm">
-                                        Họ và tên:{' '}
+                                        {t('booking.fullName')}:{' '}
                                         <span className="text-rose-500">*</span>
                                     </label>
                                     <input
@@ -935,14 +967,16 @@ const CheckoutPage = () => {
                                                 name: e.target.value,
                                             }))
                                         }
-                                        placeholder="Nhập họ và tên của bạn"
+                                        placeholder={t(
+                                            'checkoutExt.fullNamePlaceholder'
+                                        )}
                                         className="w-full p-2.5 rounded-xl bg-card border border-border text-foreground focus:border-primary focus:ring-1 focus:ring-primary/30 outline-none text-sm"
                                     />
                                 </div>
 
                                 <div>
                                     <label className="block mb-2 font-semibold text-sm">
-                                        Email:{' '}
+                                        {t('checkoutExt.emailLabel')}{' '}
                                         <span className="text-rose-500">*</span>
                                     </label>
                                     <input
@@ -954,14 +988,16 @@ const CheckoutPage = () => {
                                                 email: e.target.value,
                                             }))
                                         }
-                                        placeholder="Nhập email của bạn"
+                                        placeholder={t(
+                                            'checkoutExt.emailPlaceholder'
+                                        )}
                                         className="w-full p-2.5 rounded-xl bg-card border border-border text-foreground focus:border-primary focus:ring-1 focus:ring-primary/30 outline-none text-sm"
                                     />
                                 </div>
 
                                 <div>
                                     <label className="block mb-2 font-semibold text-sm">
-                                        Số điện thoại:{' '}
+                                        {t('booking.phone')}:{' '}
                                         <span className="text-rose-500">*</span>
                                     </label>
                                     <input
@@ -973,7 +1009,9 @@ const CheckoutPage = () => {
                                                 phone: e.target.value,
                                             }))
                                         }
-                                        placeholder="Nhập số điện thoại của bạn"
+                                        placeholder={t(
+                                            'checkoutExt.phonePlaceholder'
+                                        )}
                                         className="w-full p-2.5 rounded-xl bg-card border border-border text-foreground focus:border-primary focus:ring-1 focus:ring-primary/30 outline-none text-sm"
                                     />
                                 </div>
@@ -1096,10 +1134,12 @@ const CheckoutPage = () => {
                                                     {name}
                                                 </p>
                                                 <p className="sm:text-sm text-xs">
-                                                    Số lượng: {quantity}
+                                                    {t('checkoutExt.itemQtyLabel')}
+                                                    : {quantity}
                                                 </p>
                                                 <p className="sm:text-sm text-xs flex items-center gap-2 text-foreground">
-                                                    Giá:{' '}
+                                                    {t('checkoutExt.itemPriceLabel')}
+                                                    :{' '}
                                                     {DisplayPriceInVND(
                                                         finalPrice
                                                     )}
@@ -1119,11 +1159,13 @@ const CheckoutPage = () => {
                         </div>
                         <div className="flex flex-col sm:gap-2 gap-3 sm:text-base text-xs">
                             <h3 className="font-bold text-primary">
-                                Chi tiết hóa đơn
+                                {t('checkoutExt.billDetailsTitle')}
                             </h3>
                             <div className="px-2 sm:px-4 flex flex-col gap-2">
                                 <div className="flex gap-4 justify-between">
-                                    <p className="text-muted-foreground">Tổng sản phẩm</p>
+                                    <p className="text-muted-foreground">
+                                        {t('checkoutExt.itemsSubtotal')}
+                                    </p>
                                     <p className="flex sm:flex-row flex-col items-center sm:gap-2 gap-[1px]">
                                         {hasDiscount > 0 && (
                                             <span className="line-through text-muted-foreground">
@@ -1140,9 +1182,13 @@ const CheckoutPage = () => {
                                     </p>
                                 </div>
                                 <div className="flex gap-4 justify-between">
-                                    <p className="text-muted-foreground">Số lượng</p>
+                                    <p className="text-muted-foreground">
+                                        {t('checkoutExt.itemQtyLabel')}
+                                    </p>
                                     <p className="flex items-center gap-2 font-medium">
-                                        {filteredTotalQty} sản phẩm
+                                        {t('checkoutExt.itemsCount', {
+                                            count: filteredTotalQty,
+                                        })}
                                     </p>
                                 </div>
                             </div>
@@ -1172,6 +1218,7 @@ const CheckoutPage = () => {
                                                             setVoucherCode('');
                                                             setVoucherError('');
                                                         }}
+                                                        aria-label={t('common.close')}
                                                         className="absolute right-2 top-1/2 transform -translate-y-1/2 text-red-600 hover:opacity-80"
                                                     >
                                                         <svg
@@ -1221,10 +1268,13 @@ const CheckoutPage = () => {
                                                         </p>
                                                     </div>
                                                     <p className="mt-0.5 font-medium text-foreground">
-                                                        {
-                                                            selectedVouchers
-                                                                .regular.name
-                                                        }
+                                                        {localize(
+                                                            selectedVouchers.regular,
+                                                            'name'
+                                                        ) ||
+                                                            t(
+                                                                'checkoutExt.defaultVoucherName'
+                                                            )}
                                                     </p>
                                                     <div className="mt-1.5">
                                                         <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
@@ -1245,28 +1295,72 @@ const CheckoutPage = () => {
                                                                 />
                                                             </svg>
                                                             {selectedVouchers.regular.discountType === 'percentage'
-                                                                ? `Giảm ${selectedVouchers.regular.discount !== undefined && selectedVouchers.regular.discount !== null ? selectedVouchers.regular.discount : selectedVouchers.regular.discountValue}%`
-                                                                : `Giảm ${DisplayPriceInVND(
-                                                                      selectedVouchers.regular.discount !== undefined && selectedVouchers.regular.discount !== null
-                                                                          ? selectedVouchers.regular.discount
-                                                                          : (selectedVouchers.regular.discountValue || 0)
-                                                                  )}`}
+                                                                ? t(
+                                                                      'checkoutExt.discountPercent',
+                                                                      {
+                                                                          value:
+                                                                              selectedVouchers
+                                                                                  .regular
+                                                                                  .discount !==
+                                                                                  undefined &&
+                                                                              selectedVouchers
+                                                                                  .regular
+                                                                                  .discount !==
+                                                                                  null
+                                                                                  ? selectedVouchers
+                                                                                        .regular
+                                                                                        .discount
+                                                                                  : selectedVouchers
+                                                                                        .regular
+                                                                                        .discountValue,
+                                                                      }
+                                                                  )
+                                                                : t(
+                                                                      'checkoutExt.discountFixed',
+                                                                      {
+                                                                          amount: DisplayPriceInVND(
+                                                                              selectedVouchers
+                                                                                  .regular
+                                                                                  .discount !==
+                                                                                  undefined &&
+                                                                                  selectedVouchers
+                                                                                      .regular
+                                                                                      .discount !==
+                                                                                      null
+                                                                                  ? selectedVouchers
+                                                                                        .regular
+                                                                                        .discount
+                                                                                  : selectedVouchers
+                                                                                        .regular
+                                                                                        .discountValue ||
+                                                                                        0
+                                                                          ),
+                                                                      }
+                                                                  )}
                                                             {selectedVouchers
                                                                 .regular
                                                                 .maxDiscount >
                                                                 0 &&
-                                                                ` (tối đa ${DisplayPriceInVND(
-                                                                    selectedVouchers
-                                                                        .regular
-                                                                        .maxDiscount
-                                                                )})`}
+                                                                t(
+                                                                    'checkoutExt.maxDiscountParen',
+                                                                    {
+                                                                        amount: DisplayPriceInVND(
+                                                                            selectedVouchers
+                                                                                .regular
+                                                                                .maxDiscount
+                                                                        ),
+                                                                    }
+                                                                )}
                                                         </div>
                                                     </div>
                                                 </div>
                                                 <button
+                                                    type="button"
                                                     onClick={() =>
                                                         removeVoucher('regular')
                                                     }
+                                                    title={t('checkout.removeVoucher')}
+                                                    aria-label={t('checkout.removeVoucher')}
                                                     className="text-destructive hover:opacity-80 transition-opacity"
                                                 >
                                                     <svg
@@ -1317,12 +1411,14 @@ const CheckoutPage = () => {
                                                 {availableVouchers.active
                                                     ?.length > 0 && (
                                                     <span className="sm:text-xs text-[10px] bg-green-100 text-green-800 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 font-semibold">
-                                                        {
-                                                            availableVouchers
-                                                                .active
-                                                                .length
-                                                        }{' '}
-                                                        mã khả dụng
+                                                        {t(
+                                                            'checkoutExt.activeCountBadge',
+                                                            {
+                                                                count: availableVouchers
+                                                                    .active
+                                                                    .length,
+                                                            }
+                                                        )}
                                                     </span>
                                                 )}
                                             </div>
@@ -1364,13 +1460,14 @@ const CheckoutPage = () => {
                                                     ?.length > 0 && (
                                                     <div>
                                                         <p className="font-semibold text-primary mb-2 text-sm">
-                                                            Mã khả dụng (
-                                                            {
-                                                                availableVouchers
-                                                                    .active
-                                                                    .length
-                                                            }
-                                                            )
+                                                            {t(
+                                                                'checkoutExt.activeVouchersHeading',
+                                                                {
+                                                                    count: availableVouchers
+                                                                        .active
+                                                                        .length,
+                                                                }
+                                                            )}
                                                         </p>
 
                                                         <div className="flex flex-col gap-4">
@@ -1380,7 +1477,14 @@ const CheckoutPage = () => {
                                                                 0 && (
                                                                 <div>
                                                                     <p className="font-semibold text-foreground mb-2">
-                                                                        Mã giảm giá ({availableVouchers.active.length})
+                                                                        {t(
+                                                                            'checkoutExt.discountVouchersHeading',
+                                                                            {
+                                                                                count: availableVouchers
+                                                                                    .active
+                                                                                    .length,
+                                                                            }
+                                                                        )}
                                                                     </p>
                                                                     <div className="space-y-2 pl-2.5 border-l-2 border-primary/50">
                                                                         {availableVouchers.active.map(
@@ -1406,9 +1510,10 @@ const CheckoutPage = () => {
                                                                                             voucher
                                                                                         )
                                                                                     }
-                                                                                    title={
-                                                                                        voucher.description
-                                                                                    }
+                                                                                    title={localize(
+                                                                                        voucher,
+                                                                                        'description'
+                                                                                    )}
                                                                                 >
                                                                                     <div className="flex justify-between items-start gap-2 sm:text-sm text-xs">
                                                                                         <div className="space-y-0.5">
@@ -1418,20 +1523,25 @@ const CheckoutPage = () => {
                                                                                                 }
                                                                                             </div>
                                                                                             <p className="">
-                                                                                                {
-                                                                                                    voucher.name
-                                                                                                }
+                                                                                                {localize(
+                                                                                                    voucher,
+                                                                                                    'name'
+                                                                                                )}
                                                                                                 {voucher.isFirstTimeCustomer && (
                                                                                                     <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-sm animate-pulse">
-                                                                                                        ✨
-                                                                                                        Khách
-                                                                                                        mới
+                                                                                                        {t(
+                                                                                                            'checkoutExt.firstTimeCustomerBadge'
+                                                                                                        )}
                                                                                                     </span>
                                                                                                 )}
                                                                                             </p>
                                                                                             <div className="text-xs text-muted-foreground space-y-0.5">
                                                                                                 <div className="flex gap-1">
-                                                                                                    <span>Đơn tối thiểu:</span>
+                                                                                                    <span>
+                                                                                                        {t(
+                                                                                                            'checkoutExt.minOrderLabel'
+                                                                                                        )}
+                                                                                                    </span>
                                                                                                     <span className="font-semibold text-foreground">
                                                                                                         {DisplayPriceInVND(
                                                                                                             voucher.minOrder ||
@@ -1441,7 +1551,14 @@ const CheckoutPage = () => {
                                                                                                     </span>
                                                                                                 </div>
                                                                                                 <div className="flex items-center gap-1">
-                                                                                                    <span>HSD: {voucher.expiryDate}</span>
+                                                                                                    <span>
+                                                                                                        {t(
+                                                                                                            'checkoutExt.expiryLabel',
+                                                                                                            {
+                                                                                                                date: voucher.expiryDate,
+                                                                                                            }
+                                                                                                        )}
+                                                                                                    </span>
                                                                                                 </div>
                                                                                             </div>
                                                                                         </div>
@@ -1449,14 +1566,31 @@ const CheckoutPage = () => {
                                                                                             <span className="text-primary font-bold">
                                                                                                 {voucher.discountType ===
                                                                                                 'percentage'
-                                                                                                    ? `Giảm ${voucher.discount}%`
-                                                                                                    : `Giảm ${DisplayPriceInVND(
-                                                                                                          voucher.discount
-                                                                                                      )}`}
+                                                                                                    ? t(
+                                                                                                          'checkoutExt.discountPercent',
+                                                                                                          {
+                                                                                                              value: voucher.discount,
+                                                                                                          }
+                                                                                                      )
+                                                                                                    : t(
+                                                                                                          'checkoutExt.discountFixed',
+                                                                                                          {
+                                                                                                              amount: DisplayPriceInVND(
+                                                                                                                  voucher.discount
+                                                                                                              ),
+                                                                                                          }
+                                                                                                      )}
                                                                                             </span>
                                                                                             {voucher.maxDiscount && (
                                                                                                 <p className="text-muted-foreground text-[11px] font-medium">
-                                                                                                    Tối đa {DisplayPriceInVND(voucher.maxDiscount)}
+                                                                                                    {t(
+                                                                                                        'checkoutExt.maxDiscountLabel',
+                                                                                                        {
+                                                                                                            amount: DisplayPriceInVND(
+                                                                                                                voucher.maxDiscount
+                                                                                                            ),
+                                                                                                        }
+                                                                                                    )}
                                                                                                 </p>
                                                                                             )}
                                                                                         </div>
@@ -1476,13 +1610,14 @@ const CheckoutPage = () => {
                                                     {(availableVouchers?.upcoming
                                                         ?.length || 0) > 0 && (
                                                         <p className="font-bold text-secondary-200 mt-6 mb-2">
-                                                            Mã sắp diễn ra (
-                                                            {
-                                                                availableVouchers
-                                                                    .upcoming
-                                                                    .length
-                                                            }
-                                                            )
+                                                            {t(
+                                                                'checkoutExt.upcomingVouchersHeading',
+                                                                {
+                                                                    count: availableVouchers
+                                                                        .upcoming
+                                                                        .length,
+                                                                }
+                                                            )}
                                                         </p>
                                                     )}
                                                     <div className="flex flex-col gap-4">
@@ -1493,15 +1628,19 @@ const CheckoutPage = () => {
                                                         ).length > 0 && (
                                                             <div>
                                                                 <p className="font-semibold text-sky-700 dark:text-sky-400 mb-2">
-                                                                    Mã miễn phí vận chuyển (
-                                                                    {
-                                                                        availableVouchers.upcoming.filter(
-                                                                            (v) =>
-                                                                                v.isUpcoming &&
-                                                                                v.isFreeShipping
-                                                                        ).length
-                                                                    }
-                                                                    )
+                                                                    {t(
+                                                                        'checkoutExt.freeShipVouchersHeading',
+                                                                        {
+                                                                            count: availableVouchers.upcoming.filter(
+                                                                                (
+                                                                                    v
+                                                                                ) =>
+                                                                                    v.isUpcoming &&
+                                                                                    v.isFreeShipping
+                                                                            )
+                                                                                .length,
+                                                                        }
+                                                                    )}
                                                                 </p>
                                                                 <div className="space-y-2 pl-2.5 border-l-2 border-sky-400">
                                                                     {availableVouchers.upcoming
@@ -1518,6 +1657,10 @@ const CheckoutPage = () => {
                                                                             ) => (
                                                                                 <div
                                                                                     key={voucher.id}
+                                                                                    title={localize(
+                                                                                        voucher,
+                                                                                        'description'
+                                                                                    )}
                                                                                     className="p-3 border border-sky-400/50 rounded-xl bg-card/80 opacity-80 cursor-not-allowed"
                                                                                 >
                                                                                     <div className="sm:text-sm text-xs space-y-1">
@@ -1527,19 +1670,30 @@ const CheckoutPage = () => {
                                                                                                     {voucher.code}
                                                                                                 </span>
                                                                                                 <span className="text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded-full">
-                                                                                                    Sắp diễn ra
+                                                                                                    {t(
+                                                                                                        'checkoutExt.upcomingBadge'
+                                                                                                    )}
                                                                                                 </span>
                                                                                             </div>
                                                                                             <span className="font-semibold text-sky-700 dark:text-sky-400 text-xs">
-                                                                                                Miễn phí vận chuyển
+                                                                                                {t(
+                                                                                                    'checkoutExt.freeShippingLabel'
+                                                                                                )}
                                                                                             </span>
                                                                                         </div>
                                                                                         <p className="font-medium text-foreground">
-                                                                                            {voucher.name}
+                                                                                            {localize(
+                                                                                                voucher,
+                                                                                                'name'
+                                                                                            )}
                                                                                         </p>
                                                                                         <div className="text-xs text-muted-foreground space-y-0.5">
                                                                                             <div className="flex gap-1">
-                                                                                                <span>Đơn tối thiểu:</span>
+                                                                                                <span>
+                                                                                                    {t(
+                                                                                                        'checkoutExt.minOrderLabel'
+                                                                                                    )}
+                                                                                                </span>
                                                                                                 <span className="text-foreground font-semibold">
                                                                                                     {DisplayPriceInVND(
                                                                                                         voucher.minOrder ||
@@ -1549,7 +1703,14 @@ const CheckoutPage = () => {
                                                                                                 </span>
                                                                                             </div>
                                                                                             <div className="flex items-center gap-1">
-                                                                                                <span>Bắt đầu từ: {voucher.startDate}</span>
+                                                                                                <span>
+                                                                                                    {t(
+                                                                                                        'checkoutExt.startsFromLabel',
+                                                                                                        {
+                                                                                                            date: voucher.startDate,
+                                                                                                        }
+                                                                                                    )}
+                                                                                                </span>
                                                                                             </div>
                                                                                         </div>
                                                                                     </div>
@@ -1566,15 +1727,19 @@ const CheckoutPage = () => {
                                                         ).length > 0 && (
                                                             <div className="">
                                                                 <p className="font-semibold text-foreground mb-2">
-                                                                    Mã giảm giá (
-                                                                    {
-                                                                        availableVouchers.upcoming.filter(
-                                                                            (v) =>
-                                                                                v.isUpcoming &&
-                                                                                !v.isFreeShipping
-                                                                        ).length
-                                                                    }
-                                                                    )
+                                                                    {t(
+                                                                        'checkoutExt.discountVouchersHeading',
+                                                                        {
+                                                                            count: availableVouchers.upcoming.filter(
+                                                                                (
+                                                                                    v
+                                                                                ) =>
+                                                                                    v.isUpcoming &&
+                                                                                    !v.isFreeShipping
+                                                                            )
+                                                                                .length,
+                                                                        }
+                                                                    )}
                                                                 </p>
                                                                 <div className="space-y-2 pl-2.5 border-l-2 border-primary/50">
                                                                     {availableVouchers.upcoming
@@ -1591,6 +1756,10 @@ const CheckoutPage = () => {
                                                                             ) => (
                                                                                 <div
                                                                                     key={voucher.id}
+                                                                                    title={localize(
+                                                                                        voucher,
+                                                                                        'description'
+                                                                                    )}
                                                                                     className="p-3 border border-border/80 rounded-xl bg-card/80 opacity-80 cursor-not-allowed"
                                                                                 >
                                                                                     <div className="sm:text-sm text-xs space-y-1">
@@ -1600,28 +1769,56 @@ const CheckoutPage = () => {
                                                                                                     {voucher.code}
                                                                                                 </span>
                                                                                                 <span className="text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full">
-                                                                                                    Sắp diễn ra
+                                                                                                    {t(
+                                                                                                        'checkoutExt.upcomingBadge'
+                                                                                                    )}
                                                                                                 </span>
                                                                                             </div>
                                                                                             <div className="text-right shrink-0">
                                                                                                 <div className="text-primary font-bold">
                                                                                                     {voucher.discountType === 'percentage'
-                                                                                                        ? `Giảm ${voucher.discount}%`
-                                                                                                        : `Giảm ${DisplayPriceInVND(voucher.discount)}`}
+                                                                                                        ? t(
+                                                                                                              'checkoutExt.discountPercent',
+                                                                                                              {
+                                                                                                                  value: voucher.discount,
+                                                                                                              }
+                                                                                                          )
+                                                                                                        : t(
+                                                                                                              'checkoutExt.discountFixed',
+                                                                                                              {
+                                                                                                                  amount: DisplayPriceInVND(
+                                                                                                                      voucher.discount
+                                                                                                                  ),
+                                                                                                              }
+                                                                                                          )}
                                                                                                 </div>
                                                                                                 {voucher.maxDiscount && (
                                                                                                     <p className="text-muted-foreground text-[11px] font-medium">
-                                                                                                        Tối đa {DisplayPriceInVND(voucher.maxDiscount)}
+                                                                                                        {t(
+                                                                                                            'checkoutExt.maxDiscountLabel',
+                                                                                                            {
+                                                                                                                amount: DisplayPriceInVND(
+                                                                                                                    voucher.maxDiscount
+                                                                                                                ),
+                                                                                                            }
+                                                                                                        )}
                                                                                                     </p>
                                                                                                 )}
                                                                                             </div>
                                                                                         </div>
                                                                                         <p className="font-medium text-foreground">
-                                                                                            {voucher.name}
+                                                                                            {localize(
+                                                                                                voucher,
+                                                                                                'name'
+                                                                                            )}
                                                                                         </p>
                                                                                         <div className="text-xs text-muted-foreground space-y-0.5">
                                                                                             <div className="flex gap-1">
-                                                                                                <span>Đơn tối thiểu:</span>
+                                                                                                <span>
+                                                                                                    {t(
+                                                                                                        'checkoutExt.minOrderLabel'
+                                                                                                    )}
+                                                                                                </span>
                                                                                                 <span className="font-semibold text-foreground">
                                                                                                     {DisplayPriceInVND(
                                                                                                         voucher.minOrder ||
@@ -1631,7 +1828,14 @@ const CheckoutPage = () => {
                                                                                                 </span>
                                                                                             </div>
                                                                                             <div className="flex items-center gap-1">
-                                                                                                <span>Bắt đầu từ: {voucher.startDate}</span>
+                                                                                                <span>
+                                                                                                    {t(
+                                                                                                        'checkoutExt.startsFromLabel',
+                                                                                                        {
+                                                                                                            date: voucher.startDate,
+                                                                                                        }
+                                                                                                    )}
+                                                                                                </span>
                                                                                             </div>
                                                                                         </div>
                                                                                     </div>
@@ -1652,8 +1856,7 @@ const CheckoutPage = () => {
                                             availableVouchers.upcoming
                                                 ?.length === 0 && (
                                                 <p className="text-sm  text-center py-4">
-                                                    Không có mã giảm giá khả
-                                                    dụng
+                                                    {t('checkout.noVouchers')}
                                                 </p>
                                             )}
                                     </div>
@@ -1724,7 +1927,11 @@ const CheckoutPage = () => {
                             </GlareHover>
 
                             <p className="text-center text-xs text-muted-foreground px-2">
-                                ✨ <span className="font-semibold text-foreground">Chưa cần thanh toán ngay.</span> Đơn món sẽ được gửi trực tiếp tới bếp. Bạn có thể gọi thêm món trong khi dùng bữa và bấm yêu cầu thanh toán khi ăn xong.
+                                ✨{' '}
+                                <span className="font-semibold text-foreground">
+                                    {t('checkoutExt.payLaterLead')}
+                                </span>{' '}
+                                {t('checkoutExt.payLaterDesc')}
                             </p>
                         </div>
                     </div>
@@ -1748,8 +1955,8 @@ const CheckoutPage = () => {
                             onClick={() =>
                                 setShowConfirmModal({ show: false, type: '' })
                             }
-                            title="Đóng"
-                            aria-label="Đóng"
+                            title={t('common.close')}
+                            aria-label={t('common.close')}
                             className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                                 rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                                 flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer disabled:opacity-50"
@@ -1760,14 +1967,17 @@ const CheckoutPage = () => {
                         <h3 className="sm:text-lg text-base font-bold mb-4 text-primary">
                             {showConfirmModal.type === 'kitchen'
                                 ? isOrderingMore
-                                    ? 'Xác nhận gọi thêm món'
-                                    : 'Xác nhận đặt món gửi bếp'
-                                : 'Xác nhận đặt hàng'}
+                                    ? t('checkoutExt.confirmAddMoreTitle')
+                                    : t('checkoutExt.confirmKitchenTitle')
+                                : t('checkoutExt.confirmOrderTitle')}
                         </h3>
                         <p className=" mb-6 text-sm">
                             {showConfirmModal.type === 'kitchen'
-                                ? `Bạn có chắc muốn gửi ${filteredItems.length} món đã chọn tới bếp cho Bàn ${tableNumber}? Bếp sẽ bắt đầu chuẩn bị món ngay và bạn có thể thanh toán sau khi dùng bữa xong.`
-                                : 'Bạn có chắc chắn muốn đặt hàng với phương thức thanh toán online không?'}
+                                ? t('checkoutExt.confirmKitchenDesc', {
+                                      count: filteredItems.length,
+                                      table: tableNumber,
+                                  })
+                                : t('checkoutExt.confirmOnlineDesc')}
                         </p>
                         <div className="flex justify-end gap-4 text-sm">
                             <div>
@@ -1792,9 +2002,11 @@ const CheckoutPage = () => {
                                         {loading ? (
                                             <Loading />
                                         ) : showConfirmModal.type === 'kitchen' ? (
-                                            isOrderingMore ? 'Xác nhận gọi thêm' : 'Xác nhận gửi bếp'
+                                            isOrderingMore
+                                                ? t('checkoutExt.confirmAddMoreBtn')
+                                                : t('checkoutExt.confirmKitchenBtn')
                                         ) : (
-                                            'Xác nhận đặt hàng'
+                                            t('checkoutExt.confirmOrderBtn')
                                         )}
                                     </Button>
                                 </GlareHover>
@@ -1823,7 +2035,7 @@ const CheckoutPage = () => {
                                         }
                                         disabled={loading}
                                     >
-                                        Hủy
+                                        {t('common.cancel')}
                                     </Button>
                                 </GlareHover>
                             </div>

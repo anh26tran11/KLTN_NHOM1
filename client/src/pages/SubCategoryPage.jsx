@@ -291,20 +291,10 @@ const SubCategoryPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            <span className="sm:hidden">Loại sản phẩm</span>
-                            <span className="hidden sm:inline">
-                                Quản lý loại sản phẩm
-                            </span>
+                            Quản lý loại sản phẩm
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                            <span className="sm:hidden">
-                                Phân loại món ăn chi tiết theo từng danh mục
-                                cha.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Phân nhóm chi tiết các loại món ăn, đồ uống trực
-                                thuộc từng danh mục thực đơn
-                            </span>
+                            Phân nhóm chi tiết các loại món ăn, đồ uống theo từng danh mục thực đơn.
                         </p>
                     </div>
                 </div>
@@ -328,13 +318,10 @@ const SubCategoryPage = () => {
                     </Button>
                     <Button
                         onClick={() => setOpenAddSubCategory(true)}
-                        className="w-full sm:w-auto h-10 px-3 has-[>svg]:px-2.5 sm:px-4 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
+                        className="w-full sm:w-auto h-10 px-2 has-[>svg]:px-2 sm:px-4 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
-                        <Plus className="w-4 h-4 shrink-0" />
-                        <span className="sm:hidden">Thêm loại</span>
-                        <span className="hidden sm:inline">
-                            Thêm loại sản phẩm
-                        </span>
+                        <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                        Thêm loại sản phẩm
                     </Button>
                 </div>
             </Card>

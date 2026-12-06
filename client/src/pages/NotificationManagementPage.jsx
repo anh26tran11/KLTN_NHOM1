@@ -188,42 +188,32 @@ export default function NotificationManagementPage() {
     const targetOptions = [
         {
             key: 'ALL_STAFF',
-            label: 'Toàn bộ nhân viên (Nội bộ)',
-            shortLabel: 'Toàn bộ nhân viên',
-            desc: 'Nhân viên phục vụ, Thu ngân & Đầu bếp',
-            shortDesc: 'Phục vụ, Thu ngân, Bếp',
+            label: 'Toàn bộ nhân viên',
+            desc: 'Phục vụ, Thu ngân & Đầu bếp',
             icon: Users,
         },
         {
             key: 'USER',
-            label: 'Gửi riêng từng nhân viên',
-            shortLabel: 'Gửi riêng từng người',
+            label: 'Gửi riêng nhân viên',
             desc: 'Chọn đích danh 1 nhân sự cụ thể',
-            shortDesc: 'Chọn 1 nhân sự cụ thể',
             icon: UserCheck,
         },
         {
             key: 'CHEF',
-            label: 'Chỉ bộ phận Bếp (Chef)',
-            shortLabel: 'Bộ phận Bếp',
+            label: 'Bộ phận Bếp',
             desc: 'Đầu bếp chính & Phụ bếp',
-            shortDesc: 'Bếp trưởng & Phụ bếp',
             icon: ChefHat,
         },
         {
             key: 'STAFF',
-            label: 'Chỉ Phục vụ & Thu ngân',
-            shortLabel: 'Phục vụ & Thu ngân',
-            desc: 'Nhân viên chạy bàn & Thu ngân',
-            shortDesc: 'Chạy bàn & Thu ngân',
+            label: 'Phục vụ & Thu ngân',
+            desc: 'Nhân viên phục vụ & Thu ngân',
             icon: Utensils,
         },
         {
             key: 'ALL',
-            label: 'Toàn hệ thống (Công khai)',
-            shortLabel: 'Toàn hệ thống',
-            desc: 'Cả Khách hàng & Nhân viên',
-            shortDesc: 'Nhân viên & Khách hàng',
+            label: 'Toàn hệ thống',
+            desc: 'Nhân viên & Khách hàng',
             icon: Globe,
         },
     ];
@@ -260,20 +250,10 @@ export default function NotificationManagementPage() {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            <span className="sm:hidden">Phát thông báo</span>
-                            <span className="hidden sm:inline">
-                                Quản lý & Phát thông báo nhân sự
-                            </span>
+                            Phát thông báo nội bộ
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                Gửi thông báo nội bộ tới nhân viên hoặc toàn hệ
-                                thống.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Phát thông báo tức thời tới toàn bộ nhân sự nhà
-                                hàng hoặc gửi riêng cho từng bộ phận / cá nhân
-                            </span>
+                            Gửi thông báo tức thời tới nhân sự nhà hàng, từng bộ phận hoặc toàn hệ thống.
                         </p>
                     </div>
                 </div>
@@ -307,12 +287,7 @@ export default function NotificationManagementPage() {
                     <div className="bg-card border border-border/80 shadow-xs rounded-2xl p-4 space-y-3 lg:bg-transparent lg:border-0 lg:shadow-none lg:rounded-none lg:p-0">
                         <div>
                             <label className="block text-sm font-bold text-foreground mb-2.5 lg:text-xs lg:uppercase lg:tracking-wider lg:text-muted-foreground lg:mb-2">
-                                <span className="lg:hidden">
-                                    1. Chọn đối tượng nhận
-                                </span>
-                                <span className="hidden lg:inline">
-                                    1. Chọn đối tượng nhận thông báo
-                                </span>
+                                1. Chọn đối tượng nhận thông báo
                             </label>
                             <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-2">
                                 {targetOptions.map((opt, idx) => {
@@ -357,20 +332,10 @@ export default function NotificationManagementPage() {
                                             </div>
                                             <div className="min-w-0 flex-1 w-full">
                                                 <div className="font-bold text-xs text-foreground leading-snug sm:truncate">
-                                                    <span className="sm:hidden">
-                                                        {opt.shortLabel}
-                                                    </span>
-                                                    <span className="hidden sm:inline">
-                                                        {opt.label}
-                                                    </span>
+                                                    {opt.label}
                                                 </div>
                                                 <div className="text-[11px] sm:text-[10px] text-muted-foreground leading-tight mt-0.5 sm:truncate">
-                                                    <span className="sm:hidden">
-                                                        {opt.shortDesc}
-                                                    </span>
-                                                    <span className="hidden sm:inline">
-                                                        {opt.desc}
-                                                    </span>
+                                                    {opt.desc}
                                                 </div>
                                             </div>
                                         </button>
@@ -475,10 +440,7 @@ export default function NotificationManagementPage() {
                                 size={14}
                                 className="text-primary shrink-0"
                             />
-                            <span className="lg:hidden">Mẫu soạn nhanh</span>
-                            <span className="hidden lg:inline">
-                                Mẫu thông báo gợi ý nhanh:
-                            </span>
+                            <span>Mẫu soạn nhanh</span>
                         </label>
                         <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide lg:flex-wrap lg:overflow-visible lg:pb-0 lg:gap-1.5">
                             {templates.map((t, idx) => (

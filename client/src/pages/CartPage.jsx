@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { pricewithDiscount } from '../utils/PriceWithDiscount';
@@ -27,6 +27,8 @@ import { useLanguage } from '../context/LanguageContext';
 
 const CartPage = () => {
     const { t, localize } = useLanguage();
+    const tRef = useRef(t);
+    tRef.current = t;
     const { cart } = useSelector((state) => state.cartItem);
     const [selectedItems, setSelectedItems] = useState([]);
     const navigate = useNavigate();
@@ -53,10 +55,10 @@ const CartPage = () => {
                 if (response.data.success) {
                     dispatch(handleAddItemCart(response.data.data));
                 } else {
-                    toast.error('Lỗi khi tải giỏ hàng');
+                    toast.error(tRef.current('cart.loadError'));
                 }
             } catch (error) {
-                toast.error('Lỗi khi tải giỏ hàng: ' + error.message);
+                toast.error(`${tRef.current('cart.loadError')}: ${error.message}`);
             }
         };
 
@@ -137,9 +139,9 @@ const CartPage = () => {
                 toast.error(response.data.message);
             }
         } catch (error) {
-            toast.error('Lỗi khi xóa sản phẩm: ' + error.message);
+            toast.error(`${t('cart.deleteError')}: ${error.message}`);
         }
-    }, [dispatch, fetchCartItem]);
+    }, [dispatch, fetchCartItem, t]);
 
     const handleRemoveSelectedItems = async () => {
         try {
@@ -156,7 +158,7 @@ const CartPage = () => {
             toast.success(t('cart.deletedSelectedToast'));
             setOpenConfirmBoxDelete(false);
         } catch (error) {
-            toast.error('Lỗi khi xóa sản phẩm: ' + error.message);
+            toast.error(`${t('cart.deleteError')}: ${error.message}`);
         }
     };
 
@@ -170,7 +172,7 @@ const CartPage = () => {
             navigate('/checkout', { state: { selectedItems } });
         } catch (error) {
             toast.error(
-                'Lỗi khi chuyển đến trang thanh toán: ' + error.message
+                `${t('storefrontExt.checkoutRedirectErr')}: ${error.message}`
             );
         } finally {
             setLoading(false);
@@ -186,6 +188,9 @@ const CartPage = () => {
                     type="checkbox"
                     checked={selectedItems.includes(row.original._id)}
                     onChange={() => toggleSelect(row.original._id)}
+                    aria-label={t('storefrontExt.selectDishAria', {
+                        name: localize(row.original.productId, 'name') || t('storefrontExt.defaultDish'),
+                    })}
                     className=""
                 />
             ),
@@ -303,8 +308,8 @@ const CartPage = () => {
             cell: ({ row }) => (
                 <button
                     onClick={() => handleRemoveItem(row.original._id)}
-                    title="Xóa món này"
-                    aria-label="Xóa món này"
+                    title={t('cart.removeAria')}
+                    aria-label={t('cart.removeAria')}
                     className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors cursor-pointer"
                 >
                     <IoClose size={17} />
@@ -376,7 +381,9 @@ const CartPage = () => {
                                             type="checkbox"
                                             checked={isChecked}
                                             onChange={() => toggleSelect(item._id)}
-                                            aria-label={`Chọn ${product?.name || 'món ăn'}`}
+                                            aria-label={t('storefrontExt.selectDishAria', {
+                                                name: localize(product, 'name') || t('storefrontExt.defaultDish'),
+                                            })}
                                             className="accent-primary w-4 h-4 mt-1 rounded cursor-pointer shrink-0"
                                         />
                                         <img
@@ -390,7 +397,7 @@ const CartPage = () => {
                                                 scrollToTop();
                                             }}
                                             src={product?.image?.[0] || ''}
-                                            alt={product?.name || ''}
+                                            alt={localize(product, 'name') || ''}
                                             className="w-16 h-16 shrink-0 object-cover rounded-xl border border-border/60 cursor-pointer"
                                             onError={(e) => {
                                                 e.target.src = '/placeholder-image.jpg';
@@ -404,16 +411,16 @@ const CartPage = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => handleRemoveItem(item._id)}
-                                                    title="Xóa món này"
-                                                    aria-label="Xóa món này"
+                                                    title={t('cart.removeAria')}
+                                                    aria-label={t('cart.removeAria')}
                                                     className="inline-flex items-center justify-center w-7 h-7 shrink-0 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors cursor-pointer"
                                                 >
                                                     <IoClose size={16} />
                                                 </button>
                                             </div>
-                                            {product?.unit && (
+                                            {localize(product, 'unit') && (
                                                 <p className="text-[11px] text-muted-foreground">
-                                                    {product.unit}
+                                                    {localize(product, 'unit')}
                                                 </p>
                                             )}
                                             {item.selectedOptions?.length > 0 && (
@@ -429,7 +436,7 @@ const CartPage = () => {
                                             )}
                                             {item.notes && (
                                                 <p className="text-xs text-muted-foreground italic break-words">
-                                                    Ghi chú: {item.notes}
+                                                    {t('cart.notePrefix')} {item.notes}
                                                 </p>
                                             )}
                                         </div>

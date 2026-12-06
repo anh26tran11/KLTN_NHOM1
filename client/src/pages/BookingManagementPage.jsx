@@ -447,19 +447,10 @@ const BookingManagementPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold text-foreground tracking-tight leading-tight">
-                            <span className="sm:hidden">Danh sách Đặt bàn</span>
-                            <span className="hidden sm:inline">
-                                Quản lý đặt bàn
-                            </span>
+                            Quản lý đặt bàn
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                Xác nhận lịch đặt bàn &amp; tiền cọc khách hàng.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Quản lý danh sách đặt bàn, trạng thái giữ chỗ và
-                                đặt cọc của khách hàng
-                            </span>
+                            Quản lý danh sách đặt bàn, trạng thái giữ chỗ và tiền cọc khách hàng.
                         </p>
                     </div>
                 </div>
@@ -674,7 +665,7 @@ const BookingManagementPage = () => {
                                                 className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs cursor-pointer"
                                             >
                                                 <Check className="w-3.5 h-3.5" />
-                                                <span>Duyệt</span>
+                                                <span>Xác nhận</span>
                                             </Button>
                                             <Button
                                                 type="button"

@@ -11,12 +11,14 @@ import { setOrder } from '../store/orderSlice';
 import { logout } from '../store/userSlice';
 import ConfirmBox from '../components/ConfirmBox';
 import { getSocket, destroySocket } from '../utils/socket';
+import { useLanguage } from '../context/LanguageContext';
 
 export const GlobalContext = createContext(null);
 
 export const useGlobalContext = () => useContext(GlobalContext);
 
 const GlobalProvider = ({ children }) => {
+    const { t } = useLanguage();
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const [totalPrice, setTotalPrice] = useState(0);
@@ -60,7 +62,7 @@ const GlobalProvider = ({ children }) => {
             setOpenLogoutConfirm(false);
 
             // 5. Hệ thống chuyển hướng người dùng an toàn về màn hình Đăng nhập (hoặc Trang chủ công khai) và hiển thị thông báo "Đăng xuất thành công"
-            toast.success('Đăng xuất thành công');
+            toast.success(t('userMenu.logoutSuccess'));
             navigate('/login', { replace: true });
             setTimeout(() => setIsLoggingOut(false), 300);
         }
@@ -82,11 +84,11 @@ const GlobalProvider = ({ children }) => {
             if (responseData.success) {
                 dispatch(handleAddItemCart(responseData.data));
             } else {
-                toast.error('Lỗi khi tải giỏ hàng');
+                toast.error(t('global.cartLoadError'));
             }
         } catch (error) {
             if (error?.response?.status !== 401) {
-                toast.error('Lỗi khi tải giỏ hàng: ' + error.message);
+                toast.error(t('global.cartLoadErrorDetail', { message: error.message }));
             }
         }
     };
@@ -182,7 +184,7 @@ const GlobalProvider = ({ children }) => {
             if (responseData.success) {
                 dispatch(setOrder(responseData.data)); // Dispatch action
             } else {
-                toast.error('Lỗi khi tải danh sách đơn hàng');
+                toast.error(t('global.orderLoadError'));
             }
         } catch (error) {
             if (error?.response?.status !== 401) {
@@ -227,8 +229,7 @@ const GlobalProvider = ({ children }) => {
             destroySocket();
 
             toast.error(
-                payload?.message ||
-                    'Tài khoản của bạn đã bị khóa hoặc tạm ngưng. Phiên đăng nhập đã bị hủy.'
+                payload?.message || t('global.accountRevoked')
             );
             navigate('/login', { replace: true });
             setTimeout(() => setIsLoggingOut(false), 400);
@@ -312,10 +313,10 @@ const GlobalProvider = ({ children }) => {
                     close={closeLogoutModal}
                     cancel={closeLogoutModal}
                     confirm={handleLogout}
-                    title="Xác nhận đăng xuất"
-                    message="Bạn có chắc chắn muốn đăng xuất không?"
-                    confirmText="Đăng xuất"
-                    cancelText="Hủy"
+                    title={t('userMenu.logoutConfirmTitle')}
+                    message={t('userMenu.logoutConfirmMessage')}
+                    confirmText={t('userMenu.logout')}
+                    cancelText={t('common.cancel')}
                     confirmVariant="destructive"
                 />
             )}

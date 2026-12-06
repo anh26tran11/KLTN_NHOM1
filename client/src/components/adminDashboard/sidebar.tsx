@@ -47,16 +47,17 @@ import {
     getDefaultWorkspaceByRole,
     isRestaurantStaff,
 } from '@/utils/routePermissions';
+import { useLanguage } from '@/context/LanguageContext';
 // TypeScript types for navigation
 interface NavigationItem {
-    name: string;
+    labelKey: string;
     href: string;
     icon: any;
     roles?: string[];
 }
 interface NavigationSection {
     key: string;
-    title: string;
+    titleKey: string;
     icon: any;
     roles: string[];
     items: NavigationItem[];
@@ -65,63 +66,63 @@ interface NavigationSection {
 const navigationSections: NavigationSection[] = [
     {
         key: 'products',
-        title: 'Quản lý Thực đơn',
+        titleKey: 'dashboardNav.sections.products',
         icon: Package,
         roles: ['MANAGER'],
         items: [
-            { name: 'Danh mục', href: '/dashboard/category', icon: Layers },
+            { labelKey: 'dashboardNav.items.category', href: '/dashboard/category', icon: Layers },
             {
-                name: 'Loại sản phẩm',
+                labelKey: 'dashboardNav.items.subCategory',
                 href: '/dashboard/sub-category',
                 icon: Layers,
             },
-            { name: 'Sản phẩm', href: '/dashboard/product', icon: Package },
+            { labelKey: 'dashboardNav.items.product', href: '/dashboard/product', icon: Package },
         ],
     },
     {
         key: 'restaurant',
-        title: 'Nhà hàng & Bếp',
+        titleKey: 'dashboardNav.sections.restaurant',
         icon: Utensils,
         roles: ['MANAGER', 'WAITER', 'CASHIER', 'CHEF'],
         items: [
             {
-                name: 'Bàn ăn',
+                labelKey: 'dashboardNav.items.table',
                 href: '/dashboard/table',
                 icon: Utensils,
                 roles: ['MANAGER'],
             },
             {
-                name: 'Đơn gọi món (POS)',
+                labelKey: 'dashboardNav.items.tableOrders',
                 href: '/dashboard/table-orders',
                 icon: FileText,
                 roles: ['MANAGER', 'WAITER', 'CASHIER'],
             },
             {
-                name: 'Màn hình Bếp (KDS)',
+                labelKey: 'dashboardNav.items.kitchen',
                 href: '/dashboard/kitchen',
                 icon: ChefHat,
                 roles: ['MANAGER', 'CHEF'],
             },
             {
-                name: 'Đặt bàn',
+                labelKey: 'dashboardNav.items.booking',
                 href: '/dashboard/booking',
                 icon: Calendar,
                 roles: ['MANAGER', 'WAITER', 'CASHIER'],
             },
             {
-                name: 'Hóa đơn',
+                labelKey: 'dashboardNav.items.bill',
                 href: '/dashboard/bill',
                 icon: FileText,
                 roles: ['MANAGER', 'WAITER', 'CASHIER'],
             },
             {
-                name: 'Đánh giá món ăn',
+                labelKey: 'dashboardNav.items.reviews',
                 href: '/dashboard/review-management',
                 icon: Star,
                 roles: ['MANAGER'],
             },
             {
-                name: 'Báo cáo',
+                labelKey: 'dashboardNav.items.report',
                 href: '/dashboard/report',
                 icon: BarChart2,
                 roles: ['MANAGER'],
@@ -130,22 +131,22 @@ const navigationSections: NavigationSection[] = [
     },
     {
         key: 'hr',
-        title: 'Nhân sự & Khách hàng',
+        titleKey: 'dashboardNav.sections.hr',
         icon: Users,
         roles: ['MANAGER'],
         items: [
             {
-                name: 'Tài khoản khách hàng',
+                labelKey: 'dashboardNav.items.userManagement',
                 href: '/dashboard/user-management',
                 icon: UserCheck,
             },
             {
-                name: 'Hồ sơ nhân viên',
+                labelKey: 'dashboardNav.items.employeeManagement',
                 href: '/dashboard/employee-management',
                 icon: Users,
             },
             {
-                name: 'Tạo thông báo',
+                labelKey: 'dashboardNav.items.notificationManagement',
                 href: '/dashboard/notification-management',
                 icon: Send,
             },
@@ -153,17 +154,17 @@ const navigationSections: NavigationSection[] = [
     },
     {
         key: 'reports',
-        title: 'Khuyến mãi & CSKH',
+        titleKey: 'dashboardNav.sections.marketing',
         icon: TicketPercent,
         roles: ['MANAGER'],
         items: [
             {
-                name: 'Mã giảm giá',
+                labelKey: 'dashboardNav.items.voucher',
                 href: '/dashboard/voucher',
                 icon: TicketPercent,
             },
             {
-                name: 'Tri thức Chatbot AI',
+                labelKey: 'dashboardNav.items.knowledge',
                 href: '/dashboard/knowledge',
                 icon: BookOpen,
             },
@@ -171,12 +172,12 @@ const navigationSections: NavigationSection[] = [
     },
     {
         key: 'employee',
-        title: 'Khu vực Nhân viên',
+        titleKey: 'dashboardNav.sections.employee',
         icon: Briefcase,
         roles: ['MANAGER', 'WAITER', 'CHEF', 'CASHIER'],
         items: [
             {
-                name: 'Thông báo',
+                labelKey: 'dashboardNav.items.notifications',
                 href: '/dashboard/notifications',
                 icon: Bell,
             },
@@ -184,27 +185,27 @@ const navigationSections: NavigationSection[] = [
     },
     {
         key: 'personal',
-        title: 'Cá nhân',
+        titleKey: 'dashboardNav.sections.personal',
         icon: Settings,
         roles: ['USER'],
         items: [
             {
-                name: 'Đơn món & Tiến độ món',
+                labelKey: 'dashboardNav.items.myOrders',
                 href: '/dashboard/my-orders',
                 icon: Clock,
             },
             {
-                name: 'Thông báo',
+                labelKey: 'dashboardNav.items.notifications',
                 href: '/dashboard/notifications',
                 icon: Bell,
             },
         ],
     },
 ];
-const bottomNavigation = [
-    { name: 'Tài khoản', href: '/dashboard/profile', icon: Settings },
+const bottomNavigation: NavigationItem[] = [
+    { labelKey: 'dashboardNav.items.profile', href: '/dashboard/profile', icon: Settings },
     {
-        name: 'Hỗ trợ khách hàng',
+        labelKey: 'dashboardNav.items.supportChat',
         href: '/dashboard/support-chat',
         icon: MessageSquare,
         roles: ['MANAGER'],
@@ -246,6 +247,9 @@ function SidebarNavItem({
     unreadCount,
     onNavigate,
 }: SidebarNavItemProps) {
+    const { t } = useLanguage();
+    const label = t(item.labelKey);
+
     return (
         <Tooltip delayDuration={0}>
             <TooltipTrigger asChild>
@@ -270,9 +274,9 @@ function SidebarNavItem({
                                 : 'ml-3 max-w-[180px] opacity-100 translate-x-0'
                         )}
                     >
-                        {item.name}
+                        {label}
                     </span>
-                    {item.name === 'Hỗ trợ khách hàng' && unreadCount > 0 && (
+                    {item.href === '/dashboard/support-chat' && unreadCount > 0 && (
                         <span
                             className={cn(
                                 'flex items-center justify-center rounded-full bg-red-500 font-bold text-white shrink-0 transition-all duration-200 motion-reduce:transition-none',
@@ -291,7 +295,7 @@ function SidebarNavItem({
                     side="right"
                     className="flex items-center gap-4"
                 >
-                    {item.name}
+                    {label}
                 </TooltipContent>
             )}
         </Tooltip>
@@ -319,6 +323,7 @@ function SidebarMenuSection({
     onToggle,
     onNavigate,
 }: SidebarMenuSectionProps) {
+    const { t } = useLanguage();
     const visibleItems = section.items.filter(
         (item) => !item.roles || item.roles.includes(userRole)
     );
@@ -327,13 +332,13 @@ function SidebarMenuSection({
     const sectionTitle =
         section.key === 'restaurant'
             ? userRole === 'CHEF'
-                ? 'Khu vực Bếp'
+                ? t('dashboardNav.sections.kitchenArea')
                 : userRole === 'WAITER'
-                  ? 'Nghiệp vụ Phục vụ'
+                  ? t('dashboardNav.sections.waiterOps')
                   : userRole === 'CASHIER'
-                    ? 'Nghiệp vụ Thu ngân'
-                    : section.title
-            : section.title;
+                    ? t('dashboardNav.sections.cashierOps')
+                    : t(section.titleKey)
+            : t(section.titleKey);
 
     const SectionIcon =
         section.key === 'restaurant' && userRole === 'CHEF'
@@ -423,6 +428,7 @@ export function Sidebar({
     isMobileOpen: propMobileOpen,
     setIsMobileOpen: propSetMobileOpen,
 }: SidebarProps = {}) {
+    const { t } = useLanguage();
     const { pathname } = useLocation();
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [localMobileOpen, setLocalMobileOpen] = useState(false);
@@ -578,7 +584,7 @@ export function Sidebar({
                                 size="icon"
                                 className="ml-auto h-8 w-8 lg:hidden shrink-0"
                                 onClick={closeMobile}
-                                aria-label="Đóng menu"
+                                aria-label={t('dashboardNav.closeMenu')}
                             >
                                 <X className="h-5 w-5" />
                             </Button>
@@ -587,7 +593,16 @@ export function Sidebar({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                title={isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+                                title={
+                                    isCollapsed
+                                        ? t('dashboardNav.expandSidebar')
+                                        : t('dashboardNav.collapseSidebar')
+                                }
+                                aria-label={
+                                    isCollapsed
+                                        ? t('dashboardNav.expandSidebar')
+                                        : t('dashboardNav.collapseSidebar')
+                                }
                                 className="ml-auto h-8 w-8 hidden lg:inline-flex items-center justify-center shrink-0"
                                 onClick={() => setIsCollapsed(!isCollapsed)}
                             >
@@ -599,8 +614,9 @@ export function Sidebar({
                                     )}
                                 />
                                 <span className="sr-only">
-                                    {isCollapsed ? 'Expand' : 'Collapse'}{' '}
-                                    Sidebar
+                                    {isCollapsed
+                                        ? t('dashboardNav.expandSidebar')
+                                        : t('dashboardNav.collapseSidebar')}
                                 </span>
                             </Button>
                         </div>
@@ -628,7 +644,7 @@ export function Sidebar({
                                 .filter((item) => !item.roles || item.roles.includes(user.role))
                                 .map((item) => (
                                     <SidebarNavItem
-                                        key={item.name}
+                                        key={item.href}
                                         item={item}
                                         pathname={pathname}
                                         collapsed={collapsed}

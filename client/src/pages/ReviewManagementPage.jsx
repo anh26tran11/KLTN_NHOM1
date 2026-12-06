@@ -190,21 +190,10 @@ export default function ReviewManagementPage() {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground truncate">
-                            <span className="sm:hidden">Đánh giá món ăn</span>
-                            <span className="hidden sm:inline">
-                                Quản lý & Phản hồi đánh giá
-                            </span>
+                            Quản lý đánh giá
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                Theo dõi phản hồi thực khách & trả lời công
-                                khai.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Theo dõi đánh giá thực khách kèm mã đơn hàng,
-                                kiểm soát nội dung hiển thị và gửi phản hồi công
-                                khai
-                            </span>
+                            Theo dõi đánh giá thực khách, kiểm soát hiển thị và phản hồi công khai.
                         </p>
                     </div>
                 </div>
@@ -236,10 +225,7 @@ export default function ReviewManagementPage() {
                             {totalReviews}
                         </div>
                         <div className="text-[11px] sm:text-xs font-medium sm:font-normal text-muted-foreground truncate">
-                            <span className="sm:hidden">Tổng số</span>
-                            <span className="hidden sm:inline">
-                                Tổng đánh giá từ đơn hàng
-                            </span>
+                            Tổng đánh giá
                         </div>
                     </div>
                 </div>
@@ -257,10 +243,7 @@ export default function ReviewManagementPage() {
                             />
                         </div>
                         <div className="text-[11px] sm:text-xs font-medium sm:font-normal text-muted-foreground truncate">
-                            <span className="sm:hidden">Trung bình</span>
-                            <span className="hidden sm:inline">
-                                Điểm hài lòng trung bình (/5)
-                            </span>
+                            Điểm trung bình
                         </div>
                     </div>
                 </div>
@@ -274,10 +257,7 @@ export default function ReviewManagementPage() {
                             {pendingReplies}
                         </div>
                         <div className="text-[11px] sm:text-xs font-medium sm:font-normal text-muted-foreground truncate">
-                            <span className="sm:hidden">Chờ trả lời</span>
-                            <span className="hidden sm:inline">
-                                Đánh giá đang chờ phản hồi
-                            </span>
+                            Chờ phản hồi
                         </div>
                     </div>
                 </div>
@@ -318,16 +298,8 @@ export default function ReviewManagementPage() {
                                 <SelectValue placeholder="Tất cả phản hồi" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem
-                                    value="ALL"
-                                    textValue="Tất cả phản hồi"
-                                >
-                                    <span className="sm:hidden">
-                                        Tất cả phản hồi
-                                    </span>
-                                    <span className="hidden sm:inline">
-                                        Trạng thái phản hồi (Tất cả)
-                                    </span>
+                                <SelectItem value="ALL">
+                                    Tất cả phản hồi
                                 </SelectItem>
                                 <SelectItem value="false">
                                     Chờ phản hồi ({pendingReplies})
@@ -348,16 +320,8 @@ export default function ReviewManagementPage() {
                                 <SelectValue placeholder="Hiển thị / Ẩn" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem
-                                    value="ALL"
-                                    textValue="Hiển thị / Ẩn"
-                                >
-                                    <span className="sm:hidden">
-                                        Hiển thị / Ẩn
-                                    </span>
-                                    <span className="hidden sm:inline">
-                                        Hiển thị / Ẩn (Tất cả)
-                                    </span>
+                                <SelectItem value="ALL">
+                                    Hiển thị / Ẩn
                                 </SelectItem>
                                 <SelectItem value="false">
                                     Đang hiển thị công khai
@@ -703,10 +667,7 @@ export default function ReviewManagementPage() {
                                                     size={14}
                                                     className="hidden sm:inline shrink-0"
                                                 />
-                                                <span className="sm:hidden">
-                                                    Phản hồi từ RestoHub
-                                                </span>
-                                                <span className="hidden sm:inline truncate">
+                                                <span className="truncate">
                                                     Phản hồi từ Nhà hàng (
                                                     {rev.reply.repliedBy
                                                         ?.name || 'Quản lý'}
@@ -755,22 +716,12 @@ export default function ReviewManagementPage() {
                                             {rev.isHidden ? (
                                                 <>
                                                     <Eye size={14} />
-                                                    <span className="sm:hidden">
-                                                        Hiện
-                                                    </span>
-                                                    <span className="hidden sm:inline">
-                                                        Bỏ ẩn đánh giá
-                                                    </span>
+                                                    <span>Hiện</span>
                                                 </>
                                             ) : (
                                                 <>
                                                     <EyeOff size={14} />
-                                                    <span className="sm:hidden">
-                                                        Ẩn
-                                                    </span>
-                                                    <span className="hidden sm:inline">
-                                                        Ẩn đánh giá vi phạm
-                                                    </span>
+                                                    <span>Ẩn</span>
                                                 </>
                                             )}
                                         </Button>
@@ -792,15 +743,10 @@ export default function ReviewManagementPage() {
                                             }`}
                                         >
                                             <Reply size={14} />
-                                            <span className="sm:hidden">
+                                            <span>
                                                 {hasReply
                                                     ? 'Sửa phản hồi'
                                                     : 'Phản hồi'}
-                                            </span>
-                                            <span className="hidden sm:inline">
-                                                {hasReply
-                                                    ? 'Chỉnh sửa phản hồi'
-                                                    : 'Phản hồi đánh giá này'}
                                             </span>
                                         </Button>
                                     </div>

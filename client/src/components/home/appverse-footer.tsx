@@ -273,7 +273,7 @@ export function AppverseFooter() {
                                             type="button"
                                             onClick={handlePrev}
                                             className="h-8 w-8 rounded-full border border-border/80 bg-card/80 hover:bg-orange-500 hover:text-white hover:border-orange-500 flex items-center justify-center text-foreground transition-colors cursor-pointer"
-                                            aria-label="Món đặc biệt trước"
+                                            aria-label={t('storefrontExt.prevFeaturedAria')}
                                         >
                                             <ChevronLeft className="h-4 w-4" />
                                         </button>
@@ -281,29 +281,32 @@ export function AppverseFooter() {
                                             type="button"
                                             onClick={handleNext}
                                             className="h-8 w-8 rounded-full border border-border/80 bg-card/80 hover:bg-orange-500 hover:text-white hover:border-orange-500 flex items-center justify-center text-foreground transition-colors cursor-pointer"
-                                            aria-label="Món đặc biệt tiếp theo"
+                                            aria-label={t('storefrontExt.nextFeaturedAria')}
                                         >
                                             <ChevronRight className="h-4 w-4" />
                                         </button>
                                     </div>
 
                                     <div className="flex items-center gap-1.5">
-                                        {products.map((item, idx) => (
+                                        {products.map((item, idx) => {
+                                            const itemTitle = localize(item, 'name');
+                                            return (
                                             <button
                                                 key={item._id}
                                                 type="button"
                                                 onClick={() =>
                                                     setActiveIndex(idx)
                                                 }
-                                                title={item.name}
-                                                aria-label={`Xem ${item.name}`}
+                                                title={itemTitle}
+                                                aria-label={t('storefrontExt.viewDishAria', { name: itemTitle })}
                                                 className={`h-2 rounded-full transition-all cursor-pointer ${
                                                     idx === activeIndex
                                                         ? 'w-6 bg-orange-500'
                                                         : 'w-2 bg-muted-foreground/35 hover:bg-muted-foreground/60'
                                                 }`}
                                             />
-                                        ))}
+                                            );
+                                        })}
                                     </div>
 
                                     <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">
@@ -326,7 +329,7 @@ export function AppverseFooter() {
                                 <img
                                     src={activeProduct.image?.[0]}
                                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                    alt={activeProduct.name}
+                                    alt={productTitle}
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/10" />
 

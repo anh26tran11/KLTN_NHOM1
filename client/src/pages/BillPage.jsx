@@ -476,23 +476,10 @@ const BillPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            <span className="sm:hidden">
-                                Hóa đơn &amp; Thanh toán
-                            </span>
-                            <span className="hidden sm:inline">
-                                Quản lý hóa đơn &amp; In Bill K80
-                            </span>
+                            Hóa đơn &amp; Thanh toán
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                Tra cứu hóa đơn đã thanh toán, in bill K80 và
-                                xuất Excel.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Tự động gộp các món chung phiên thanh toán, đối
-                                soát VietQR SePay, xuất bảng kê Excel và in
-                                phiếu nhiệt K80
-                            </span>
+                            Tra cứu hóa đơn đã thanh toán, đối soát VietQR SePay, in bill K80 và xuất Excel.
                         </p>
                     </div>
                 </div>
@@ -520,8 +507,7 @@ const BillPage = () => {
                         className="h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 rounded-xl shadow-xs cursor-pointer w-full sm:w-auto whitespace-nowrap disabled:opacity-50"
                     >
                         <FileSpreadsheet className="w-4 h-4" />
-                        <span className="sm:hidden">Xuất Excel</span>
-                        <span className="hidden sm:inline">Xuất Excel K80</span>
+                        <span>Xuất Excel</span>
                     </Button>
                 </div>
             </Card>

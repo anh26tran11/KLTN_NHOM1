@@ -174,21 +174,10 @@ export default function UserManagementPage() {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            <span className="sm:hidden">
-                                Tài khoản khách hàng
-                            </span>
-                            <span className="hidden sm:inline">
-                                Quản lý tài khoản khách hàng
-                            </span>
+                            Tài khoản khách hàng
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            <span className="sm:hidden">
-                                Tìm kiếm và kiểm soát khóa/mở khóa tài khoản.
-                            </span>
-                            <span className="hidden sm:inline">
-                                Xem danh sách, tìm kiếm và kiểm soát khóa/mở
-                                khóa tài khoản khách hàng trên hệ thống
-                            </span>
+                            Tìm kiếm và kiểm soát khóa/mở khóa tài khoản khách hàng trên hệ thống.
                         </p>
                     </div>
                 </div>

@@ -6,6 +6,7 @@ import { getSocket } from '../utils/socket';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import { useLanguage } from '../context/LanguageContext';
+import { translations } from '../i18n/translations';
 import LanguageToggle from './LanguageToggle';
 import {
     Bot,
@@ -45,12 +46,37 @@ const OCCASION_KEYS = [
 ];
 
 const BUDGET_PRESETS = [
-    { label: '300k', value: 300000 },
-    { label: '500k', value: 500000 },
-    { label: '800k', value: 800000 },
-    { label: '1.2tr', value: 1200000 },
-    { label: '2tr', value: 2000000 },
+    { labelKey: 'aiExt.budget300k', value: 300000 },
+    { labelKey: 'aiExt.budget500k', value: 500000 },
+    { labelKey: 'aiExt.budget800k', value: 800000 },
+    { labelKey: 'aiExt.budget1_2m', value: 1200000 },
+    { labelKey: 'aiExt.budget2m', value: 2000000 },
 ];
+
+const SYSTEM_MESSAGE_KEYS = [
+    'systemHandoffRequested',
+    'systemSwitchedToAi',
+    'systemManagerJoined',
+    'systemManagerReturnedAi',
+];
+
+function resolveSystemMessage(text, t) {
+    if (!text || typeof text !== 'string') return text;
+    const trimmed = text.trim();
+    const viAiExt = translations.vi?.aiExt;
+    if (viAiExt) {
+        const matched = SYSTEM_MESSAGE_KEYS.find((k) => viAiExt[k] === trimmed);
+        if (matched) return t(`aiExt.${matched}`);
+    }
+    return text;
+}
+
+function normalizeManagerName(name, fallback = 'RestoHub') {
+    if (!name || name === translations.vi?.ai?.managerTitle) {
+        return fallback;
+    }
+    return name;
+}
 
 const GUEST_PRESETS = [2, 4, 6, 8];
 
@@ -72,13 +98,16 @@ function formatChatText(text) {
         .replace(/\*/g, '');
 }
 
-function formatVndCompact(value, fallbackLabel = 'Liên hệ') {
+function formatVndCompact(value, fallbackLabel = '', lang = 'vi') {
     const num = Number(value || 0);
     if (!Number.isFinite(num) || num <= 0) return fallbackLabel;
+    if (lang === 'en') {
+        return `${Math.round(num).toLocaleString('en-US')} VND`;
+    }
     return `${Math.round(num).toLocaleString('vi-VN')}đ`;
 }
 
-function ChatBubble({ msg, onSelectProduct, t }) {
+function ChatBubble({ msg, onSelectProduct, t, language, localize }) {
     const isUser = msg.role === 'user' || msg.senderRole === 'customer';
     const isAdmin = msg.senderRole === 'admin';
     const isSystem = msg.senderRole === 'system';
@@ -91,13 +120,15 @@ function ChatBubble({ msg, onSelectProduct, t }) {
             ? msg.sources.filter((s) => s && s.type === 'action' && s.label && s.url)
             : [];
 
-    // 1. Tin nhắn hệ thống (System Message)
+    // 1. System Message
     if (isSystem) {
         return (
             <div className="flex justify-center my-3 px-2">
                 <div className="bg-amber-50/95 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200/90 dark:border-amber-800/80 text-xs px-3.5 py-2 rounded-2xl text-center shadow-xs flex items-center gap-2 max-w-[90%]">
                     <Clock size={14} className="text-amber-600 dark:text-amber-400 flex-shrink-0 animate-pulse" />
-                    <span className="leading-relaxed font-medium">{formatChatText(msg.text)}</span>
+                    <span className="leading-relaxed font-medium">
+                        {formatChatText(resolveSystemMessage(msg.text, t))}
+                    </span>
                 </div>
             </div>
         );
@@ -147,7 +178,7 @@ function ChatBubble({ msg, onSelectProduct, t }) {
                                 }`}
                             >
                                 {isAdmin
-                                    ? `${t('ai.managerTitle')} • ${msg.senderName || 'RestoHub'}`
+                                    ? `${t('ai.managerTitle')} • ${normalizeManagerName(msg.senderName, 'RestoHub')}`
                                     : t('ai.title')}
                             </span>
                         </div>
@@ -158,7 +189,13 @@ function ChatBubble({ msg, onSelectProduct, t }) {
                 {/* Product Cards trực quan từ dữ liệu live MongoDB */}
                 {productSources.length > 0 && (
                     <div className="w-full flex flex-col gap-1.5">
-                        {productSources.map((item) => (
+                        {productSources.map((item) => {
+                            const itemName = localize?.(item, 'name') || item.name;
+                            const itemCategory =
+                                typeof item.category === 'object' && item.category !== null
+                                    ? localize?.(item.category, 'name') || item.category.name
+                                    : item.category;
+                            return (
                             <button
                                 key={item.id || item.url}
                                 type="button"
@@ -168,7 +205,7 @@ function ChatBubble({ msg, onSelectProduct, t }) {
                                 {item.image ? (
                                     <img
                                         src={item.image}
-                                        alt={item.name}
+                                        alt={itemName}
                                         loading="lazy"
                                         className="w-12 h-12 rounded-lg object-cover shrink-0 bg-stone-100 dark:bg-slate-800 border border-stone-200/60 dark:border-slate-700/60"
                                     />
@@ -180,22 +217,22 @@ function ChatBubble({ msg, onSelectProduct, t }) {
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-1.5 min-w-0">
                                         <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-orange-600 dark:group-hover:text-amber-400 transition-colors">
-                                            {item.name}
+                                            {itemName}
                                         </p>
                                         {Number(item.quantity) > 1 && (
                                             <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-violet-500/15 text-violet-700 dark:text-violet-300">
-                                                x{item.quantity}
+                                                {t('ai.qtyBadge', { qty: item.quantity })}
                                             </span>
                                         )}
                                     </div>
                                     <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 mt-0.5">
                                         <span className="text-xs font-bold text-orange-600 dark:text-amber-400">
-                                            {formatVndCompact(item.finalPrice ?? item.price, t('common.contactPrice'))}
+                                            {formatVndCompact(item.finalPrice ?? item.price, t('common.contactPrice'), language)}
                                         </span>
                                         {item.discount > 0 && item.price > (item.finalPrice ?? item.price) && (
                                             <>
                                                 <span className="text-[10px] text-slate-400 line-through">
-                                                    {formatVndCompact(item.price, t('common.contactPrice'))}
+                                                    {formatVndCompact(item.price, t('common.contactPrice'), language)}
                                                 </span>
                                                 <span className="text-[10px] font-semibold px-1 py-0.2 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400">
                                                     -{item.discount}%
@@ -204,7 +241,7 @@ function ChatBubble({ msg, onSelectProduct, t }) {
                                         )}
                                     </div>
                                     <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                                        {item.category && <span className="truncate">{item.category}</span>}
+                                        {itemCategory && <span className="truncate">{itemCategory}</span>}
                                         {item.reviewCount > 0 && (
                                             <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-medium shrink-0">
                                                 <Star size={10} className="fill-amber-400 text-amber-400" />
@@ -218,7 +255,8 @@ function ChatBubble({ msg, onSelectProduct, t }) {
                                     className="shrink-0 text-slate-400 group-hover:text-orange-500 group-hover:translate-x-0.5 transition-all"
                                 />
                             </button>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
 
@@ -273,7 +311,7 @@ function TypingIndicator({ isManager = false, managerName = '', t }) {
                 <div className="flex items-center gap-2.5">
                     <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
                         {isManager
-                            ? t('ai.typingManager', { name: managerName || '' }).replace(/\s+/g, ' ').trim()
+                            ? t('ai.typingManager', { name: normalizeManagerName(managerName, '') }).replace(/\s+/g, ' ').trim()
                             : t('ai.typingAi')}
                     </span>
                     <div className="flex gap-1 items-center">
@@ -306,9 +344,11 @@ export default function AiChatBox() {
     const user = useSelector((state) => state.user);
     const location = useLocation();
     const navigate = useNavigate();
-    const { t, language } = useLanguage();
+    const { t, language, localize } = useLanguage();
     const languageRef = useRef(language);
     languageRef.current = language;
+    const tRef = useRef(t);
+    tRef.current = t;
 
     const quickSuggestions = Array.isArray(t('ai.quickSuggestions'))
         ? t('ai.quickSuggestions')
@@ -555,7 +595,7 @@ export default function AiChatBox() {
                     setModerationNotice({
                         message:
                             err.message ||
-                            'Không thể gửi tin nhắn vì chứa từ ngữ phản cảm hoặc vi phạm tiêu chuẩn cộng đồng.',
+                            tRef.current('aiExt.contentViolationFallback'),
                         maskedText: typeof err.maskedText === 'string' ? err.maskedText : '',
                     });
                     if (typeof err.maskedText === 'string' && err.maskedText) {
@@ -721,7 +761,7 @@ export default function AiChatBox() {
                     role: 'bot',
                     senderRole: 'ai',
                     isWelcome: true,
-                    text: t('ai.welcome'),
+                    text: tRef.current('ai.welcome'),
                 },
             ]);
             setChatMode('ai');
@@ -738,7 +778,7 @@ export default function AiChatBox() {
             return;
         }
 
-        connectAndJoin(user?.name || 'Khách vãng lai', currentUserId);
+        connectAndJoin(user?.name || tRef.current('aiExt.guestVisitor'), currentUserId);
     }, [isChatVisible, user?._id, user?.name, connectAndJoin, detachSocketListeners]);
 
     // Chuyển sang chat với Quản lý
@@ -769,14 +809,14 @@ export default function AiChatBox() {
         if (!text) return;
         setModerationNotice(null);
 
-        const senderName = user?.name || 'Khách';
+        const senderName = user?.name || t('aiExt.guestSender');
         const socket = socketRef.current || getSocket();
         socketRef.current = socket;
 
         if (!conversationIdRef.current || !isJoinedRef.current || !socket.connected) {
             pendingMessagesRef.current.push({ text, senderName, lang: languageRef.current });
             sessionActiveRef.current = true;
-            connectAndJoin(user?.name || 'Khách vãng lai', user?._id || null);
+            connectAndJoin(user?.name || t('aiExt.guestVisitor'), user?._id || null);
             setInput('');
             return;
         }
@@ -830,7 +870,7 @@ export default function AiChatBox() {
                     customNote: plannerNote.trim(),
                     conversationId: conversationIdRef.current || undefined,
                     clientToken: clientTokenRef.current || undefined,
-                    customerName: user?.name || 'Khách',
+                    customerName: user?.name || t('aiExt.guestSender'),
                     lang: languageRef.current,
                 },
             });
@@ -844,7 +884,7 @@ export default function AiChatBox() {
                         _id: `plan-u-${Date.now()}`,
                         role: 'user',
                         senderRole: 'customer',
-                        senderName: user?.name || 'Khách',
+                        senderName: user?.name || t('aiExt.guestSender'),
                         text: userSummary,
                         createdAt: nowIso,
                     },
@@ -992,8 +1032,8 @@ export default function AiChatBox() {
                                     <button
                                         type="button"
                                         onClick={handleBack}
-                                        aria-label="Quay lại trang trước"
-                                        title="Quay lại"
+                                        aria-label={t('aiExt.backPrevPageAria')}
+                                        title={t('ai.backAria')}
                                         className="w-9 h-9 -ml-1 rounded-full hover:bg-white/20 active:bg-white/25 flex items-center justify-center text-white transition cursor-pointer shrink-0 active:scale-95"
                                     >
                                         <ArrowLeft size={20} />
@@ -1009,7 +1049,7 @@ export default function AiChatBox() {
                                 <div className="min-w-0">
                                     <p className="text-white font-semibold text-xs sm:text-sm leading-tight truncate">
                                         {chatMode === 'manager'
-                                            ? `${t('ai.managerTitle')} ${managerName || 'RestoHub'}`
+                                            ? `${t('ai.managerTitle')} ${normalizeManagerName(managerName, 'RestoHub')}`
                                             : t('ai.headerTitleAi')}
                                     </p>
                                     <div className="flex items-center gap-1.5 mt-0.5">
@@ -1089,6 +1129,8 @@ export default function AiChatBox() {
                                         key={msg._id || i}
                                         msg={msg}
                                         t={t}
+                                        language={language}
+                                        localize={localize}
                                         onSelectProduct={(url) => {
                                             if (!isFullScreenRoute) setIsOpen(false);
                                             navigate(url);
@@ -1194,7 +1236,7 @@ export default function AiChatBox() {
                                                                 : 'bg-stone-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-stone-200 dark:border-slate-700'
                                                         }`}
                                                     >
-                                                        {b.label}
+                                                        {t(b.labelKey)}
                                                     </button>
                                                 ))}
                                             </div>
@@ -1323,7 +1365,7 @@ export default function AiChatBox() {
                                         type="button"
                                         onClick={() => scrollQuickPrompts('left')}
                                         disabled={!canScrollLeft}
-                                        aria-label="Scroll left"
+                                        aria-label={t('aiExt.scrollLeftAria')}
                                         className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all 
                                             ${
                                                 canScrollLeft
@@ -1365,7 +1407,7 @@ export default function AiChatBox() {
                                         type="button"
                                         onClick={() => scrollQuickPrompts('right')}
                                         disabled={!canScrollRight}
-                                        aria-label="Scroll right"
+                                        aria-label={t('aiExt.scrollRightAria')}
                                         className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all 
                                             ${
                                                 canScrollRight
@@ -1389,7 +1431,7 @@ export default function AiChatBox() {
                                         <p className="font-semibold leading-snug">{moderationNotice.message}</p>
                                         {moderationNotice.maskedText && (
                                             <p className="text-[11px] text-rose-600/90 dark:text-rose-300/90 break-words">
-                                                Nội dung đã ẩn từ vi phạm:{' '}
+                                                {t('aiExt.maskedContentLabel')}{' '}
                                                 <span className="font-mono font-semibold">{moderationNotice.maskedText}</span>
                                             </p>
                                         )}
@@ -1397,7 +1439,7 @@ export default function AiChatBox() {
                                     <button
                                         type="button"
                                         onClick={() => setModerationNotice(null)}
-                                        aria-label="Đóng thông báo"
+                                        aria-label={t('aiExt.dismissNoticeAria')}
                                         className="text-rose-500 hover:text-rose-700 dark:text-rose-300 p-0.5 cursor-pointer"
                                     >
                                         <X size={14} />
@@ -1436,7 +1478,7 @@ export default function AiChatBox() {
                                                 ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/30 scale-105 active:scale-95 cursor-pointer hover:brightness-105'
                                                 : 'bg-slate-200 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-50'
                                         }`}
-                                        title={isInputReady ? 'Gửi tin nhắn' : 'Nhập tin nhắn để gửi'}
+                                        title={isInputReady ? t('aiExt.sendTitle') : t('aiExt.enterToSendTitle')}
                                     >
                                         <Send size={15} />
                                     </button>
@@ -1445,8 +1487,8 @@ export default function AiChatBox() {
                                 <div className="flex items-center justify-between text-[10px] sm:text-[10.5px] leading-snug text-slate-400 dark:text-slate-500 mt-1.5 px-1">
                                     <span className="line-clamp-1">
                                         {chatMode === 'manager'
-                                            ? '👨‍💼 Đang kết nối trực tiếp với Quản lý'
-                                            : '🤖 Trợ lý AI Gemini & Kho tri thức RestoHub'}
+                                            ? t('aiExt.footerManager')
+                                            : t('aiExt.footerAi')}
                                     </span>
                                 </div>
                             </div>

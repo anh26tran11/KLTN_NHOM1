@@ -8,12 +8,14 @@ import {
 } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
 import GlareHover from '../GlareHover';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface LocationState {
     email?: string;
 }
 
 const RegistrationSuccessForm: FC = () => {
+    const { t } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
     const [email, setEmail] = useState<string>('');
@@ -23,10 +25,10 @@ const RegistrationSuccessForm: FC = () => {
         if (state?.email) {
             setEmail(state.email);
         } else {
-            toast.error('Không tìm thấy thông tin đăng ký');
+            toast.error(t('auth.registrationSuccess.notFoundError'));
             navigate('/register');
         }
-    }, [location.state, navigate]);
+    }, [location.state, navigate, t]);
 
     if (!email) {
         return null;
@@ -42,31 +44,29 @@ const RegistrationSuccessForm: FC = () => {
                         </div>
                     </div>
                     <h2 className="mt-6 pb-2 text-xl uppercase font-extrabold text-orange-700">
-                        Đăng ký thành công!
+                        {t('auth.registrationSuccess.title')}
                     </h2>
                     <div className="grid gap-4">
-                        <p className="flex items-center justify-center gap-2 opacity-90 text-orange-900">
+                        <p className="flex items-center justify-center gap-2 opacity-90 text-orange-900 dark:text-orange-300">
                             <FaEnvelope className="mb-0.5" />
-                            Vui lòng kiểm tra email của bạn
+                            {t('auth.registrationSuccess.checkEmail')}
                         </p>
                         <p>
-                            Chúng tôi đã gửi một liên kết xác nhận đến:
-                            <span className="block font-bold mt-1 text-orange-800">
+                            {t('auth.registrationSuccess.sentTo')}
+                            <span className="block font-bold mt-1 text-orange-800 dark:text-orange-400">
                                 {email}
                             </span>
                         </p>
                         <p>
-                            Vui lòng kiểm tra hộp thư đến và nhấp vào liên kết
-                            xác nhận để kích hoạt tài khoản của bạn.
+                            {t('auth.registrationSuccess.instructions')}
                         </p>
-                        <div className="py-5 px-2 bg-background/80 rounded-md text-xs text-orange-900">
-                            <p>Lưu ý:</p>
+                        <div className="py-5 px-2 bg-background/80 rounded-md text-xs text-orange-900 dark:text-orange-200">
+                            <p>{t('auth.registrationSuccess.noteTitle')}</p>
                             <ul className="mt-1 space-y-2 opacity-80">
                                 <li>
-                                    Kiểm tra thư mục thư rác/spam nếu bạn không
-                                    thấy email trong hộp thư đến
+                                    {t('auth.registrationSuccess.noteSpam')}
                                 </li>
-                                <li>Liên kết xác nhận sẽ hết hạn sau 24 giờ</li>
+                                <li>{t('auth.registrationSuccess.noteExpiry')}</li>
                             </ul>
                         </div>
                     </div>
@@ -74,17 +74,20 @@ const RegistrationSuccessForm: FC = () => {
                 <div className="mt-6 sm:text-sm text-xs">
                     <div className="text-center">
                         <p className="flex gap-1 items-center justify-center">
-                            Không nhận được email?
+                            {t('auth.registrationSuccess.noEmail')}
                             <button
-                                className="font-medium text-red-700 hover:opacity-80"
+                                type="button"
+                                className="font-medium text-red-700 dark:text-red-400 hover:opacity-80 cursor-pointer"
                                 onClick={() => {
                                     // TODO: Implement resend verification email
                                     alert(
-                                        'Chức năng gửi lại email xác nhận sẽ được triển khai sau'
+                                        t(
+                                            'auth.registrationSuccess.resendNotImplemented'
+                                        )
                                     );
                                 }}
                             >
-                                Gửi lại
+                                {t('auth.registrationSuccess.resend')}
                             </button>
                         </p>
                     </div>
@@ -103,7 +106,7 @@ const RegistrationSuccessForm: FC = () => {
                                     className="flex justify-center items-center gap-2 bg-foreground w-full h-12 font-bold"
                                 >
                                     <FaHome size={14} className="mb-0.5" />
-                                    Về trang chủ
+                                    {t('common.backHome')}
                                 </Link>
                             </GlareHover>
 
@@ -123,7 +126,7 @@ const RegistrationSuccessForm: FC = () => {
                                         size={14}
                                         className="mb-0.5"
                                     />
-                                    Đi đến đăng nhập
+                                    {t('auth.registrationSuccess.goToLogin')}
                                 </Link>
                             </GlareHover>
                         </div>

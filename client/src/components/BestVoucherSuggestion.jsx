@@ -1,6 +1,7 @@
 import React from 'react';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
 import toast from 'react-hot-toast';
+import { useLanguage } from '../context/LanguageContext';
 
 const BestVoucherSuggestion = ({
     bestVoucher,
@@ -8,6 +9,7 @@ const BestVoucherSuggestion = ({
     setSelectedVouchers,
     onDismiss,
 }) => {
+    const { t } = useLanguage();
     if (
         !bestVoucher?.bestCombination ||
         bestVoucher.bestCombination.totalSavings <= 0
@@ -40,7 +42,7 @@ const BestVoucherSuggestion = ({
 
         setSelectedVouchers(newVouchers);
         onDismiss();
-        toast.success('Đã áp dụng mã giảm giá tốt nhất!');
+        toast.success(t('bestVoucher.appliedToast'));
     };
 
     return (
@@ -69,18 +71,18 @@ const BestVoucherSuggestion = ({
                 {/* Content */}
                 <div className="flex-1">
                     <h3 className="text-foreground font-semibold text-sm mb-1 flex items-center gap-2">
-                        💡 Tiết kiệm tối đa!
+                        💡 {t('bestVoucher.title')}
                         <span className="text-[11px] font-medium text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full">
-                            Gợi ý
+                            {t('bestVoucher.badge')}
                         </span>
                     </h3>
 
                     <p className="text-xs text-muted-foreground mb-3">
-                        Dùng mã{' '}
+                        {t('bestVoucher.useCodePrefix')}{' '}
                         <span className="font-bold text-foreground bg-background/80 px-1.5 py-0.5 rounded border border-border/60">
                             {bestCombination.regular.code}
                         </span>{' '}
-                        để tiết kiệm{' '}
+                        {t('bestVoucher.toSaveMiddle')}{' '}
                         <span className="font-bold text-primary text-sm">
                             {DisplayPriceInVND(bestCombination.totalSavings)}
                         </span>
@@ -89,7 +91,7 @@ const BestVoucherSuggestion = ({
                     {/* Savings info */}
                     <div className="text-xs text-muted-foreground mb-3">
                         <div className="flex justify-between">
-                            <span>• Giảm giá đơn hàng:</span>
+                            <span>• {t('bestVoucher.orderDiscountLabel')}</span>
                             <span className="text-primary font-semibold">
                                 -
                                 {DisplayPriceInVND(
@@ -106,14 +108,14 @@ const BestVoucherSuggestion = ({
                             onClick={handleApply}
                             className="px-3.5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-semibold transition-all hover:scale-105 active:scale-95 shadow-xs whitespace-nowrap cursor-pointer"
                         >
-                            ⚡ Áp dụng ngay
+                            ⚡ {t('bestVoucher.applyNow')}
                         </button>
                         <button
                             type="button"
                             onClick={onDismiss}
                             className="px-3 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-xl text-xs font-medium transition-colors border border-border/60 whitespace-nowrap cursor-pointer"
                         >
-                            Bỏ qua
+                            {t('bestVoucher.dismiss')}
                         </button>
                     </div>
                 </div>

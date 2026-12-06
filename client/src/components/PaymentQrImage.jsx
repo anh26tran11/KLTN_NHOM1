@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { RefreshCw, AlertTriangle, Loader2 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 const QR_LOAD_TIMEOUT_MS = 12_000;
 
@@ -11,8 +12,10 @@ export default function PaymentQrImage({
     configLoading = false,
     configError = '',
     onRetryConfig = null,
-    emptyMessage = 'Không thể tạo mã QR thanh toán do thiếu cấu hình ngân hàng.',
+    emptyMessage,
 }) {
+    const { t } = useLanguage();
+    const resolvedEmptyMessage = emptyMessage || t('qr.defaultEmpty');
     const [retryCount, setRetryCount] = useState(0);
     const [imgStatus, setImgStatus] = useState(src ? 'loading' : 'idle');
     const imgRef = useRef(null);
@@ -58,7 +61,7 @@ export default function PaymentQrImage({
             >
                 <Loader2 className="w-7 h-7 animate-spin text-orange-500" />
                 <span className="text-xs text-zinc-600 font-medium">
-                    Đang tải cấu hình thanh toán...
+                    {t('qr.configLoading')}
                 </span>
             </div>
         );
@@ -72,7 +75,7 @@ export default function PaymentQrImage({
             >
                 <AlertTriangle className="w-7 h-7 text-amber-600 shrink-0" />
                 <p className="text-xs text-amber-900 font-medium leading-snug max-w-[230px]">
-                    {configError || emptyMessage}
+                    {configError || resolvedEmptyMessage}
                 </p>
                 {typeof onRetryConfig === 'function' && (
                     <button
@@ -81,7 +84,7 @@ export default function PaymentQrImage({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition cursor-pointer"
                     >
                         <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Thử lại</span>
+                        <span>{t('common.retry')}</span>
                     </button>
                 )}
             </div>
@@ -96,7 +99,7 @@ export default function PaymentQrImage({
             >
                 <AlertTriangle className="w-7 h-7 text-rose-600 shrink-0" />
                 <p className="text-xs text-rose-900 font-medium leading-snug max-w-[230px]">
-                    Không thể tải ảnh mã QR. Vui lòng thử tải lại hoặc chuyển khoản thủ công theo thông tin bên cạnh.
+                    {t('qr.loadError')}
                 </p>
                 <button
                     type="button"
@@ -104,7 +107,7 @@ export default function PaymentQrImage({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold transition cursor-pointer"
                 >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Thử tải lại QR</span>
+                    <span>{t('qr.retryQr')}</span>
                 </button>
             </div>
         );
@@ -115,7 +118,7 @@ export default function PaymentQrImage({
             {imgStatus === 'loading' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-white/90 rounded-lg z-10">
                     <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
-                    <span className="text-[11px] text-zinc-500">Đang tạo mã QR...</span>
+                    <span className="text-[11px] text-zinc-500">{t('qr.generating')}</span>
                 </div>
             )}
             <img
