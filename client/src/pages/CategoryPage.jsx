@@ -194,15 +194,21 @@ const CategoryPage = () => {
                 />
             </div>
 
-            <CardContent className="p-3.5 flex flex-col justify-between gap-3 flex-1">
+            <CardContent className="p-2.5 sm:p-3.5 flex flex-col justify-between gap-2.5 sm:gap-3 flex-1">
                 <h3
                     title={category.name}
-                    className="text-center font-semibold text-foreground text-sm sm:text-base line-clamp-2 min-h-[2.5rem] flex items-center justify-center"
+                    className="text-center font-semibold text-foreground text-sm sm:text-base line-clamp-2 min-h-[2.25rem] sm:min-h-[2.5rem] flex items-center justify-center"
                 >
                     {category.name}
                 </h3>
 
-                <div className="flex w-full items-center justify-center gap-2 pt-2 border-t border-border/50">
+                <div
+                    className={`grid w-full gap-1.5 sm:gap-2 pt-2 border-t border-border/50 ${
+                        isDeleted
+                            ? 'grid-cols-1 sm:grid-cols-2'
+                            : 'grid-cols-2'
+                    }`}
+                >
                     {!isDeleted ? (
                         <>
                             <Button
@@ -213,10 +219,10 @@ const CategoryPage = () => {
                                     setOpenEdit(true);
                                     setEditData(category);
                                 }}
-                                className="flex-1 h-9 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
+                                className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
                             >
-                                <Edit3 className="h-3.5 w-3.5" />
-                                Sửa
+                                <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                                <span>Sửa</span>
                             </Button>
                             <Button
                                 size="sm"
@@ -226,10 +232,10 @@ const CategoryPage = () => {
                                     setOpenConfirmBoxDelete(true);
                                     setDeleteCategory(category);
                                 }}
-                                className="flex-1 h-9 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                             >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Xóa
+                                <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                <span>Xóa</span>
                             </Button>
                         </>
                     ) : (
@@ -241,10 +247,11 @@ const CategoryPage = () => {
                                     e.stopPropagation();
                                     handleRestore(category);
                                 }}
-                                className="flex-1 h-9 rounded-xl text-xs font-medium border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+                                className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
                                 title="Khôi phục"
                             >
-                                <RotateCcw className="h-3.5 w-3.5" /> Khôi phục
+                                <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                                <span>Khôi phục</span>
                             </Button>
                             <Button
                                 size="sm"
@@ -254,10 +261,11 @@ const CategoryPage = () => {
                                     setOpenConfirmBoxHardDelete(true);
                                     setDeleteCategory(category);
                                 }}
-                                className="flex-1 h-9 rounded-xl text-xs font-medium shadow-xs cursor-pointer"
+                                className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium shadow-xs cursor-pointer"
                                 title="Xóa vĩnh viễn"
                             >
-                                <Trash2 className="h-3.5 w-3.5" /> Xóa hẳn
+                                <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                <span>Xóa hẳn</span>
                             </Button>
                         </>
                     )}
@@ -368,7 +376,7 @@ const CategoryPage = () => {
                             }
                         />
                     ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
                             {filteredData.map((category, index) =>
                                 renderCategoryCard(category, index, false)
                             )}
@@ -386,7 +394,7 @@ const CategoryPage = () => {
                             }
                         />
                     ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
                             {filteredData.map((category, index) =>
                                 renderCategoryCard(category, index, true)
                             )}

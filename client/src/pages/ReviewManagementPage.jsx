@@ -336,41 +336,43 @@ export default function ReviewManagementPage() {
 
                 {/* Row 2: Dedicated Star Rating Pills + Filtered Count */}
                 <div className="pt-2.5 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-semibold text-muted-foreground mr-1 inline-flex items-center gap-1 whitespace-nowrap">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5">
+                        <span className="text-xs font-semibold text-muted-foreground sm:mr-1 inline-flex items-center gap-1 whitespace-nowrap">
                             <Filter size={13} /> Lọc theo số sao:
                         </span>
-                        {['', '5', '4', '3', '2', '1'].map((star) => {
-                            const isActive = starFilter === star;
-                            return (
-                                <button
-                                    key={star || 'all'}
-                                    type="button"
-                                    onClick={() => setStarFilter(star)}
-                                    className={`inline-flex items-center gap-1 rounded-full text-xs h-8 px-3.5 font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                                        isActive
-                                            ? 'bg-primary text-primary-foreground shadow-xs'
-                                            : 'bg-background hover:bg-muted/60 text-muted-foreground hover:text-foreground border border-border/70'
-                                    }`}
-                                >
-                                    {star === '' ? (
-                                        'Tất cả'
-                                    ) : (
-                                        <>
-                                            <span>{star}</span>
-                                            <Star
-                                                size={11}
-                                                className={
-                                                    isActive
-                                                        ? 'fill-current'
-                                                        : 'fill-amber-400 text-amber-400'
-                                                }
-                                            />
-                                        </>
-                                    )}
-                                </button>
-                            );
-                        })}
+                        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
+                            {['', '5', '4', '3', '2', '1'].map((star) => {
+                                const isActive = starFilter === star;
+                                return (
+                                    <button
+                                        key={star || 'all'}
+                                        type="button"
+                                        onClick={() => setStarFilter(star)}
+                                        className={`inline-flex items-center justify-center gap-1 rounded-full text-xs h-8 px-3 sm:px-3.5 font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                                            isActive
+                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                : 'bg-background hover:bg-muted/60 text-muted-foreground hover:text-foreground border border-border/70'
+                                        }`}
+                                    >
+                                        {star === '' ? (
+                                            'Tất cả'
+                                        ) : (
+                                            <>
+                                                <span>{star}</span>
+                                                <Star
+                                                    size={11}
+                                                    className={
+                                                        isActive
+                                                            ? 'fill-current'
+                                                            : 'fill-amber-400 text-amber-400'
+                                                    }
+                                                />
+                                            </>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </div>
 
                     <span className="text-xs text-muted-foreground whitespace-nowrap">

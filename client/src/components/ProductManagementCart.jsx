@@ -70,7 +70,7 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                 )}
             </div>
 
-            <CardContent className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+            <CardContent className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 sm:gap-2.5">
                 <div className="space-y-1.5">
                     <h3
                         title={data?.name}
@@ -121,17 +121,17 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                     </p>
                 </div>
 
-                <div className="flex w-full items-center justify-center gap-2 pt-1">
+                <div className="grid grid-cols-2 w-full gap-1.5 sm:gap-2 pt-1">
                     <Button
                         size="sm"
                         variant="outline"
                         onClick={() => {
                             setOpenEdit(true);
                         }}
-                        className="flex-1 h-9 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
+                        className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
                     >
-                        <Edit3 className="h-3.5 w-3.5" />
-                        Sửa
+                        <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                        <span>Sửa</span>
                     </Button>
                     <Button
                         size="sm"
@@ -139,10 +139,10 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                         onClick={() => {
                             setOpenConfirmBoxDelete(true);
                         }}
-                        className="flex-1 h-9 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                        className="w-full h-8 sm:h-9 px-2 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                     >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Xóa
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>Xóa</span>
                     </Button>
                 </div>
                     </CardContent>

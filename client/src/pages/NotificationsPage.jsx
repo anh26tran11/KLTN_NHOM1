@@ -158,31 +158,31 @@ export default function NotificationsPage() {
         if (role === 'USER') {
             return [
                 { key: 'ALL', label: 'Tất cả' },
-                { key: 'ANNOUNCEMENT', label: 'Thông báo từ Nhà hàng', icon: Megaphone },
-                { key: 'PAYMENT', label: 'Đơn hàng & Hóa đơn', icon: CreditCard }
+                { key: 'ANNOUNCEMENT', label: 'Thông báo từ Nhà hàng', shortLabel: 'Nhà hàng', icon: Megaphone },
+                { key: 'PAYMENT', label: 'Đơn hàng & Hóa đơn', shortLabel: 'Đơn hàng', icon: CreditCard }
             ];
         }
         if (role === 'CHEF') {
             return [
                 { key: 'ALL', label: 'Tất cả' },
-                { key: 'KITCHEN', label: 'Món mới vào bếp', icon: ChefHat },
-                { key: 'ANNOUNCEMENT', label: 'Thông báo Quản lý', icon: Megaphone }
+                { key: 'KITCHEN', label: 'Món mới vào bếp', shortLabel: 'Món mới', icon: ChefHat },
+                { key: 'ANNOUNCEMENT', label: 'Thông báo Quản lý', shortLabel: 'Quản lý', icon: Megaphone }
             ];
         }
         if (['WAITER', 'CASHIER'].includes(role)) {
             return [
                 { key: 'ALL', label: 'Tất cả' },
-                { key: 'KITCHEN', label: 'Món ăn hoàn tất', icon: Utensils },
-                { key: 'PAYMENT', label: 'Hóa đơn & Thu tiền', icon: CreditCard },
-                { key: 'ANNOUNCEMENT', label: 'Thông báo Quản lý', icon: Megaphone }
+                { key: 'KITCHEN', label: 'Món ăn hoàn tất', shortLabel: 'Món xong', icon: Utensils },
+                { key: 'PAYMENT', label: 'Hóa đơn & Thu tiền', shortLabel: 'Hóa đơn', icon: CreditCard },
+                { key: 'ANNOUNCEMENT', label: 'Thông báo Quản lý', shortLabel: 'Quản lý', icon: Megaphone }
             ];
         }
         // ADMIN & MANAGER
         return [
             { key: 'ALL', label: 'Tất cả' },
-            { key: 'KITCHEN', label: 'Bếp & Món ăn', icon: ChefHat },
-            { key: 'ANNOUNCEMENT', label: 'Thông báo Quản lý', icon: Megaphone },
-            { key: 'PAYMENT', label: 'Thanh toán & Hóa đơn', icon: CreditCard }
+            { key: 'KITCHEN', label: 'Bếp & Món ăn', shortLabel: 'Bếp & Món', icon: ChefHat },
+            { key: 'ANNOUNCEMENT', label: 'Thông báo Quản lý', shortLabel: 'Quản lý', icon: Megaphone },
+            { key: 'PAYMENT', label: 'Thanh toán & Hóa đơn', shortLabel: 'Thanh toán', icon: CreditCard }
         ];
     };
 
@@ -273,20 +273,25 @@ export default function NotificationsPage() {
 
             {/* Filter Tabs strictly by role (CategoryPage toolbar standard) */}
             <div className="p-2.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center">
-                <div className="flex flex-wrap sm:inline-flex sm:flex-nowrap items-center gap-1 bg-muted p-1 rounded-xl border border-border/60 w-full sm:w-auto sm:max-w-full min-h-11">
+                <div
+                    className={`grid ${
+                        roleTabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'
+                    } sm:inline-flex sm:flex-nowrap items-center gap-1 bg-muted p-1 rounded-xl border border-border/60 w-full sm:w-auto sm:max-w-full min-h-11`}
+                >
                     {roleTabs.map((tab) => (
                         <button
                             key={tab.key}
                             type="button"
                             onClick={() => setFilter(tab.key)}
-                            className={`flex-1 sm:flex-initial shrink-0 h-9 px-2.5 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold border transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                            className={`h-9 px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-semibold border transition-all inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer min-w-0 ${
                                 filter === tab.key
                                     ? 'bg-card text-foreground border-border/70 shadow-xs'
                                     : 'border-transparent text-muted-foreground hover:text-foreground'
                             }`}
                         >
                             {tab.icon && <tab.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />}
-                            <span>{tab.label}</span>
+                            <span className="truncate sm:hidden">{tab.shortLabel || tab.label}</span>
+                            <span className="hidden sm:inline">{tab.label}</span>
                         </button>
                     ))}
                 </div>

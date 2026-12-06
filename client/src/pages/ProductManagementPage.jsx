@@ -335,7 +335,7 @@ const ProductManagementPage = () => {
                             type="button"
                             variant={showPriceFilter ? 'default' : 'outline'}
                             onClick={() => setShowPriceFilter((prev) => !prev)}
-                            className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0"
+                            className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0 w-full sm:w-auto justify-center"
                         >
                             <SlidersHorizontal className="h-4 w-4" />
                             Khoảng giá
@@ -346,7 +346,7 @@ const ProductManagementPage = () => {
                                 type="button"
                                 variant="outline"
                                 onClick={resetFilters}
-                                className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0"
+                                className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0 w-full sm:w-auto justify-center"
                             >
                                 <FilterX className="h-4 w-4" />
                                 Đặt lại
@@ -392,7 +392,7 @@ const ProductManagementPage = () => {
                 <NoData message="Không tìm thấy sản phẩm nào phù hợp" />
             ) : (
                 <div className="space-y-4">
-                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5 sm:gap-4">
+                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4">
                         {productData.map((product, index) => (
                             <ProductManagementCart
                                 key={product._id || index}

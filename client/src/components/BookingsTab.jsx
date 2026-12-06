@@ -266,36 +266,38 @@ const BookingsTab = () => {
             {/* Compact One-Line Period Filter Toolbar */}
             <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 space-y-3 shadow-xs">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-semibold text-muted-foreground mr-1 inline-flex items-center gap-1.5">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5">
+                        <span className="text-xs font-semibold text-muted-foreground sm:mr-1 inline-flex items-center gap-1.5 shrink-0">
                             <Calendar className="w-3.5 h-3.5" /> Kỳ thống kê:
                         </span>
-                        {periodPresets.map((preset) => {
-                            const active = dateRange === preset.key;
-                            return (
-                                <button
-                                    key={preset.key}
-                                    type="button"
-                                    onClick={() => setDateRange(preset.key)}
-                                    className={`h-9 px-3.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                                        active
-                                            ? 'bg-primary text-primary-foreground shadow-xs'
-                                            : 'bg-background hover:bg-muted/70 text-muted-foreground hover:text-foreground border border-border/70'
-                                    }`}
-                                >
-                                    {preset.label}
-                                </button>
-                            );
-                        })}
+                        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
+                            {periodPresets.map((preset) => {
+                                const active = dateRange === preset.key;
+                                return (
+                                    <button
+                                        key={preset.key}
+                                        type="button"
+                                        onClick={() => setDateRange(preset.key)}
+                                        className={`h-9 px-2 sm:px-3.5 rounded-xl text-[11px] sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap text-center ${
+                                            active
+                                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                                : 'bg-background hover:bg-muted/70 text-muted-foreground hover:text-foreground border border-border/70'
+                                        }`}
+                                    >
+                                        {preset.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
                         <Button
                             type="button"
                             variant="outline"
                             onClick={loadBookingReport}
                             disabled={loading}
-                            className="h-9 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer w-full sm:w-auto justify-center"
                         >
                             <RefreshCw
                                 className={`w-3.5 h-3.5 ${
@@ -309,7 +311,7 @@ const BookingsTab = () => {
                             variant="outline"
                             disabled={dateRange === '30days'}
                             onClick={resetFilters}
-                            className="h-9 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
+                            className="h-9 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer w-full sm:w-auto justify-center"
                         >
                             <FilterX className="w-3.5 h-3.5" />
                             <span>Đặt lại</span>

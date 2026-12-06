@@ -376,7 +376,7 @@ export default function KitchenPage() {
             </Card>
 
             {/* Interactive Metric Counters */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
                 <button
                     type="button"
                     onClick={() =>
@@ -384,28 +384,29 @@ export default function KitchenPage() {
                             statusFilter === 'pending' ? 'ALL' : 'pending'
                         )
                     }
-                    className={`text-left rounded-xl p-4 border transition-all cursor-pointer flex items-center gap-3.5 shadow-xs ${
+                    className={`text-left rounded-xl p-2.5 sm:p-4 border transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3.5 shadow-xs ${
                         statusFilter === 'pending'
                             ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500/30'
                             : 'bg-card border-border/80 hover:border-amber-500/50 hover:bg-amber-500/5'
                     }`}
                 >
-                    <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
-                        <Clock className="w-5 h-5" />
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                        <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xl sm:text-2xl font-bold text-amber-500 tracking-tight">
+                    <div className="min-w-0 flex-1 w-full">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-base sm:text-2xl font-bold text-amber-500 tracking-tight leading-tight">
                                 {pendingCount} món
                             </span>
                             {statusFilter === 'pending' && (
-                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500 text-white">
+                                <span className="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500 text-white">
                                     Đang lọc
                                 </span>
                             )}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                            Chờ chế biến (chưa bắt đầu nấu)
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
+                            <span className="sm:hidden">Chờ nấu</span>
+                            <span className="hidden sm:inline">Chờ chế biến (chưa bắt đầu nấu)</span>
                         </div>
                     </div>
                 </button>
@@ -417,28 +418,29 @@ export default function KitchenPage() {
                             statusFilter === 'cooking' ? 'ALL' : 'cooking'
                         )
                     }
-                    className={`text-left rounded-xl p-4 border transition-all cursor-pointer flex items-center gap-3.5 shadow-xs ${
+                    className={`text-left rounded-xl p-2.5 sm:p-4 border transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3.5 shadow-xs ${
                         statusFilter === 'cooking'
                             ? 'bg-orange-500/15 border-orange-500 ring-1 ring-orange-500/30'
                             : 'bg-card border-border/80 hover:border-orange-500/50 hover:bg-orange-500/5'
                     }`}
                 >
-                    <div className="p-2.5 rounded-xl bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
-                        <Flame className="w-5 h-5" />
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
+                        <Flame className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xl sm:text-2xl font-bold text-orange-500 tracking-tight">
+                    <div className="min-w-0 flex-1 w-full">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-base sm:text-2xl font-bold text-orange-500 tracking-tight leading-tight">
                                 {cookingCount} món
                             </span>
                             {statusFilter === 'cooking' && (
-                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-600 text-white">
+                                <span className="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-600 text-white">
                                     Đang lọc
                                 </span>
                             )}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                            Đang chế biến trực tiếp
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
+                            <span className="sm:hidden">Đang nấu</span>
+                            <span className="hidden sm:inline">Đang chế biến trực tiếp</span>
                         </div>
                     </div>
                 </button>
@@ -450,28 +452,29 @@ export default function KitchenPage() {
                             statusFilter === 'done' ? 'ALL' : 'done'
                         )
                     }
-                    className={`text-left rounded-xl p-4 border transition-all cursor-pointer flex items-center gap-3.5 shadow-xs ${
+                    className={`text-left rounded-xl p-2.5 sm:p-4 border transition-all cursor-pointer flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3.5 shadow-xs ${
                         statusFilter === 'done'
                             ? 'bg-emerald-500/15 border-emerald-500 ring-1 ring-emerald-500/30'
                             : 'bg-card border-border/80 hover:border-emerald-500/50 hover:bg-emerald-500/5'
                     }`}
                 >
-                    <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="w-5 h-5" />
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xl sm:text-2xl font-bold text-emerald-500 tracking-tight">
+                    <div className="min-w-0 flex-1 w-full">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-base sm:text-2xl font-bold text-emerald-500 tracking-tight leading-tight">
                                 {doneCount} món
                             </span>
                             {statusFilter === 'done' && (
-                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
+                                <span className="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
                                     Đang lọc
                                 </span>
                             )}
                         </div>
-                        <div className="text-xs text-muted-foreground truncate">
-                            Đã hoàn tất (chờ phục vụ bưng ra bàn)
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
+                            <span className="sm:hidden">Hoàn tất</span>
+                            <span className="hidden sm:inline">Đã hoàn tất (chờ phục vụ bưng ra bàn)</span>
                         </div>
                     </div>
                 </button>
@@ -480,7 +483,7 @@ export default function KitchenPage() {
             {/* Large Touch-Friendly Filter Bar */}
             <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 bg-card p-3 sm:p-3.5 rounded-xl border border-border/80 shadow-xs">
                 {/* Status Filter Buttons */}
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
                     {filterTabs.map((tab) => {
                         const isActive = statusFilter === tab.key;
                         const TabIcon = tab.icon;
@@ -489,16 +492,18 @@ export default function KitchenPage() {
                                 key={tab.key}
                                 type="button"
                                 onClick={() => setStatusFilter(tab.key)}
-                                className={`h-9 sm:h-10 px-3 rounded-xl text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                                className={`h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl text-xs sm:text-[13px] font-semibold inline-flex items-center justify-between sm:justify-start gap-1.5 border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                                     isActive
                                         ? tab.activeClass
                                         : 'bg-background hover:bg-muted/70 text-foreground/85 hover:text-foreground border-border/80'
                                 }`}
                             >
-                                <TabIcon className="size-3.5 shrink-0" />
-                                <span>{tab.label}</span>
+                                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                                    <TabIcon className="size-3.5 shrink-0" />
+                                    <span className="truncate">{tab.label}</span>
+                                </span>
                                 <span
-                                    className={`text-[11px] px-1.5 py-0.5 rounded-md font-bold min-w-[20px] text-center ${
+                                    className={`text-[11px] px-1.5 py-0.5 rounded-md font-bold min-w-[20px] text-center shrink-0 ${
                                         isActive
                                             ? tab.badgeActiveClass
                                             : 'bg-muted text-foreground'

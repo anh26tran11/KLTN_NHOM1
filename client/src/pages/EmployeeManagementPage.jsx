@@ -606,24 +606,26 @@ const EmployeeManagementPage = () => {
                 }}
                 className="w-full"
             >
-                <TabsList className="w-full sm:w-fit flex-wrap sm:flex-nowrap">
+                <TabsList className="w-full sm:w-fit grid grid-cols-3 sm:inline-flex h-auto gap-1 p-1">
                     <TabsTrigger
                         value="all"
-                        className="flex-1 sm:flex-initial text-xs sm:text-sm cursor-pointer"
+                        className="px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-sm cursor-pointer whitespace-nowrap justify-center"
                     >
                         Tất cả ({stats.total})
                     </TabsTrigger>
                     <TabsTrigger
                         value="working"
-                        className="flex-1 sm:flex-initial text-xs sm:text-sm cursor-pointer"
+                        className="px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-sm cursor-pointer whitespace-nowrap justify-center"
                     >
-                        Đang làm việc ({stats.active})
+                        <span className="sm:hidden">Đang làm ({stats.active})</span>
+                        <span className="hidden sm:inline">Đang làm việc ({stats.active})</span>
                     </TabsTrigger>
                     <TabsTrigger
                         value="inactive_group"
-                        className="flex-1 sm:flex-initial text-xs sm:text-sm cursor-pointer"
+                        className="px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-sm cursor-pointer whitespace-nowrap justify-center"
                     >
-                        Nghỉ việc / Tạm ngưng ({stats.resigned + stats.paused})
+                        <span className="sm:hidden">Đã nghỉ ({stats.resigned + stats.paused})</span>
+                        <span className="hidden sm:inline">Nghỉ việc / Tạm ngưng ({stats.resigned + stats.paused})</span>
                     </TabsTrigger>
                 </TabsList>
             </Tabs>

@@ -28,25 +28,27 @@ const ReportPage = () => {
             </Card>
 
             <Tabs defaultValue="orders" className="space-y-4 min-w-0">
-                <div className="p-2.5 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center overflow-hidden">
-                    <TabsList className="w-full sm:w-fit flex flex-wrap sm:flex-nowrap justify-start h-auto gap-1 p-1">
+                <div className="p-2 sm:p-4 bg-card rounded-xl border border-border/80 shadow-xs flex items-center overflow-hidden">
+                    <TabsList className="w-full sm:w-fit grid grid-cols-3 sm:inline-flex h-auto gap-1 p-1">
                         <TabsTrigger
                             value="orders"
-                            className="flex-1 sm:flex-initial gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 font-semibold cursor-pointer text-xs sm:text-sm whitespace-nowrap"
+                            className="gap-1 sm:gap-2 px-1.5 sm:px-3.5 py-2 sm:py-1.5 font-semibold cursor-pointer text-[11px] sm:text-sm whitespace-nowrap justify-center"
                         >
                             <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                            <span>Đơn hàng & Doanh thu</span>
+                            <span className="sm:hidden">Đơn hàng</span>
+                            <span className="hidden sm:inline">Đơn hàng & Doanh thu</span>
                         </TabsTrigger>
                         <TabsTrigger
                             value="bookings"
-                            className="flex-1 sm:flex-initial gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 font-semibold cursor-pointer text-xs sm:text-sm whitespace-nowrap"
+                            className="gap-1 sm:gap-2 px-1.5 sm:px-3.5 py-2 sm:py-1.5 font-semibold cursor-pointer text-[11px] sm:text-sm whitespace-nowrap justify-center"
                         >
                             <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                            <span>Lịch đặt bàn</span>
+                            <span className="sm:hidden">Đặt bàn</span>
+                            <span className="hidden sm:inline">Lịch đặt bàn</span>
                         </TabsTrigger>
                         <TabsTrigger
                             value="customers"
-                            className="flex-1 sm:flex-initial gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 font-semibold cursor-pointer text-xs sm:text-sm whitespace-nowrap"
+                            className="gap-1 sm:gap-2 px-1.5 sm:px-3.5 py-2 sm:py-1.5 font-semibold cursor-pointer text-[11px] sm:text-sm whitespace-nowrap justify-center"
                         >
                             <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                             <span>Khách hàng</span>

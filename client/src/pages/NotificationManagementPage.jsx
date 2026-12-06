@@ -266,7 +266,7 @@ export default function NotificationManagementPage() {
                         fetchHistory();
                     }}
                     disabled={loadingHistory}
-                    className="h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 cursor-pointer shrink-0"
+                    className="h-10 px-3.5 w-full sm:w-auto rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2 cursor-pointer shrink-0"
                 >
                     <RefreshCw
                         className={`w-3.5 h-3.5 ${loadingHistory ? 'animate-spin text-primary' : ''}`}
@@ -486,7 +486,7 @@ export default function NotificationManagementPage() {
                             <Button
                                 type="submit"
                                 disabled={submitting}
-                                className="h-10 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs sm:text-sm px-6 shadow-md shadow-orange-600/20 flex items-center gap-2 rounded-xl ml-auto cursor-pointer"
+                                className="h-10 w-full sm:w-auto justify-center bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs sm:text-sm px-6 shadow-md shadow-orange-600/20 flex items-center gap-2 rounded-xl sm:ml-auto cursor-pointer"
                             >
                                 <Send size={15} />
                                 {submitting

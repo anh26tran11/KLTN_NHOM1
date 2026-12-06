@@ -179,7 +179,7 @@ export default function UserManagementPage() {
                     variant="outline"
                     onClick={fetchUsers}
                     disabled={loading}
-                    className="h-10 px-3.5 flex items-center gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
+                    className="h-10 px-3.5 w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer"
                 >
                     <RefreshCw
                         className={`w-3.5 h-3.5 ${
@@ -191,58 +191,58 @@ export default function UserManagementPage() {
             </Card>
 
             {/* Quick Stats Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-                        <Users className="w-5 h-5" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
+                        <Users className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div>
-                        <div className="text-xl sm:text-2xl font-bold text-foreground">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-foreground leading-tight">
                             {stats.totalAll}
                         </div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Tổng khách hàng
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
-                        <UserCheck className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
+                        <UserCheck className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div>
-                        <div className="text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-blue-600 dark:text-blue-400 leading-tight">
                             {stats.totalVerified ?? 0}
                         </div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Đã xác thực Email
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        <CheckCircle className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div>
-                        <div className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 leading-tight">
                             {stats.totalActive}
                         </div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Hoạt động
                         </div>
                     </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-card border border-border/80 shadow-xs flex items-center gap-3.5">
-                    <div className="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
-                        <UserX className="w-5 h-5" />
+                <div className="p-3 sm:p-4 rounded-xl bg-card border border-border/80 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3.5">
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0">
+                        <UserX className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    <div>
-                        <div className="text-xl sm:text-2xl font-bold text-rose-600 dark:text-rose-400">
+                    <div className="min-w-0 w-full">
+                        <div className="text-lg sm:text-2xl font-bold text-rose-600 dark:text-rose-400 leading-tight">
                             {stats.totalSuspended}
                         </div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
                             Bị khóa
                         </div>
                     </div>
