@@ -117,7 +117,7 @@ export function Footer() {
                                     </div>
                                     <div className="flex items-center gap-2.5">
                                         <MapPin className="h-4 w-4 text-orange-600 dark:text-orange-400 shrink-0" />
-                                        <span>123 Duy Tân, TP. Đà Nẵng</span>
+                                        <span>{t('footer.address')}</span>
                                     </div>
                                 </div>
                             </div>

@@ -162,6 +162,7 @@ export const translations = {
             onlineBooking: 'Đặt Bàn Trực Tuyến',
             searchDishes: 'Tìm Kiếm Món Ăn',
             contact: 'Liên Hệ & Kết Nối',
+            address: '123 Duy Tân, TP. Đà Nẵng',
             bottomRight: 'Phục vụ tận tâm • Nguyên liệu tươi sạch mỗi ngày',
         },
         product: {
@@ -605,6 +606,7 @@ export const translations = {
             onlineBooking: 'Table Reservation',
             searchDishes: 'Search Menu',
             contact: 'Contact & Social',
+            address: '123 Duy Tan St., Da Nang City',
             bottomRight: 'Warm Hospitality • Fresh Ingredients Every Day',
         },
         product: {
