@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { FaCopy, FaTimesCircle, FaCheckCircle, FaSpinner, FaQrcode } from 'react-icons/fa';
+import { FaCopy, FaTimesCircle, FaCheckCircle, FaSpinner } from 'react-icons/fa';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import SummaryApi from '../common/SummaryApi';
 import Axios from '../utils/Axios';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
 import { getSocket } from '../utils/socket';
+import PaymentQrImage from '../components/PaymentQrImage';
 
 const CANCEL_TOKEN_STORAGE_PREFIX = 'restohub_booking_cancel_';
 
@@ -56,30 +57,58 @@ const SepayPaymentPage = () => {
     const [checking, setChecking] = useState(false);
     const [timeLeft, setTimeLeft] = useState(600); // 10 minutes (600 seconds)
     const [paymentSuccess, setPaymentSuccess] = useState(false);
+    const [detailsReloadCount, setDetailsReloadCount] = useState(0);
     
     const pollingIntervalRef = useRef(null);
+    const joinGraceTimerRef = useRef(null);
+    const statusAbortRef = useRef(null);
+    const socketSubscribedRef = useRef(false);
     const timerIntervalRef = useRef(null);
     const redirectTimeoutRef = useRef(null);
+    const isMountedRef = useRef(true);
+    const paidHandledRef = useRef(false);
+    const paymentDetailsRef = useRef(paymentDetails);
+    paymentDetailsRef.current = paymentDetails;
     const isCancelled = paymentDetails?.status === 'cancelled';
+
+    const stopPolling = useCallback(() => {
+        if (pollingIntervalRef.current) {
+            clearInterval(pollingIntervalRef.current);
+            pollingIntervalRef.current = null;
+        }
+    }, []);
 
     const triggerPaidSuccess = useCallback(
         (id, details) => {
-            clearInterval(pollingIntervalRef.current);
+            if (!isMountedRef.current || paidHandledRef.current) return;
+            paidHandledRef.current = true;
+            stopPolling();
+            clearTimeout(joinGraceTimerRef.current);
+            joinGraceTimerRef.current = null;
+            if (statusAbortRef.current) {
+                statusAbortRef.current.abort();
+                statusAbortRef.current = null;
+            }
             clearInterval(timerIntervalRef.current);
+            timerIntervalRef.current = null;
             clearStoredCancelToken(id);
             setPaymentSuccess(true);
             toast.success('Thanh toán thành công!');
 
             clearTimeout(redirectTimeoutRef.current);
             redirectTimeoutRef.current = setTimeout(() => {
-                navigate(buildSuccessPath(id, details));
+                if (isMountedRef.current) {
+                    navigate(buildSuccessPath(id, details));
+                }
             }, 2500);
         },
-        [navigate]
+        [navigate, stopPolling]
     );
 
     useEffect(() => {
+        isMountedRef.current = true;
         return () => {
+            isMountedRef.current = false;
             clearTimeout(redirectTimeoutRef.current);
         };
     }, []);
@@ -100,15 +129,21 @@ const SepayPaymentPage = () => {
     useEffect(() => {
         if (!paymentId) return;
 
+        let cancelled = false;
+        const controller = new AbortController();
+        paidHandledRef.current = false;
+
         const fetchPaymentDetails = async () => {
             setLoading(true);
             setLoadError('');
             try {
                 const response = await Axios({
                     url: `${SummaryApi.get_payment_details.url.replace(':paymentId', encodeURIComponent(paymentId))}`,
-                    method: SummaryApi.get_payment_details.method
+                    method: SummaryApi.get_payment_details.method,
+                    signal: controller.signal,
                 });
 
+                if (cancelled || !isMountedRef.current) return;
                 if (response.data.success && response.data.data) {
                     const details = response.data.data;
                     setPaymentDetails(details);
@@ -123,6 +158,15 @@ const SepayPaymentPage = () => {
                     toast.error(msg);
                 }
             } catch (error) {
+                if (
+                    cancelled ||
+                    !isMountedRef.current ||
+                    error?.code === 'ERR_CANCELED' ||
+                    error?.name === 'CanceledError' ||
+                    error?.name === 'AbortError'
+                ) {
+                    return;
+                }
                 console.error('Error fetching payment details:', error);
                 const msg =
                     error?.response?.data?.message ||
@@ -130,53 +174,103 @@ const SepayPaymentPage = () => {
                 setLoadError(msg);
                 toast.error(msg);
             } finally {
-                setLoading(false);
+                if (!cancelled && isMountedRef.current) {
+                    setLoading(false);
+                }
             }
         };
 
         fetchPaymentDetails();
-    }, [paymentId, triggerPaidSuccess]);
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, [paymentId, detailsReloadCount, triggerPaidSuccess]);
 
-    // Polling function for status check
+    // Polling function for status check (manual button & Socket-disconnected fallback)
     const checkPaymentStatus = useCallback(async (silent = true) => {
-        if (!paymentId || paymentSuccess || isCancelled) return;
+        if (!isMountedRef.current || !paymentId || paymentSuccess || isCancelled) return;
+
+        if (silent && statusAbortRef.current) {
+            statusAbortRef.current.abort();
+        }
+        const controller = silent ? new AbortController() : null;
+        if (controller) {
+            statusAbortRef.current = controller;
+        }
 
         try {
             if (!silent) setChecking(true);
             const response = await Axios({
                 url: `${SummaryApi.get_payment_status.url.replace(':paymentId', encodeURIComponent(paymentId))}`,
-                method: SummaryApi.get_payment_status.method
+                method: SummaryApi.get_payment_status.method,
+                ...(controller ? { signal: controller.signal } : {}),
             });
 
+            if (!isMountedRef.current) return;
             if (response.data.success && response.data.isPaid) {
-                triggerPaidSuccess(paymentId, paymentDetails);
+                triggerPaidSuccess(paymentId, paymentDetailsRef.current);
             } else if (response.data.success && response.data.status === 'cancelled') {
-                clearInterval(pollingIntervalRef.current);
+                stopPolling();
+                clearTimeout(joinGraceTimerRef.current);
+                joinGraceTimerRef.current = null;
                 clearInterval(timerIntervalRef.current);
+                timerIntervalRef.current = null;
                 clearStoredCancelToken(paymentId);
                 setPaymentDetails((prev) => (prev ? { ...prev, status: 'cancelled', qrCode: null } : prev));
             } else if (!silent) {
                 toast.error('Hệ thống chưa nhận được khoản thanh toán của bạn. Vui lòng thử lại sau vài giây.');
             }
         } catch (error) {
+            if (
+                !isMountedRef.current ||
+                error?.code === 'ERR_CANCELED' ||
+                error?.name === 'CanceledError' ||
+                error?.name === 'AbortError'
+            ) {
+                return;
+            }
             console.error('Error checking payment status:', error);
             if (!silent) {
                 toast.error(error?.response?.data?.message || 'Không kiểm tra được trạng thái thanh toán. Vui lòng thử lại.');
             }
         } finally {
-            if (!silent) setChecking(false);
+            if (controller && statusAbortRef.current === controller) {
+                statusAbortRef.current = null;
+            }
+            if (!silent && isMountedRef.current) setChecking(false);
         }
-    }, [paymentId, paymentSuccess, isCancelled, paymentDetails, triggerPaidSuccess]);
+    }, [paymentId, paymentSuccess, isCancelled, stopPolling, triggerPaidSuccess]);
 
-    // Realtime payment socket room (works for authenticated owner or anonymous guest with cancelToken)
+    // Realtime payment socket room with conditional fallback polling ONLY when disconnected or room join fails
+    const hasPaymentDetails = Boolean(paymentDetails);
     useEffect(() => {
-        if (!paymentId || loading || !paymentDetails || paymentSuccess || isCancelled) return;
+        if (!paymentId || loading || !hasPaymentDetails || paymentSuccess || isCancelled) return;
 
+        let active = true;
+        socketSubscribedRef.current = false;
         const socket = getSocket();
         if (!socket.connected) socket.connect();
 
         const normalizedCode = paymentId.toUpperCase();
+
+        const startFallbackPolling = () => {
+            if (!active || pollingIntervalRef.current) return;
+            pollingIntervalRef.current = setInterval(() => {
+                if (!active) {
+                    stopPolling();
+                    return;
+                }
+                if (socket.connected && socketSubscribedRef.current) {
+                    stopPolling();
+                    return;
+                }
+                checkPaymentStatus(true);
+            }, 5000);
+        };
+
         const joinPaymentRoom = () => {
+            if (!active) return;
             const cancelToken = readStoredCancelToken(paymentId, location.state?.cancelToken);
             socket.emit('payment:join', {
                 paymentCode: normalizedCode,
@@ -184,40 +278,78 @@ const SepayPaymentPage = () => {
             });
         };
 
+        const handlePaymentJoined = (data) => {
+            if (!active) return;
+            if (String(data?.paymentCode || '').toUpperCase() !== normalizedCode) return;
+            const wasPolling = Boolean(pollingIntervalRef.current);
+            socketSubscribedRef.current = true;
+            clearTimeout(joinGraceTimerRef.current);
+            joinGraceTimerRef.current = null;
+            stopPolling();
+            if (wasPolling) {
+                checkPaymentStatus(true);
+            }
+        };
+
+        const handleSocketFallback = () => {
+            socketSubscribedRef.current = false;
+            startFallbackPolling();
+        };
+
         const handleSocketPaid = (data) => {
+            if (!active) return;
             const eventCode = (data?.paymentIntentId || data?.paymentCode || data?.orderId || '').toUpperCase();
             if (eventCode === normalizedCode) {
-                triggerPaidSuccess(paymentId, paymentDetails);
+                active = false;
+                triggerPaidSuccess(paymentId, paymentDetailsRef.current);
             }
         };
 
         if (socket.connected) joinPaymentRoom();
+        joinGraceTimerRef.current = setTimeout(() => {
+            if (!socket.connected || !socketSubscribedRef.current) {
+                startFallbackPolling();
+            }
+        }, 2500);
+
         socket.on('connect', joinPaymentRoom);
+        socket.on('payment:joined', handlePaymentJoined);
+        socket.on('payment:error', handleSocketFallback);
+        socket.on('disconnect', handleSocketFallback);
+        socket.on('connect_error', handleSocketFallback);
         socket.on('booking:deposit_paid', handleSocketPaid);
         socket.on('order:paid', handleSocketPaid);
 
         return () => {
+            active = false;
+            socketSubscribedRef.current = false;
             socket.off('connect', joinPaymentRoom);
+            socket.off('payment:joined', handlePaymentJoined);
+            socket.off('payment:error', handleSocketFallback);
+            socket.off('disconnect', handleSocketFallback);
+            socket.off('connect_error', handleSocketFallback);
             socket.off('booking:deposit_paid', handleSocketPaid);
             socket.off('order:paid', handleSocketPaid);
+            stopPolling();
+            clearTimeout(joinGraceTimerRef.current);
+            joinGraceTimerRef.current = null;
+            if (statusAbortRef.current) {
+                statusAbortRef.current.abort();
+                statusAbortRef.current = null;
+            }
         };
-    }, [paymentId, loading, paymentDetails, paymentSuccess, isCancelled, location.state?.cancelToken, triggerPaidSuccess]);
+    }, [paymentId, loading, hasPaymentDetails, paymentSuccess, isCancelled, location.state?.cancelToken, checkPaymentStatus, stopPolling, triggerPaidSuccess]);
 
-    // Setup timer and polling intervals
+    // Countdown timer (independent from fallback polling)
     useEffect(() => {
-        if (!paymentId || loading || !paymentDetails || paymentSuccess || isCancelled) return;
+        if (!paymentId || loading || !hasPaymentDetails || paymentSuccess || isCancelled) return;
 
-        // Poll status every 3 seconds
-        pollingIntervalRef.current = setInterval(() => {
-            checkPaymentStatus(true);
-        }, 3000);
-
-        // Countdown timer
         timerIntervalRef.current = setInterval(() => {
             setTimeLeft((prev) => {
                 if (prev <= 1) {
-                    clearInterval(pollingIntervalRef.current);
+                    stopPolling();
                     clearInterval(timerIntervalRef.current);
+                    timerIntervalRef.current = null;
                     handleCancelPayment(true); // Auto cancel when time runs out
                     return 0;
                 }
@@ -226,11 +358,11 @@ const SepayPaymentPage = () => {
         }, 1000);
 
         return () => {
-            clearInterval(pollingIntervalRef.current);
             clearInterval(timerIntervalRef.current);
+            timerIntervalRef.current = null;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [paymentId, loading, paymentDetails, paymentSuccess, isCancelled, checkPaymentStatus]);
+    }, [paymentId, loading, hasPaymentDetails, paymentSuccess, isCancelled, stopPolling]);
 
     // Handle Copy Click
     const handleCopy = (text, label) => {
@@ -385,17 +517,14 @@ const SepayPaymentPage = () => {
                             <div className="relative group">
                                 <div className="absolute -inset-1 bg-gradient-to-r from-primary to-amber-500 rounded-2xl blur opacity-20 group-hover:opacity-40 transition duration-1000 group-hover:duration-200"></div>
                                 <div className="relative bg-white p-4 rounded-2xl shadow-xl border border-border">
-                                    <img
-                                        src={paymentDetails.qrCode}
+                                    <PaymentQrImage
+                                        src={paymentDetails.qrCode || ''}
                                         alt="VietQR Payment Code"
                                         className="w-64 h-64 mx-auto object-contain rounded-lg"
+                                        containerClassName="min-w-[256px] min-h-[256px]"
+                                        onRetryConfig={() => setDetailsReloadCount((c) => c + 1)}
+                                        emptyMessage="Không thể tạo mã QR lúc này. Bạn vẫn có thể chuyển khoản thủ công theo thông tin bên cạnh hoặc bấm Thử lại."
                                     />
-                                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/60 rounded-2xl pointer-events-none">
-                                        <div className="text-center text-white p-4">
-                                            <FaQrcode className="text-4xl mx-auto mb-2 text-primary" />
-                                            <p className="text-xs">Quét mã bằng ứng dụng ngân hàng để tự động điền thông tin</p>
-                                        </div>
-                                    </div>
                                 </div>
                             </div>
 

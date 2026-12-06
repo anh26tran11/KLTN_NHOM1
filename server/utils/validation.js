@@ -331,7 +331,8 @@ export const handleControllerError = (res, error, fallbackMessage = "Đã xảy 
     }
     if (
         error?.code === 112 ||
-        (typeof error?.hasErrorLabel === "function" && error.hasErrorLabel("TransientTransactionError"))
+        (typeof error?.hasErrorLabel === "function" && error.hasErrorLabel("TransientTransactionError")) ||
+        (Array.isArray(error?.errorLabels) && error.errorLabels.includes("TransientTransactionError"))
     ) {
         return res.status(409).json({
             message: "Giao dịch đang được xử lý đồng thời. Vui lòng kiểm tra lại trạng thái.",

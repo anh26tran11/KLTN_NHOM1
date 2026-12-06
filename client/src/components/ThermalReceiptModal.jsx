@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Printer, QrCode, CheckCircle2, Clock, Sparkles } from 'lucide-react';
@@ -10,6 +10,12 @@ import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import { getSocket } from '../utils/socket';
 import toast from 'react-hot-toast';
+import PaymentQrImage from './PaymentQrImage';
+import {
+    usePaymentConfig,
+    formatBankDisplayName,
+    buildVietQRUrl,
+} from '../utils/paymentConfig';
 
 export default function ThermalReceiptModal({ open, onClose, order, cashierName = 'Thu ngân', onPaymentSuccess }) {
     // Tính toán các khoản tiền (đồng bộ 0% VAT mặc định, trừ đủ Voucher & Cọc đặt bàn)
@@ -19,14 +25,6 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
     const taxableAmt = Math.max(0, subTotal - discount - depositAmt);
     const vatAmt = order?.vatAmt !== undefined ? order.vatAmt : 0;
     const totalWithVAT = order?.totalAmt !== undefined ? order.totalAmt : (taxableAmt + vatAmt);
-
-    // Thông tin thanh toán SePay từ ENV
-    const rawBank = (import.meta.env.VITE_SEPAY_BANK_NAME || 'TPB').trim();
-    // Chuẩn hóa mã VietQR: TP -> TPB để không bị lỗi 404
-    const vietQRBank = (rawBank.toUpperCase() === 'TP' || rawBank.toUpperCase() === 'TPBANK') ? 'TPB' : rawBank.toUpperCase();
-    const displayBankName = vietQRBank === 'TPB' ? 'TPBank' : vietQRBank;
-    const accountNumber = (import.meta.env.VITE_SEPAY_ACCOUNT_NUMBER || '00002429064').trim();
-    const accountName = (import.meta.env.VITE_SEPAY_ACCOUNT_NAME || 'TRAN TIEN ANH').trim();
 
     // Tên hiển thị mã đơn
     const displayOrderId = order?.orderId
@@ -64,32 +62,101 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
     };
 
     const memo = getSepayPaymentCode();
-    const qrUrl = memo
-        ? `https://img.vietqr.io/image/${vietQRBank}-${accountNumber}-compact2.jpg?amount=${Math.round(totalWithVAT)}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(accountName)}`
-        : '';
 
     // Trạng thái thanh toán tự động Realtime (all hooks strictly above early return)
     const [isPaid, setIsPaid] = useState(
         Boolean(order && (order.payment_status === 'Đã thanh toán' || order.status === 'paid'))
     );
+    const [isCancelled, setIsCancelled] = useState(
+        Boolean(order && (order.status === 'cancelled' || order.payment_status === 'Đã hủy' || order.payment_status === 'Hoàn tiền'))
+    );
     const [autoPaidSuccess, setAutoPaidSuccess] = useState(false);
     const [modalOpenTime, setModalOpenTime] = useState(() => new Date());
     const [confirmingCash, setConfirmingCash] = useState(false);
+    const pollIntervalRef = useRef(null);
+    const joinGraceTimerRef = useRef(null);
+    const statusAbortRef = useRef(null);
+    const socketSubscribedRef = useRef(false);
+    const paidHandledRef = useRef(false);
+    const cashConfirmInFlightRef = useRef(false);
+    const assignedMemoKeyRef = useRef(null);
+    const lastModalOrderKeyRef = useRef(null);
+    const onPaymentSuccessRef = useRef(onPaymentSuccess);
+    onPaymentSuccessRef.current = onPaymentSuccess;
+
+    const orderKey = order ? String(order._id || order.orderId || memo || '') : '';
+    const orderPaymentId = order?.paymentId || '';
+    const rawOrderIdsKey = Array.isArray(order?.rawOrders)
+        ? order.rawOrders.map((o) => o?._id).filter(Boolean).join(',')
+        : '';
+    const orderDocPaid = Boolean(order && (order.payment_status === 'Đã thanh toán' || order.status === 'paid'));
+    const orderDocCancelled = Boolean(
+        order && (order.status === 'cancelled' || order.payment_status === 'Đã hủy' || order.payment_status === 'Hoàn tiền')
+    );
+
+    // Lấy cấu hình ngân hàng từ Backend (không hardcode STK/chủ TK trên Frontend)
+    const {
+        config: paymentConfig,
+        loading: paymentConfigLoading,
+        error: paymentConfigError,
+        reload: reloadPaymentConfig,
+    } = usePaymentConfig({
+        enabled: Boolean(open && order && !isPaid && !isCancelled),
+        initialConfig: order,
+    });
+
+    const displayBankName = paymentConfig
+        ? formatBankDisplayName(paymentConfig.bankCode, paymentConfig.bankName)
+        : '';
+    const accountNumber = paymentConfig?.accountNumber || '';
+    const accountName = paymentConfig?.accountName || '';
+    const qrUrl = buildVietQRUrl(paymentConfig, totalWithVAT, memo);
 
     useEffect(() => {
-        setIsPaid(Boolean(order && (order.payment_status === 'Đã thanh toán' || order.status === 'paid')));
-        setAutoPaidSuccess(false);
-        if (open) {
-            setModalOpenTime(new Date());
+        const modalKey = `${open ? '1' : '0'}:${orderKey}`;
+        if (lastModalOrderKeyRef.current !== modalKey) {
+            lastModalOrderKeyRef.current = modalKey;
+            paidHandledRef.current = orderDocPaid;
+            cashConfirmInFlightRef.current = false;
+            assignedMemoKeyRef.current = null;
+            setIsPaid(orderDocPaid);
+            setIsCancelled(orderDocCancelled);
+            setAutoPaidSuccess(false);
+            if (open) {
+                setModalOpenTime(new Date());
+            }
+            return;
         }
-    }, [order, open]);
+        // Same open order refreshed from parent: only upgrade terminal flags monotonically
+        if (orderDocPaid) {
+            paidHandledRef.current = true;
+            setIsPaid(true);
+        }
+        if (orderDocCancelled) {
+            setIsCancelled(true);
+        }
+    }, [open, orderKey, orderDocPaid, orderDocCancelled]);
 
     // 1. Tự động lưu mã paymentId (RSH...) vào database cho cả OrderModel và TableOrderModel ngay khi mở bill
     useEffect(() => {
-        if (!open || !order || isPaid || !memo || order.paymentId === memo) return;
+        if (!open || !orderKey || isPaid || isCancelled || !memo || orderPaymentId === memo) return;
 
-        const rawOrders = order.rawOrders || [];
-        const orderIds = rawOrders.map(o => o._id).filter(Boolean);
+        const normalizedMemo = memo.trim().toUpperCase();
+        const assignKey = `${orderKey}:${normalizedMemo}`;
+        if (assignedMemoKeyRef.current === assignKey) return;
+        assignedMemoKeyRef.current = assignKey;
+
+        let cancelled = false;
+        const controller = new AbortController();
+        const orderIds = rawOrderIdsKey ? rawOrderIdsKey.split(',') : [];
+
+        const rejoinAfterAssign = () => {
+            if (cancelled) return;
+            const socket = getSocket();
+            if (socket.connected && !socketSubscribedRef.current) {
+                socket.emit('payment:join', { paymentCode: normalizedMemo });
+            }
+        };
 
         if (orderIds.length > 0) {
             Axios({
@@ -97,32 +164,74 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                 data: {
                     orderIds,
                     paymentCode: memo
-                }
-            }).catch(err => {
-                console.warn('Could not auto-assign SePay code to orders:', err.message);
-            });
-        } else if (order._id) {
+                },
+                signal: controller.signal
+            })
+                .then(rejoinAfterAssign)
+                .catch(err => {
+                    if (cancelled || err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError') return;
+                    if (assignedMemoKeyRef.current === assignKey) assignedMemoKeyRef.current = null;
+                    console.warn('Could not auto-assign SePay code to orders:', err.message);
+                });
+        } else if (order?._id) {
             Axios({
                 ...SummaryApi.assign_sepay_code,
                 data: {
                     tableOrderId: order._id,
                     paymentCode: memo
-                }
-            }).catch(err => {
-                console.warn('Could not auto-assign SePay code to tableOrder:', err.message);
-            });
+                },
+                signal: controller.signal
+            })
+                .then(rejoinAfterAssign)
+                .catch(err => {
+                    if (cancelled || err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError') return;
+                    if (assignedMemoKeyRef.current === assignKey) assignedMemoKeyRef.current = null;
+                    console.warn('Could not auto-assign SePay code to tableOrder:', err.message);
+                });
         }
-    }, [open, order, memo, isPaid]);
 
-    // 2. Lắng nghe Socket.IO Realtime & Polling tự động xác nhận thanh toán khi khách quét mã
+        return () => {
+            cancelled = true;
+            controller.abort();
+        };
+    }, [open, orderKey, orderPaymentId, rawOrderIdsKey, memo, isPaid, isCancelled, order?._id]);
+
+    // 2. Ưu tiên Socket.IO Realtime; chỉ bật polling dự phòng (5s) khi Socket disconnected hoặc chưa vào room payment
     useEffect(() => {
-        if (!open || !order || !memo || isPaid) return;
+        if (!open || !orderKey || !memo || isPaid || isCancelled) return;
 
-        // Kết nối Socket realtime
-        const socket = getSocket();
-        if (!socket.connected) socket.connect();
+        let active = true;
+        const normalizedMemo = memo.trim().toUpperCase();
+        socketSubscribedRef.current = false;
+
+        const stopPolling = () => {
+            if (pollIntervalRef.current) {
+                clearInterval(pollIntervalRef.current);
+                pollIntervalRef.current = null;
+            }
+        };
+
+        const clearGraceTimer = () => {
+            if (joinGraceTimerRef.current) {
+                clearTimeout(joinGraceTimerRef.current);
+                joinGraceTimerRef.current = null;
+            }
+        };
+
+        const abortPendingStatusRequest = () => {
+            if (statusAbortRef.current) {
+                statusAbortRef.current.abort();
+                statusAbortRef.current = null;
+            }
+        };
 
         const triggerPaymentSuccess = () => {
+            if (!active || paidHandledRef.current) return;
+            paidHandledRef.current = true;
+            active = false;
+            stopPolling();
+            clearGraceTimer();
+            abortPendingStatusRequest();
             setIsPaid(true);
             setAutoPaidSuccess(true);
             toast.success(`🎉 Ting ting! Đơn ${displayOrderId} đã tự động xác nhận thanh toán thành công qua SePay!`, {
@@ -130,60 +239,132 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                 icon: '💰'
             });
 
-            // Nếu đây là TableOrder đang phục vụ, tự động cập nhật kết thúc và giải phóng bàn
-            if (order._id && (order.tableNumber || !order.rawOrders)) {
-                Axios({
-                    ...SummaryApi.confirm_table_payment,
-                    data: {
-                        orderId: order._id,
-                        paymentMethod: 'qr'
-                    }
-                }).catch(err => console.warn('Silent confirm table order payment:', err.message));
-            }
+            // Backend (handleSePayWebhook) is the single source of truth for SePay confirmation & table release;
+            // never issue a redundant client confirm_table_payment request here.
+            onPaymentSuccessRef.current && onPaymentSuccessRef.current();
+        };
 
-            onPaymentSuccess && onPaymentSuccess();
+        const pollPaymentStatusOnce = async () => {
+            if (!active) return;
+            abortPendingStatusRequest();
+            const controller = new AbortController();
+            statusAbortRef.current = controller;
+            try {
+                const res = await Axios({
+                    url: `${SummaryApi.get_payment_status.url.replace(':paymentId', encodeURIComponent(memo))}`,
+                    method: SummaryApi.get_payment_status.method,
+                    signal: controller.signal
+                });
+
+                if (!active) return;
+                if (res.data?.success && res.data?.isPaid) {
+                    triggerPaymentSuccess();
+                } else if (res.data?.success && res.data?.status === 'cancelled') {
+                    active = false;
+                    stopPolling();
+                    clearGraceTimer();
+                    setIsCancelled(true);
+                }
+            } catch {
+                // polling silent error (including AbortError)
+            } finally {
+                if (statusAbortRef.current === controller) {
+                    statusAbortRef.current = null;
+                }
+            }
+        };
+
+        const startFallbackPolling = () => {
+            if (!active || pollIntervalRef.current) return;
+            pollIntervalRef.current = setInterval(() => {
+                if (!active) {
+                    stopPolling();
+                    return;
+                }
+                if (socket.connected && socketSubscribedRef.current) {
+                    stopPolling();
+                    return;
+                }
+                pollPaymentStatusOnce();
+            }, 5000);
+        };
+
+        const socket = getSocket();
+        if (!socket.connected) socket.connect();
+
+        const joinPaymentRoom = () => {
+            if (!active) return;
+            socket.emit('payment:join', { paymentCode: normalizedMemo });
+        };
+
+        const handlePaymentJoined = (data) => {
+            if (!active) return;
+            if (String(data?.paymentCode || '').toUpperCase() !== normalizedMemo) return;
+            const wasPolling = Boolean(pollIntervalRef.current);
+            socketSubscribedRef.current = true;
+            clearGraceTimer();
+            stopPolling();
+            if (wasPolling) {
+                pollPaymentStatusOnce();
+            }
+        };
+
+        const handleSocketFallback = () => {
+            socketSubscribedRef.current = false;
+            startFallbackPolling();
         };
 
         const handleOrderPaid = (data) => {
+            const eventCode = String(data?.paymentCode || data?.orderId || '').toUpperCase();
             if (
+                eventCode === normalizedMemo ||
                 data?.paymentCode === memo ||
                 data?.orderId === memo ||
-                data?.orderId === order.orderId ||
+                (order?.orderId && data?.orderId === order.orderId) ||
                 data?.orderId === displayOrderId
             ) {
                 triggerPaymentSuccess();
             }
         };
 
-        socket.on('order:paid', handleOrderPaid);
-
-        // Polling dự phòng mỗi 2.5 giây kiểm tra trạng thái từ SePay Webhook
-        const interval = setInterval(async () => {
-            try {
-                const res = await Axios({
-                    url: `${SummaryApi.get_payment_status.url.replace(':paymentId', memo)}`,
-                    method: SummaryApi.get_payment_status.method
-                });
-
-                if (res.data.success && res.data.isPaid) {
-                    triggerPaymentSuccess();
-                    clearInterval(interval);
-                }
-            } catch {
-                // polling silent error
+        if (socket.connected) {
+            joinPaymentRoom();
+        }
+        // Chỉ bật polling dự phòng nếu sau 2.5s Socket vẫn chưa vào được room payment
+        joinGraceTimerRef.current = setTimeout(() => {
+            if (!socket.connected || !socketSubscribedRef.current) {
+                startFallbackPolling();
             }
         }, 2500);
 
+        socket.on('connect', joinPaymentRoom);
+        socket.on('payment:joined', handlePaymentJoined);
+        socket.on('payment:error', handleSocketFallback);
+        socket.on('disconnect', handleSocketFallback);
+        socket.on('connect_error', handleSocketFallback);
+        socket.on('order:paid', handleOrderPaid);
+
         return () => {
+            active = false;
+            socketSubscribedRef.current = false;
+            socket.off('connect', joinPaymentRoom);
+            socket.off('payment:joined', handlePaymentJoined);
+            socket.off('payment:error', handleSocketFallback);
+            socket.off('disconnect', handleSocketFallback);
+            socket.off('connect_error', handleSocketFallback);
             socket.off('order:paid', handleOrderPaid);
-            clearInterval(interval);
+            stopPolling();
+            clearGraceTimer();
+            abortPendingStatusRequest();
         };
-    }, [open, memo, isPaid, order, displayOrderId, onPaymentSuccess]);
+    }, [open, orderKey, memo, isPaid, isCancelled, order?.orderId, displayOrderId]);
 
     if (!order) return null;
 
     // Thu tiền mặt tại bàn / quầy
     const handleConfirmCashPayment = async () => {
+        if (cashConfirmInFlightRef.current || paidHandledRef.current || isPaid || isCancelled) return;
+        cashConfirmInFlightRef.current = true;
         try {
             setConfirmingCash(true);
             if (order._id && (order.tableNumber || !order.rawOrders)) {
@@ -204,14 +385,27 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                     }
                 });
             }
+            paidHandledRef.current = true;
+            if (pollIntervalRef.current) {
+                clearInterval(pollIntervalRef.current);
+                pollIntervalRef.current = null;
+            }
+            if (statusAbortRef.current) {
+                statusAbortRef.current.abort();
+                statusAbortRef.current = null;
+            }
             setIsPaid(true);
             setAutoPaidSuccess(true);
             toast.success(`Đã xác nhận thu tiền mặt thành công cho ${displayOrderId}!`);
-            onPaymentSuccess && onPaymentSuccess();
+            onPaymentSuccessRef.current && onPaymentSuccessRef.current();
         } catch (err) {
             console.error('Error confirming cash payment:', err);
             toast.error(err.response?.data?.message || 'Lỗi khi xác nhận thanh toán tiền mặt');
+            if (err.response?.status === 409) {
+                onPaymentSuccessRef.current && onPaymentSuccessRef.current();
+            }
         } finally {
+            cashConfirmInFlightRef.current = false;
             setConfirmingCash(false);
         }
     };
@@ -239,6 +433,13 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
 
     // Hàm gọi in bill nhiệt K80
     const handlePrintThermal = () => {
+        const escHtml = (v) =>
+            String(v ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+
         const printWindow = window.open('', '_blank', 'width=450,height=700');
         if (!printWindow) {
             alert('Trình duyệt đã chặn popup. Vui lòng cho phép popup để in hóa đơn.');
@@ -398,19 +599,28 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                     <span>${isPaid ? 'Chuyển khoản SePay' : 'Quét VietQR SePay bên dưới'}</span>
                 </div>
 
-                ${!isPaid ? `
+                ${!isPaid ? (qrUrl && paymentConfig ? `
                 <div class="qr-section">
                     <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px;">
                         QUÉT MÃ VIETQR ĐỂ THANH TOÁN
                     </div>
                     <img class="qr-img" src="${qrUrl}" alt="VietQR SePay" />
                     <div style="font-size: 10px; color: #333;">
-                        STK: <strong>${accountNumber}</strong> (${displayBankName})<br>
-                        CTK: <strong>${accountName}</strong><br>
-                        Nội dung: <strong>${memo}</strong>${vatAmt > 0 ? '<br>(Đã tự động tính gồm 10% VAT)' : ''}
+                        STK: <strong>${escHtml(accountNumber)}</strong> (${escHtml(displayBankName)})<br>
+                        CTK: <strong>${escHtml(accountName)}</strong><br>
+                        Nội dung: <strong>${escHtml(memo)}</strong>${vatAmt > 0 ? '<br>(Đã tự động tính gồm 10% VAT)' : ''}
                     </div>
                 </div>
                 ` : `
+                <div class="qr-section">
+                    <div style="font-size: 10.5px; font-weight: bold; color: #b45309;">
+                        Chưa cấu hình tài khoản VietQR. Vui lòng thanh toán trực tiếp tại quầy.
+                    </div>
+                    <div style="font-size: 10px; color: #333; margin-top: 3px;">
+                        Mã đơn: <strong>${escHtml(memo)}</strong>
+                    </div>
+                </div>
+                `) : `
                 <div style="margin-top: 10px; padding: 6px; border: 1px solid #22c55e; border-radius: 4px; text-align: center; color: #15803d; font-weight: bold;">
                     ✓ ĐÃ NHẬN ĐỦ TIỀN QUA SEPAY<br>
                     <span style="font-size: 10px; font-weight: normal;">Đơn hàng đã tự động kết thúc thành công</span>
@@ -628,15 +838,28 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                                     <QrCode className="text-orange-600" /> QUÉT MÃ VIETQR SEPAY
                                 </div>
                                 <div className="p-1.5 bg-white border border-zinc-300 rounded-lg shadow-xs my-1">
-                                    <img
+                                    <PaymentQrImage
                                         src={qrUrl}
                                         alt="VietQR SePay"
                                         className="w-36 h-36 object-contain"
+                                        containerClassName="min-w-[144px] min-h-[144px]"
+                                        configLoading={paymentConfigLoading}
+                                        configError={paymentConfigError}
+                                        onRetryConfig={reloadPaymentConfig}
+                                        emptyMessage={
+                                            totalWithVAT <= 0
+                                                ? 'Đơn hàng 0đ không cần quét mã chuyển khoản.'
+                                                : 'Không thể tạo mã QR thanh toán lúc này.'
+                                        }
                                     />
                                 </div>
                                 <div className="text-[10px] text-zinc-600 space-y-0.5 mt-1 leading-tight">
-                                    <div>STK: <strong className="text-zinc-900">{accountNumber}</strong> ({displayBankName})</div>
-                                    <div>Chủ TK: <strong className="text-zinc-900">{accountName}</strong></div>
+                                    {paymentConfig && (
+                                        <>
+                                            <div>STK: <strong className="text-zinc-900">{accountNumber}</strong> ({displayBankName})</div>
+                                            <div>Chủ TK: <strong className="text-zinc-900">{accountName}</strong></div>
+                                        </>
+                                    )}
                                     <div>Nội dung CK: <strong className="text-orange-600 font-bold">{memo}</strong></div>
                                     <div className="text-[9.5px] text-zinc-500 mt-1 font-sans">
                                         ⚡ Tự động xác nhận & kết thúc đơn ngay khi nhận tiền

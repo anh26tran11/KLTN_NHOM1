@@ -34,9 +34,20 @@ import {
 
 const app = express();
 const isVercel = process.env.VERCEL === "1";
+const isProd = process.env.NODE_ENV === "production";
+const rawTrustProxy = (process.env.TRUST_PROXY || "").trim().toLowerCase();
 
-if (isVercel) {
+// Trust only the actual reverse proxy: 1 hop on Vercel edge, loopback (127.0.0.1/::1) behind local Caddy/Nginx in production
+if (rawTrustProxy === "loopback") {
+    app.set("trust proxy", "loopback");
+} else if (rawTrustProxy === "1" || rawTrustProxy === "true") {
     app.set("trust proxy", 1);
+} else if (rawTrustProxy === "false" || rawTrustProxy === "0") {
+    app.set("trust proxy", false);
+} else if (isVercel) {
+    app.set("trust proxy", 1);
+} else if (isProd) {
+    app.set("trust proxy", "loopback");
 }
 
 const normalizeOrigin = (url) =>
@@ -63,7 +74,7 @@ const corsOptions = {
         return callback(err);
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Chat-Token"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Chat-Token", "Idempotency-Key"],
     credentials: true,
     optionsSuccessStatus: 204,
 };
@@ -236,10 +247,12 @@ if (!isVercel) {
 
     connectDB()
         .then(async () => {
+            let startupResetFailed = false;
             await resetStaleOccupiedTablesForNewDay().catch((err) => {
+                startupResetFailed = true;
                 console.error("[TableDailyReset] Startup error:", err?.message || err);
             });
-            scheduleDailyTableReset();
+            scheduleDailyTableReset({ initialRetryIfNeeded: startupResetFailed });
             httpServer.listen(PORT, () => {
                 console.log("Server is running", PORT);
             });

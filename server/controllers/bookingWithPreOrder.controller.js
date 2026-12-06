@@ -175,11 +175,12 @@ export async function createBookingWithPreOrder(request, response) {
         let appliedVoucher = null;
 
         if (voucherCode) {
+            const now = new Date();
             const voucher = await VoucherModel.findOne({
                 code: voucherCode.toUpperCase().trim(),
                 isActive: true,
-                startDate: { $lte: new Date() },
-                endDate: { $gte: new Date() }
+                startDate: { $lte: now },
+                endDate: { $gte: now }
             });
 
             const isAvailable = voucher && (

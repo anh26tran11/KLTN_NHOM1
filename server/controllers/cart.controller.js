@@ -1,8 +1,8 @@
-import mongoose from "mongoose";
 import UserModel from "../models/user.model.js";
 import CartProductModel from "./../models/cartProduct.model.js";
 import ProductModel from "../models/product.model.js";
 import { resolveVerifiedOptions } from "./order.controller.js";
+import { runTransactionWithRetry, abortTransactionWith } from "../utils/transaction.js";
 import {
     isValidObjectIdStr,
     parseStrictInt,
@@ -36,11 +36,8 @@ async function withUserCartLock(userId, fn) {
 }
 
 async function runCartTransaction(userId, work) {
-    const maxAttempts = 3;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        const session = await mongoose.startSession();
-        session.startTransaction();
-        try {
+    return runTransactionWithRetry(
+        async (session) => {
             // Acquire write lock on user doc to prevent cross-instance write skew on cartproducts
             await UserModel.updateOne(
                 { _id: userId },
@@ -49,29 +46,12 @@ async function runCartTransaction(userId, work) {
             );
             const result = await work(session);
             if (result?.abort) {
-                await session.abortTransaction();
-                return result;
+                return abortTransactionWith(result);
             }
-            await session.commitTransaction();
             return result;
-        } catch (err) {
-            if (session.inTransaction()) {
-                await session.abortTransaction().catch(() => {});
-            }
-            const isTransient =
-                err?.code === 112 ||
-                (typeof err?.hasErrorLabel === "function" &&
-                    err.hasErrorLabel("TransientTransactionError")) ||
-                (Array.isArray(err?.errorLabels) &&
-                    err.errorLabels.includes("TransientTransactionError"));
-            if (isTransient && attempt < maxAttempts) {
-                continue;
-            }
-            throw err;
-        } finally {
-            await session.endSession();
-        }
-    }
+        },
+        { maxAttempts: 4 }
+    );
 }
 
 const getEffectiveProductCap = (product) =>

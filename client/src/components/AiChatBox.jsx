@@ -186,6 +186,11 @@ export default function AiChatBox() {
     const clientTokenRef = useRef(null);
     const retryingJoinRef = useRef(false);
     const listenersRef = useRef(null);
+    const sessionActiveRef = useRef(false);
+    const isJoinedRef = useRef(false);
+    const joinInFlightRef = useRef(false);
+    const activeJoinKeyRef = useRef(null);
+    const pendingMessagesRef = useRef([]);
     const messagesEndRef = useRef(null);
     const inputRef = useRef(null);
     const quickPromptsRef = useRef(null);
@@ -243,12 +248,16 @@ export default function AiChatBox() {
     }, [isOpen, chatMode, checkScroll]);
 
     const detachSocketListeners = useCallback((socket) => {
-        if (!socket || !listenersRef.current) return;
-        const handlers = listenersRef.current;
-        Object.entries(handlers).forEach(([event, fn]) => {
-            socket.off(event, fn);
-        });
+        if (socket && listenersRef.current) {
+            const handlers = listenersRef.current;
+            Object.entries(handlers).forEach(([event, fn]) => {
+                socket.off(event, fn);
+            });
+        }
         listenersRef.current = null;
+        isJoinedRef.current = false;
+        joinInFlightRef.current = false;
+        activeJoinKeyRef.current = null;
     }, []);
 
     // Socket Event Registration (named handler refs so shared socket listeners stay intact)
@@ -282,11 +291,25 @@ export default function AiChatBox() {
             };
 
             const doJoin = () => {
+                if (!isOpenRef.current && !sessionActiveRef.current) return;
+                if (joinInFlightRef.current || isJoinedRef.current) return;
+                joinInFlightRef.current = true;
                 socket.emit('customer:join', buildJoinPayload());
             };
 
             const onConnect = () => {
-                doJoin();
+                isJoinedRef.current = false;
+                joinInFlightRef.current = false;
+                if (isOpenRef.current || sessionActiveRef.current) {
+                    doJoin();
+                }
+            };
+
+            const onDisconnect = () => {
+                isJoinedRef.current = false;
+                joinInFlightRef.current = false;
+                setLoading(false);
+                setAdminTyping(false);
             };
 
             const onConversationJoined = ({
@@ -295,6 +318,8 @@ export default function AiChatBox() {
                 messages: history,
                 chatMode: mode,
             }) => {
+                joinInFlightRef.current = false;
+                isJoinedRef.current = true;
                 retryingJoinRef.current = false;
                 conversationIdRef.current = conversationId;
                 localStorage.setItem(storageKey, conversationId);
@@ -312,9 +337,29 @@ export default function AiChatBox() {
                     }
                 }
                 if (mode) setChatMode(mode);
+
+                // Flush any messages submitted while the lazy join was still in flight
+                if (pendingMessagesRef.current.length > 0 && socket.connected) {
+                    const queued = pendingMessagesRef.current.splice(0);
+                    const token = resolvedUserId ? localStorage.getItem('accesstoken') || '' : '';
+                    queued.forEach((item) => {
+                        socket.emit('customer:message', {
+                            conversationId,
+                            text: item.text,
+                            senderName: item.senderName,
+                            ...(token ? { token } : {}),
+                        });
+                    });
+                }
             };
 
-            const onChatError = () => {
+            const onChatError = (err) => {
+                joinInFlightRef.current = false;
+                isJoinedRef.current = false;
+                if (err?.code === 'INVALID_TOKEN') {
+                    pendingMessagesRef.current = [];
+                    return;
+                }
                 // One-shot recovery when a legacy/stale guest conversationId has no valid clientToken
                 if (!resolvedUserId && conversationIdRef.current && !retryingJoinRef.current) {
                     retryingJoinRef.current = true;
@@ -322,6 +367,7 @@ export default function AiChatBox() {
                     clientTokenRef.current = null;
                     localStorage.removeItem(GUEST_STORAGE_KEY);
                     localStorage.removeItem(GUEST_TOKEN_KEY);
+                    joinInFlightRef.current = true;
                     socket.emit('customer:join', {
                         conversationId: null,
                         customerName: resolvedName,
@@ -367,6 +413,7 @@ export default function AiChatBox() {
 
             const handlers = {
                 connect: onConnect,
+                disconnect: onDisconnect,
                 'conversation:joined': onConversationJoined,
                 'chat:error': onChatError,
                 'message:new': onMessageNew,
@@ -384,12 +431,43 @@ export default function AiChatBox() {
         [detachSocketListeners]
     );
 
-    // Kết nối socket
+    // Kết nối socket & join room (lazy — chỉ chạy khi cần thiết và không join lặp)
     const connectAndJoin = useCallback(
         (name, userId) => {
+            const joinKey = `${userId || 'guest'}:${name}`;
             const socket = getSocket();
+            const sameSocketAndIdentity =
+                socketRef.current === socket &&
+                Boolean(listenersRef.current) &&
+                activeJoinKeyRef.current === joinKey;
+
+            if (sameSocketAndIdentity) {
+                if (!socket.connected) {
+                    socket.connect();
+                } else if (!isJoinedRef.current && !joinInFlightRef.current) {
+                    joinInFlightRef.current = true;
+                    const payload = {
+                        conversationId: conversationIdRef.current,
+                        customerName: name,
+                    };
+                    if (userId) {
+                        const token = localStorage.getItem('accesstoken') || '';
+                        if (token) payload.token = token;
+                    } else if (clientTokenRef.current) {
+                        payload.clientToken = clientTokenRef.current;
+                    }
+                    socket.emit('customer:join', payload);
+                }
+                return;
+            }
+
+            if (socketRef.current && socketRef.current !== socket) {
+                detachSocketListeners(socketRef.current);
+            }
+
             socketRef.current = socket;
             const doJoin = registerSocketEvents(socket, name, userId);
+            activeJoinKeyRef.current = joinKey;
 
             if (!socket.connected) {
                 socket.connect();
@@ -397,22 +475,28 @@ export default function AiChatBox() {
                 doJoin();
             }
         },
-        [registerSocketEvents]
+        [registerSocketEvents, detachSocketListeners]
     );
 
     // Cleanup only this widget's socket listeners on unmount
     useEffect(() => {
         return () => {
+            sessionActiveRef.current = false;
+            pendingMessagesRef.current = [];
             detachSocketListeners(socketRef.current);
         };
     }, [detachSocketListeners]);
 
-    // Khởi tạo socket khi mở hoặc khi user đổi
+    // Chỉ khởi tạo/join room khi hộp thoại chat được mở (hoặc đang trong phiên chat đã mở) và reset sạch khi user đổi
     useEffect(() => {
         const currentUserId = user?._id || null;
         const prevUserId = prevUserIdRef.current;
         if (prevUserId !== currentUserId) {
             prevUserIdRef.current = currentUserId;
+            detachSocketListeners(socketRef.current);
+            pendingMessagesRef.current = [];
+            setLoading(false);
+            setAdminTyping(false);
             if (prevUserId && !currentUserId) {
                 // Logged out: clear guest session keys so next visitor starts clean
                 localStorage.removeItem(GUEST_STORAGE_KEY);
@@ -432,16 +516,27 @@ export default function AiChatBox() {
             ]);
             setChatMode('ai');
             setManagerName('');
+            sessionActiveRef.current = Boolean(isOpen);
+        }
+
+        if (isOpen) {
+            sessionActiveRef.current = true;
+        }
+
+        if (!isOpen && !sessionActiveRef.current) {
+            return;
         }
 
         connectAndJoin(user?.name || 'Khách vãng lai', currentUserId);
-    }, [user?._id, user?.name, connectAndJoin]);
+    }, [isOpen, user?._id, user?.name, connectAndJoin, detachSocketListeners]);
 
     // Chuyển sang chat với Quản lý
     const handleSwitchToManager = () => {
         if (!socketRef.current || !conversationIdRef.current) return;
+        const token = user?._id ? localStorage.getItem('accesstoken') || '' : '';
         socketRef.current.emit('customer:switchToManager', {
             conversationId: conversationIdRef.current,
+            ...(token ? { token } : {}),
         });
         setChatMode('manager');
     };
@@ -449,8 +544,10 @@ export default function AiChatBox() {
     // Quay lại chat với AI
     const handleSwitchToAi = () => {
         if (!socketRef.current || !conversationIdRef.current) return;
+        const token = user?._id ? localStorage.getItem('accesstoken') || '' : '';
         socketRef.current.emit('customer:switchToAi', {
             conversationId: conversationIdRef.current,
+            ...(token ? { token } : {}),
         });
         setChatMode('ai');
     };
@@ -458,18 +555,26 @@ export default function AiChatBox() {
     // Gửi tin nhắn
     const handleSend = (messageText) => {
         const text = (messageText || input).trim();
-        if (!text || !conversationIdRef.current) return;
+        if (!text) return;
 
+        const senderName = user?.name || 'Khách';
         const socket = socketRef.current || getSocket();
         socketRef.current = socket;
-        if (!socket.connected) {
-            socket.connect();
+
+        if (!conversationIdRef.current || !isJoinedRef.current || !socket.connected) {
+            pendingMessagesRef.current.push({ text, senderName });
+            sessionActiveRef.current = true;
+            connectAndJoin(user?.name || 'Khách vãng lai', user?._id || null);
+            setInput('');
+            return;
         }
 
+        const token = user?._id ? localStorage.getItem('accesstoken') || '' : '';
         socket.emit('customer:message', {
             conversationId: conversationIdRef.current,
             text,
-            senderName: user?.name || 'Khách',
+            senderName,
+            ...(token ? { token } : {}),
         });
 
         setInput('');
@@ -485,7 +590,6 @@ export default function AiChatBox() {
     const handleOpen = () => {
         setIsOpen(true);
         setUnreadCount(0);
-        connectAndJoin(user?.name || 'Khách vãng lai', user?._id || null);
     };
 
     const handleClose = () => {

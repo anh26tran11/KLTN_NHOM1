@@ -19,6 +19,12 @@ import Divider from '@/components/Divider';
 import BookingDatePicker from '@/components/BookingDatePicker';
 import { getSocket } from '../utils/socket';
 import toast from 'react-hot-toast';
+import PaymentQrImage from '../components/PaymentQrImage';
+import {
+    usePaymentConfig,
+    formatBankDisplayName,
+    buildVietQRUrl,
+} from '../utils/paymentConfig';
 import {
     QrCode,
     CheckCircle2,
@@ -552,10 +558,34 @@ const BookingPage = () => {
         return availableTables[0]?.capacity ?? null;
     }, [availableTables]);
 
+    const isMountedRef = useRef(true);
+    const depositPaidHandledRef = useRef(false);
+
+    const {
+        config: paymentConfig,
+        loading: paymentConfigLoading,
+        error: paymentConfigError,
+        reload: reloadPaymentConfig,
+    } = usePaymentConfig({
+        enabled: Boolean(bookingSuccess && !isDepositPaid && !depositExpired),
+        initialConfig: createdBooking,
+    });
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        depositPaidHandledRef.current = false;
+    }, [createdBooking?._id]);
+
     // Kiểm tra trạng thái thanh toán cọc qua HTTP (dùng cho cả nút kiểm tra thủ công & polling dự phòng)
     const verifyDepositStatus = useCallback(
-        async (silent = true) => {
-            if (!bookingSuccess || !createdBooking || isDepositPaid) return;
+        async (silent = true, signal = undefined) => {
+            if (!isMountedRef.current || !bookingSuccess || !createdBooking || isDepositPaid) return;
             const code =
                 createdBooking.paymentCode || createdBooking.paymentIntentId;
             if (!code) return;
@@ -565,12 +595,16 @@ const BookingPage = () => {
                 const res = await Axios({
                     url: SummaryApi.get_payment_status.url.replace(
                         ':paymentId',
-                        code
+                        encodeURIComponent(code)
                     ),
                     method: SummaryApi.get_payment_status.method,
+                    ...(signal ? { signal } : {}),
                 });
 
+                if (!isMountedRef.current) return;
                 if (res.data?.success && res.data?.isPaid) {
+                    if (depositPaidHandledRef.current) return;
+                    depositPaidHandledRef.current = true;
                     try {
                         sessionStorage.removeItem(`restohub_booking_cancel_${code}`);
                     } catch {
@@ -582,31 +616,98 @@ const BookingPage = () => {
                         '🎉 Đã nhận đủ tiền cọc giữ bàn qua SePay! Đặt bàn của bạn đã được xác nhận!',
                         { duration: 7000 }
                     );
+                } else if (res.data?.success && res.data?.status === 'cancelled') {
+                    try {
+                        sessionStorage.removeItem(`restohub_booking_cancel_${code}`);
+                    } catch {
+                        // ignore storage errors
+                    }
+                    setDepositExpired(true);
                 } else if (!silent) {
                     toast(
                         'Hệ thống chưa ghi nhận giao dịch. Nếu bạn vừa chuyển khoản, vui lòng chờ 5–10 giây nhé!',
                         { icon: '⏳' }
                     );
                 }
-            } catch {
+            } catch (error) {
+                if (
+                    !isMountedRef.current ||
+                    error?.code === 'ERR_CANCELED' ||
+                    error?.name === 'CanceledError' ||
+                    error?.name === 'AbortError'
+                ) {
+                    return;
+                }
                 if (!silent) {
                     toast.error(
                         'Không thể kiểm tra trạng thái thanh toán lúc này'
                     );
                 }
             } finally {
-                if (!silent) setCheckingDeposit(false);
+                if (!silent && isMountedRef.current) setCheckingDeposit(false);
             }
         },
         [bookingSuccess, createdBooking, isDepositPaid]
     );
 
-    // Lắng nghe thanh toán cọc qua Socket + Polling dự phòng + Đếm ngược 15 phút giữ chỗ
+    // Ưu tiên Socket.IO Realtime; chỉ bật polling dự phòng (5s) khi Socket disconnected hoặc chưa join room
     useEffect(() => {
-        if (!bookingSuccess || !createdBooking || isDepositPaid) return;
+        if (!bookingSuccess || !createdBooking || isDepositPaid || depositExpired) return;
+
+        let active = true;
+        let pollTimer = null;
+        let joinGraceTimer = null;
+        let pollAbortCtrl = null;
+        let socketSubscribed = false;
+
+        const stopPolling = () => {
+            if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+        };
+
+        const clearGraceTimer = () => {
+            if (joinGraceTimer) {
+                clearTimeout(joinGraceTimer);
+                joinGraceTimer = null;
+            }
+        };
+
+        const abortPendingPoll = () => {
+            if (pollAbortCtrl) {
+                pollAbortCtrl.abort();
+                pollAbortCtrl = null;
+            }
+        };
+
+        const pollDepositOnce = () => {
+            if (!active) return;
+            abortPendingPoll();
+            const controller = new AbortController();
+            pollAbortCtrl = controller;
+            verifyDepositStatus(true, controller.signal).finally(() => {
+                if (pollAbortCtrl === controller) pollAbortCtrl = null;
+            });
+        };
 
         const socket = getSocket();
         if (!socket.connected) socket.connect();
+
+        const startFallbackPolling = () => {
+            if (!active || pollTimer) return;
+            pollTimer = setInterval(() => {
+                if (!active) {
+                    stopPolling();
+                    return;
+                }
+                if (socket.connected && socketSubscribed) {
+                    stopPolling();
+                    return;
+                }
+                pollDepositOnce();
+            }, 5000);
+        };
 
         const code =
             createdBooking.paymentCode || createdBooking.paymentIntentId;
@@ -621,7 +722,7 @@ const BookingPage = () => {
         };
 
         const joinPaymentRoom = () => {
-            if (!normalizedCode) return;
+            if (!active || !normalizedCode) return;
             let storedCancelToken = createdBooking.cancelToken || '';
             if (!storedCancelToken) {
                 try {
@@ -637,15 +738,38 @@ const BookingPage = () => {
             });
         };
 
+        const handlePaymentJoined = (data) => {
+            if (!active) return;
+            if (String(data?.paymentCode || '').toUpperCase() !== normalizedCode) return;
+            const wasPolling = Boolean(pollTimer);
+            socketSubscribed = true;
+            clearGraceTimer();
+            stopPolling();
+            if (wasPolling) {
+                pollDepositOnce();
+            }
+        };
+
+        const handleSocketFallback = () => {
+            socketSubscribed = false;
+            startFallbackPolling();
+        };
+
         const handleBookingPaid = (data) => {
+            if (!active || !isMountedRef.current || depositPaidHandledRef.current) return;
+            const eventCode = String(
+                data?.paymentIntentId || data?.paymentCode || data?.orderId || ''
+            ).trim().toUpperCase();
             const isMatch =
-                data?._id === createdBooking._id ||
-                (code &&
-                    (data?.paymentIntentId === code ||
-                        data?.orderId === code ||
-                        data?.paymentCode === code));
+                (createdBooking._id && data?._id === createdBooking._id) ||
+                Boolean(normalizedCode && eventCode === normalizedCode);
 
             if (isMatch) {
+                depositPaidHandledRef.current = true;
+                active = false;
+                stopPolling();
+                clearGraceTimer();
+                abortPendingPoll();
                 clearCancelToken();
                 setIsDepositPaid(true);
                 setDepositExpired(false);
@@ -657,14 +781,19 @@ const BookingPage = () => {
         };
 
         if (socket.connected) joinPaymentRoom();
+        joinGraceTimer = setTimeout(() => {
+            if (!socket.connected || !socketSubscribed) {
+                startFallbackPolling();
+            }
+        }, 2500);
+
         socket.on('connect', joinPaymentRoom);
+        socket.on('payment:joined', handlePaymentJoined);
+        socket.on('payment:error', handleSocketFallback);
+        socket.on('disconnect', handleSocketFallback);
+        socket.on('connect_error', handleSocketFallback);
         socket.on('booking:deposit_paid', handleBookingPaid);
         socket.on('order:paid', handleBookingPaid);
-
-        // Polling dự phòng mỗi 4 giây phòng trường hợp rớt kết nối socket
-        const pollTimer = setInterval(() => {
-            verifyDepositStatus(true);
-        }, 4000);
 
         // Đếm ngược 15 phút từ thời điểm tạo yêu cầu giữ chỗ
         const expiryMs = createdBooking.expiresAt
@@ -672,28 +801,51 @@ const BookingPage = () => {
             : new Date(createdBooking.createdAt || Date.now()).getTime() +
               15 * 60 * 1000;
 
+        let countdownTimer = null;
         const updateCountdown = () => {
+            if (!active || !isMountedRef.current) return;
             const remainSec = Math.max(
                 0,
                 Math.floor((expiryMs - Date.now()) / 1000)
             );
             setDepositTimeLeft(remainSec);
             if (remainSec <= 0) {
+                active = false;
+                stopPolling();
+                clearGraceTimer();
+                abortPendingPoll();
+                if (countdownTimer) {
+                    clearInterval(countdownTimer);
+                    countdownTimer = null;
+                }
                 clearCancelToken();
                 setDepositExpired(true);
             }
         };
         updateCountdown();
-        const countdownTimer = setInterval(updateCountdown, 1000);
+        if (active) {
+            countdownTimer = setInterval(updateCountdown, 1000);
+        }
 
         return () => {
+            active = false;
+            socketSubscribed = false;
             socket.off('connect', joinPaymentRoom);
+            socket.off('payment:joined', handlePaymentJoined);
+            socket.off('payment:error', handleSocketFallback);
+            socket.off('disconnect', handleSocketFallback);
+            socket.off('connect_error', handleSocketFallback);
             socket.off('booking:deposit_paid', handleBookingPaid);
             socket.off('order:paid', handleBookingPaid);
-            clearInterval(pollTimer);
-            clearInterval(countdownTimer);
+            stopPolling();
+            clearGraceTimer();
+            abortPendingPoll();
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
         };
-    }, [bookingSuccess, createdBooking, isDepositPaid, verifyDepositStatus]);
+    }, [bookingSuccess, createdBooking, isDepositPaid, depositExpired, verifyDepositStatus]);
 
     const handleCopy = (text, msg) => {
         navigator.clipboard.writeText(text);
@@ -965,20 +1117,19 @@ const BookingPage = () => {
             createdBooking?.transferAmount || depositAmount
         );
         const isTestAmount = transferAmount !== depositAmount;
-        const bankName = createdBooking?.bankName || 'TPB';
-        const accountNumber = createdBooking?.accountNumber || '00002429064';
-        const accountName = createdBooking?.accountName || 'TRAN TIEN ANH';
+        const displayBankName = paymentConfig
+            ? formatBankDisplayName(paymentConfig.bankCode, paymentConfig.bankName)
+            : '';
+        const accountNumber = paymentConfig?.accountNumber || '';
+        const accountName = paymentConfig?.accountName || '';
         const paymentCode =
             createdBooking?.paymentCode ||
             createdBooking?.paymentIntentId ||
             `RSH${bookingId.toString().slice(-6).toUpperCase()}`;
-        const qrUrl =
-            createdBooking?.qrUrl ||
-            `https://img.vietqr.io/image/${bankName}-${accountNumber}-compact2.jpg?amount=${Math.round(
-                transferAmount
-            )}&addInfo=${encodeURIComponent(
-                paymentCode
-            )}&accountName=${encodeURIComponent(accountName)}`;
+        const qrUrl = paymentConfig
+            ? createdBooking?.qrUrl ||
+              buildVietQRUrl(paymentConfig, transferAmount, paymentCode)
+            : '';
 
         return (
             <section className="container mx-auto py-6 sm:py-10 px-4">
@@ -1099,10 +1250,14 @@ const BookingPage = () => {
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                                     {/* Ảnh QR */}
                                     <div className="flex flex-col items-center justify-center p-3 bg-white rounded-xl border border-zinc-200 shadow-xs">
-                                        <img
+                                        <PaymentQrImage
                                             src={qrUrl}
                                             alt="VietQR Deposit"
                                             className="w-48 h-48 object-contain rounded-lg"
+                                            containerClassName="min-w-[192px] min-h-[192px]"
+                                            configLoading={paymentConfigLoading}
+                                            configError={paymentConfigError}
+                                            onRetryConfig={reloadPaymentConfig}
                                         />
                                         <span className="text-[11px] text-zinc-500 mt-1.5 font-medium">
                                             Quét bằng ứng dụng ngân hàng bất kỳ
@@ -1111,47 +1266,56 @@ const BookingPage = () => {
 
                                     {/* Chi tiết chuyển khoản */}
                                     <div className="space-y-2.5 text-xs">
-                                        <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                            <span className="text-muted-foreground">
-                                                Ngân hàng:
-                                            </span>
-                                            <strong className="text-zinc-900 dark:text-zinc-100">
-                                                {bankName === 'TPB'
-                                                    ? 'TPBank (TPB)'
-                                                    : bankName}
-                                            </strong>
-                                        </div>
-                                        <div className="flex justify-between items-center py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                            <span className="text-muted-foreground">
-                                                Số tài khoản:
-                                            </span>
-                                            <div className="flex items-center gap-1">
-                                                <strong className="font-mono font-bold text-zinc-900 dark:text-zinc-100 text-sm">
-                                                    {accountNumber}
-                                                </strong>
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        handleCopy(
-                                                            accountNumber,
-                                                            'Đã chép số tài khoản!'
-                                                        )
-                                                    }
-                                                    className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded text-muted-foreground hover:text-foreground cursor-pointer"
-                                                    title="Sao chép"
-                                                >
-                                                    <Copy size={13} />
-                                                </button>
+                                        {paymentConfig ? (
+                                            <>
+                                                <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
+                                                    <span className="text-muted-foreground">
+                                                        Ngân hàng:
+                                                    </span>
+                                                    <strong className="text-zinc-900 dark:text-zinc-100">
+                                                        {displayBankName}
+                                                    </strong>
+                                                </div>
+                                                <div className="flex justify-between items-center py-1 border-b border-zinc-100 dark:border-zinc-800">
+                                                    <span className="text-muted-foreground">
+                                                        Số tài khoản:
+                                                    </span>
+                                                    <div className="flex items-center gap-1">
+                                                        <strong className="font-mono font-bold text-zinc-900 dark:text-zinc-100 text-sm">
+                                                            {accountNumber}
+                                                        </strong>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                handleCopy(
+                                                                    accountNumber,
+                                                                    'Đã chép số tài khoản!'
+                                                                )
+                                                            }
+                                                            className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded text-muted-foreground hover:text-foreground cursor-pointer"
+                                                            title="Sao chép"
+                                                        >
+                                                            <Copy size={13} />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
+                                                    <span className="text-muted-foreground">
+                                                        Chủ tài khoản:
+                                                    </span>
+                                                    <strong className="text-zinc-900 dark:text-zinc-100 uppercase">
+                                                        {accountName}
+                                                    </strong>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                                                {paymentConfigLoading
+                                                    ? 'Đang tải thông tin chuyển khoản từ hệ thống...'
+                                                    : paymentConfigError ||
+                                                      'Hệ thống chưa có thông tin tài khoản ngân hàng. Vui lòng thử lại hoặc liên hệ nhà hàng.'}
                                             </div>
-                                        </div>
-                                        <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                            <span className="text-muted-foreground">
-                                                Chủ tài khoản:
-                                            </span>
-                                            <strong className="text-zinc-900 dark:text-zinc-100 uppercase">
-                                                {accountName}
-                                            </strong>
-                                        </div>
+                                        )}
                                         <div className="flex justify-between items-center py-1 border-b border-zinc-100 dark:border-zinc-800">
                                             <span className="text-muted-foreground">
                                                 Số tiền chuyển:

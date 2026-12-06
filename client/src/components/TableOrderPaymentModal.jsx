@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { QrCode, CheckCircle2, Copy, DollarSign, Wallet, ArrowRight, ShieldCheck, CreditCard } from 'lucide-react';
@@ -11,6 +11,7 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
     const [copied, setCopied] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState('qr'); // 'qr' or 'cash'
     const [cashReceived, setCashReceived] = useState('');
+    const confirmInFlightRef = useRef(false);
 
     if (!orderData) return null;
 
@@ -24,6 +25,8 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
     const changeAmount = Math.max(0, cashNum - total);
 
     const handleConfirmPayment = async (method = paymentMethod) => {
+        if (confirmInFlightRef.current) return;
+        confirmInFlightRef.current = true;
         try {
             setConfirming(true);
             const res = await Axios({
@@ -43,6 +46,7 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
             console.error('Error confirming payment:', error);
             toast.error(error.response?.data?.message || 'Không thể xác nhận thanh toán');
         } finally {
+            confirmInFlightRef.current = false;
             setConfirming(false);
         }
     };

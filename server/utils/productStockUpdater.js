@@ -1,6 +1,7 @@
 import ProductModel from "../models/product.model.js";
 import OrderModel from "../models/order.model.js";
 import UserModel from "../models/user.model.js";
+import { isTransientTransactionError } from "./transaction.js";
 
 let cacheInvalidator = null;
 export function registerProductCacheInvalidator(fn) {
@@ -117,6 +118,10 @@ export async function updateProductStock(orderIds, session) {
             details: result,
         };
     } catch (error) {
+        // Propagate transient MongoDB WriteConflict (code 112) so the enclosing transaction retries cleanly
+        if (isTransientTransactionError(error)) {
+            throw error;
+        }
         console.error("updateProductStock error:", error);
         return {
             success: false,

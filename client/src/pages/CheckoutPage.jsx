@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -28,6 +28,8 @@ const CheckoutPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const [loading, setLoading] = useState(false);
+    const inFlightCheckoutRef = useRef(false);
+    const checkoutIdemRef = useRef({ fingerprint: '', key: '' });
     const [selectedItems, setSelectedItems] = useState([]);
                 const [showVouchers, setShowVouchers] = useState(false);
     const [selectedVouchers, setSelectedVouchers] = useState({
@@ -524,9 +526,17 @@ const CheckoutPage = () => {
         setShowConfirmModal({ show: true, type: 'online' });
     };
 
-    const executeOnlinePayment = async () => {
-        try {
+    const generateCheckoutIdempotencyKey = useCallback(() => {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+            return `chk-${crypto.randomUUID()}`;
+        }
+        return `chk-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    }, []);
 
+    const executeOnlinePayment = async () => {
+        if (inFlightCheckoutRef.current) return;
+        inFlightCheckoutRef.current = true;
+        try {
             setLoading(true);
             // Format product data to ensure it's serializable
             const formattedItems = filteredItems.map((item) => ({
@@ -562,39 +572,74 @@ const CheckoutPage = () => {
                 throw new Error('Số tiền thanh toán tối thiểu là 1,000 VND');
             }
 
+            const checkoutPayload = {
+                list_items: formattedItems,
+                addressId:
+                    orderType === 'pre_order' && addressList[selectAddress]
+                        ? addressList[selectAddress]?._id
+                        : null,
+                customerContact:
+                    orderType === 'pre_order' && !addressList[selectAddress]
+                        ? customerContact
+                        : null,
+                subTotalAmt: filteredTotalPrice,
+                totalAmt: amountInVND, // Send the rounded amount
+                voucherCode: selectedVouchers.regular?.code || '',
+                orderType: orderType,
+                tableNumber: orderType === 'dine_in' ? tableNumber : null,
+            };
+
+            // Reuse the exact same key across retries/double-clicks for one logical checkout; rotate when payload changes or checkout completes
+            const fingerprint = JSON.stringify({
+                items: formattedItems.map((i) => ({
+                    p: i.productId._id,
+                    c: i._id || null,
+                    q: i.quantity,
+                    n: i.notes || '',
+                    o: i.selectedOptions || [],
+                })),
+                orderType: checkoutPayload.orderType,
+                tableNumber: checkoutPayload.tableNumber,
+                voucherCode: checkoutPayload.voucherCode,
+                addressId: checkoutPayload.addressId,
+                customerContact: checkoutPayload.customerContact,
+            });
+            let idempotencyKey = checkoutIdemRef.current.key;
+            if (!idempotencyKey || checkoutIdemRef.current.fingerprint !== fingerprint) {
+                idempotencyKey = generateCheckoutIdempotencyKey();
+                checkoutIdemRef.current = { fingerprint, key: idempotencyKey };
+            }
+
             const response = await Axios({
                 ...SummaryApi.payment_url,
-                data: {
-                    list_items: formattedItems,
-                    addressId:
-                        orderType === 'pre_order' && addressList[selectAddress]
-                            ? addressList[selectAddress]?._id
-                            : null,
-                    customerContact:
-                        orderType === 'pre_order' && !addressList[selectAddress]
-                            ? customerContact
-                            : null,
-                    subTotalAmt: filteredTotalPrice,
-                    totalAmt: amountInVND, // Send the rounded amount
-                                        voucherCode: selectedVouchers.regular?.code || '',
-                    orderType: orderType,
-                    tableNumber: orderType === 'dine_in' ? tableNumber : null,
+                headers: {
+                    'Idempotency-Key': idempotencyKey,
                 },
+                data: checkoutPayload,
             });
 
             const { data: responseData } = response;
 
             if (responseData.isFreeOrder) {
+                checkoutIdemRef.current = { fingerprint: '', key: '' };
                 toast.success(responseData.message);
                 navigate('/success', { state: { text: 'Order' } });
             } else if (responseData.url) {
+                checkoutIdemRef.current = { fingerprint: '', key: '' };
                 window.location.href = responseData.url;
             } else {
                 toast.error('Không khởi tạo được phiên thanh toán');
             }
         } catch (error) {
+            const status = error?.response?.status;
+            const isInProgress = Boolean(error?.response?.data?.inProgress);
+            // Clear key on deterministic 4xx rejection (except inProgress); keep key on network/timeout/5xx so retry replays safely
+            if (status && status >= 400 && status < 500 && !isInProgress) {
+                checkoutIdemRef.current = { fingerprint: '', key: '' };
+            }
             toast.error(error.response?.data?.message || error.message || 'Thanh toán thất bại');
         } finally {
+            inFlightCheckoutRef.current = false;
             setLoading(false);
             setShowConfirmModal({ show: false, type: '' });
         }

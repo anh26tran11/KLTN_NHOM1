@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import BookingModel from "../models/booking.model.js";
 import TableModel from "../models/table.model.js";
 import TableOrderModel from "../models/tableOrder.model.js";
-import sendEmail from "../config/sendEmail.js";
+import sendEmail, { sendEmailInBackground } from "../config/sendEmail.js";
 import bookingEmailTemplate from "../utils/bookingEmailTemplate.js";
 import { getUniquePaymentCode, getTestAmount } from "./order.controller.js";
 import sepayConfig, { generateVietQR } from "../config/sepay.js";
@@ -474,8 +474,8 @@ export async function createBookingController(request, response) {
         const qrUrl = generateVietQR(transferAmount, paymentCode);
 
         if (cleanEmail) {
-            try {
-                await sendEmail({
+            sendEmailInBackground(
+                {
                     sendTo: cleanEmail,
                     subject: "Xác nhận yêu cầu đặt bàn & Mã QR thanh toán cọc - RestoHub Restaurant",
                     html: bookingEmailTemplate(safeBookingObj, {
@@ -486,10 +486,9 @@ export async function createBookingController(request, response) {
                         accountNumber: sepayConfig.accountNumber,
                         accountName: sepayConfig.accountName
                     })
-                });
-            } catch (emailErr) {
-                console.error("Lỗi gửi email đặt bàn:", emailErr);
-            }
+                },
+                { dedupeKey: `booking_created:${safeBookingObj._id}`, label: "booking_created" }
+            );
         }
 
         try {
@@ -1134,11 +1133,14 @@ export async function cancelBookingController(request, response) {
         }
 
         if (cancelledBooking.email) {
-            await sendEmail({
-                sendTo: cancelledBooking.email,
-                subject: "Thông báo hủy đặt bàn - RestoHub Restaurant",
-                html: bookingEmailTemplate(cancelledBooking)
-            });
+            sendEmailInBackground(
+                {
+                    sendTo: cancelledBooking.email,
+                    subject: "Thông báo hủy đặt bàn - RestoHub Restaurant",
+                    html: bookingEmailTemplate(cancelledBooking)
+                },
+                { dedupeKey: `booking_cancelled:${cancelledBooking._id}`, label: "booking_cancelled" }
+            );
         }
 
         emitBookingUpdated(cancelledBooking);
@@ -1232,11 +1234,14 @@ export async function confirmBookingController(request, response) {
         }
 
         if (confirmedBooking.email) {
-            await sendEmail({
-                sendTo: confirmedBooking.email,
-                subject: "Đặt bàn thành công - RestoHub Restaurant",
-                html: bookingEmailTemplate(confirmedBooking)
-            });
+            sendEmailInBackground(
+                {
+                    sendTo: confirmedBooking.email,
+                    subject: "Đặt bàn thành công - RestoHub Restaurant",
+                    html: bookingEmailTemplate(confirmedBooking)
+                },
+                { dedupeKey: `booking_confirmed:${confirmedBooking._id}`, label: "booking_confirmed" }
+            );
         }
 
         emitBookingUpdated(confirmedBooking);

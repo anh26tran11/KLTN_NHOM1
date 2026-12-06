@@ -10,7 +10,12 @@ import BookingModel from '../models/booking.model.js';
 import mongoose from 'mongoose';
 import { getUniquePaymentCode, getTestAmount, pricewithDiscount, resolveVerifiedOptions } from './order.controller.js';
 import { updateProductStock } from '../utils/productStockUpdater.js';
-import { generateVietQR } from '../config/sepay.js';
+import { runTransactionWithRetry } from '../utils/transaction.js';
+import {
+    canTransitionTableOrderStatus,
+    buildOtherActiveTableOrderFilter,
+} from '../utils/orderStateMachine.js';
+import { generateVietQR, getPublicPaymentConfig } from '../config/sepay.js';
 import { emitKitchenNewOrder, emitDishReady, emitTableOrderUpdated, emitNotification, emitBookingUpdated } from '../socket/appSocket.js';
 import {
     isValidObjectIdStr,
@@ -538,7 +543,7 @@ export async function endTableOrder(request, response) {
             });
         }
 
-        if (tableOrder.status === 'paid' || tableOrder.status === 'cancelled') {
+        if (!canTransitionTableOrderStatus(tableOrder.status, 'ending')) {
             return response.status(400).json({
                 message: tableOrder.status === 'paid'
                     ? 'Đơn hàng này đã được thanh toán hoàn tất trước đó'
@@ -550,35 +555,152 @@ export async function endTableOrder(request, response) {
 
         await recalculateTableOrderTotals(tableOrder);
 
-        const paymentCode =
+        const recalculatedFields = {
+            subTotal: tableOrder.subTotal,
+            voucherDiscount: tableOrder.voucherDiscount,
+            depositAmount: tableOrder.depositAmount,
+            bookingId: tableOrder.bookingId ?? null,
+            voucherId: tableOrder.voucherId ?? null,
+            voucherCode: tableOrder.voucherCode ?? null,
+            customerName: tableOrder.customerName,
+            customerPhone: tableOrder.customerPhone,
+            userId: tableOrder.userId ?? null,
+            total: tableOrder.total,
+        };
+
+        const now = new Date();
+        const transferAmount = getTestAmount(tableOrder.total);
+        const existingCode =
             (tableOrder.paymentId && tableOrder.paymentId.startsWith('RSH'))
                 ? tableOrder.paymentId
-                : await getUniquePaymentCode();
+                : null;
 
-        const transferAmount = getTestAmount(tableOrder.total);
-        const qrUrl = tableOrder.total > 0 ? generateVietQR(transferAmount, paymentCode) : '';
+        let updatedOrder = null;
+        let paymentCode = existingCode;
+        let qrUrl = '';
 
-        tableOrder.status = 'ending';
-        tableOrder.endedAt = new Date();
-        tableOrder.endedBy = request.userId;
-        tableOrder.paymentId = paymentCode;
-        tableOrder.paymentQrUrl = qrUrl;
-        tableOrder.paymentMethod = 'qr';
-        await tableOrder.save();
+        if (!existingCode) {
+            // Only ONE concurrent request can atomically initialize paymentId on an active/ending order
+            const candidateCode = await getUniquePaymentCode();
+            const candidateQrUrl = tableOrder.total > 0 ? generateVietQR(transferAmount, candidateCode) : '';
+            updatedOrder = await TableOrderModel.findOneAndUpdate(
+                {
+                    _id: orderId,
+                    status: { $in: ['active', 'ending'] },
+                    $or: [
+                        { paymentId: { $exists: false } },
+                        { paymentId: null },
+                        { paymentId: '' },
+                        { paymentId: { $not: /^RSH/ } },
+                    ],
+                },
+                {
+                    $set: {
+                        ...recalculatedFields,
+                        status: 'ending',
+                        endedAt: now,
+                        endedBy: request.userId,
+                        paymentId: candidateCode,
+                        paymentQrUrl: candidateQrUrl,
+                        paymentMethod: 'qr',
+                    },
+                },
+                { new: true }
+            ).populate('items.productId', 'name image price');
 
-        emitTableOrderUpdated(tableOrder);
+            if (updatedOrder) {
+                paymentCode = candidateCode;
+                qrUrl = candidateQrUrl;
+            }
+        }
 
+        if (!updatedOrder) {
+            // Either paymentId was already set (including by a concurrent endTableOrder) or order status changed
+            const latest = await TableOrderModel.findById(orderId)
+                .select('status paymentId')
+                .lean();
+            if (!latest) {
+                return response.status(404).json({
+                    message: 'Không tìm thấy đơn hàng bàn',
+                    error: true,
+                    success: false
+                });
+            }
+            if (latest.status === 'paid' || latest.status === 'cancelled') {
+                return response.status(400).json({
+                    message: latest.status === 'paid'
+                        ? 'Đơn hàng này đã được thanh toán hoàn tất trước đó'
+                        : 'Đơn hàng này đã bị hủy',
+                    error: true,
+                    success: false
+                });
+            }
+
+            paymentCode =
+                (latest.paymentId && latest.paymentId.startsWith('RSH'))
+                    ? latest.paymentId
+                    : await getUniquePaymentCode();
+            qrUrl = tableOrder.total > 0 ? generateVietQR(transferAmount, paymentCode) : '';
+
+            updatedOrder = await TableOrderModel.findOneAndUpdate(
+                {
+                    _id: orderId,
+                    status: { $in: ['active', 'ending'] },
+                    ...(latest.paymentId
+                        ? { paymentId: latest.paymentId }
+                        : {
+                            $or: [
+                                { paymentId: { $exists: false } },
+                                { paymentId: null },
+                                { paymentId: '' },
+                            ],
+                        }),
+                },
+                {
+                    $set: {
+                        ...recalculatedFields,
+                        status: 'ending',
+                        endedAt: now,
+                        endedBy: request.userId,
+                        paymentId: paymentCode,
+                        paymentQrUrl: qrUrl,
+                        paymentMethod: 'qr',
+                    },
+                },
+                { new: true }
+            ).populate('items.productId', 'name image price');
+
+            if (!updatedOrder) {
+                return response.status(409).json({
+                    message: 'Đơn hàng bàn vừa thay đổi trạng thái, vui lòng tải lại',
+                    error: true,
+                    success: false
+                });
+            }
+        }
+
+        emitTableOrderUpdated(updatedOrder);
+
+        const paymentConfig = getPublicPaymentConfig();
         return response.status(200).json({
-            message: `Đã kết thúc đơn Bàn ${tableOrder.tableNumber}. Vui lòng đưa mã QR cho khách thanh toán.`,
+            message: `Đã kết thúc đơn Bàn ${updatedOrder.tableNumber}. Vui lòng đưa mã QR cho khách thanh toán.`,
             error: false,
             success: true,
             data: {
-                tableOrder,
+                tableOrder: updatedOrder,
                 qrUrl,
                 paymentCode,
-                total: tableOrder.total,
+                total: updatedOrder.total,
                 transferAmount,
-                tableNumber: tableOrder.tableNumber
+                tableNumber: updatedOrder.tableNumber,
+                ...(paymentConfig.configured
+                    ? {
+                        bankCode: paymentConfig.bankCode,
+                        bankName: paymentConfig.bankName,
+                        accountNumber: paymentConfig.accountNumber,
+                        accountName: paymentConfig.accountName,
+                    }
+                    : {}),
             }
         });
     } catch (error) {
@@ -627,7 +749,7 @@ export async function confirmTableOrderPayment(request, response) {
             });
         }
 
-        if (existingMeta.status === 'paid' || existingMeta.status === 'cancelled') {
+        if (!canTransitionTableOrderStatus(existingMeta.status, 'paid')) {
             return response.status(409).json({
                 message: 'Đơn hàng bàn này đã được thanh toán hoặc đã hủy',
                 error: true,
@@ -635,18 +757,38 @@ export async function confirmTableOrderPayment(request, response) {
             });
         }
 
-        const finalPaymentId =
+        const fallbackPaymentId =
             (existingMeta.paymentId && existingMeta.paymentId.startsWith('RSH'))
                 ? existingMeta.paymentId
                 : await getUniquePaymentCode();
 
-        const session = await mongoose.startSession();
-        session.startTransaction();
-
         let claimedOrder = null;
         let completedBooking = null;
 
-        try {
+        await runTransactionWithRetry(async (session) => {
+            claimedOrder = null;
+            completedBooking = null;
+
+            const currentMeta = await TableOrderModel.findOne({
+                _id: orderId,
+                status: { $in: ['active', 'ending'] }
+            })
+                .select('paymentId')
+                .session(session)
+                .lean();
+
+            if (!currentMeta) {
+                const conflictErr = new Error('Đơn hàng bàn này đã được thanh toán hoặc đã hủy');
+                conflictErr.statusCode = 409;
+                throw conflictErr;
+            }
+
+            // Preserve any RSH paymentId concurrently set by endTableOrder
+            const finalPaymentId =
+                (currentMeta.paymentId && currentMeta.paymentId.startsWith('RSH'))
+                    ? currentMeta.paymentId
+                    : fallbackPaymentId;
+
             const paidAt = new Date();
             claimedOrder = await TableOrderModel.findOneAndUpdate(
                 { _id: orderId, status: { $in: ['active', 'ending'] } },
@@ -726,8 +868,25 @@ export async function confirmTableOrderPayment(request, response) {
                 }
             }
 
-            // Persist recalculated subTotal, voucherDiscount, depositAmount, bookingId, total
-            await claimedOrder.save({ session });
+            // Persist recalculated totals via updateOne so legacy tableNumber-only docs (without tableId) never fail .save() validation
+            await TableOrderModel.updateOne(
+                { _id: claimedOrder._id },
+                {
+                    $set: {
+                        subTotal: claimedOrder.subTotal,
+                        voucherDiscount: claimedOrder.voucherDiscount,
+                        depositAmount: claimedOrder.depositAmount,
+                        bookingId: claimedOrder.bookingId ?? null,
+                        voucherId: claimedOrder.voucherId ?? null,
+                        voucherCode: claimedOrder.voucherCode ?? null,
+                        customerName: claimedOrder.customerName,
+                        customerPhone: claimedOrder.customerPhone,
+                        userId: claimedOrder.userId ?? null,
+                        total: claimedOrder.total
+                    }
+                },
+                { session }
+            );
 
             const itemPids = [
                 ...new Set(
@@ -851,34 +1010,28 @@ export async function confirmTableOrderPayment(request, response) {
                 }
             }
 
-            // Release table only if no other active/ending order exists on it
-            const hasOtherActive = await TableOrderModel.exists({
-                tableId: claimedOrder.tableId,
-                _id: { $ne: claimedOrder._id },
-                status: { $in: ['active', 'ending'] }
-            }).session(session);
+            // Release table only if no other active/ending order exists on it and table is occupied (preserve maintenance)
+            const otherActiveFilter = buildOtherActiveTableOrderFilter(claimedOrder);
+            const hasOtherActive = otherActiveFilter
+                ? await TableOrderModel.exists(otherActiveFilter).session(session)
+                : false;
 
             if (!hasOtherActive) {
                 if (claimedOrder.tableId) {
-                    await TableModel.findByIdAndUpdate(claimedOrder.tableId, { status: 'available' }, { session });
+                    await TableModel.findOneAndUpdate(
+                        { _id: claimedOrder.tableId, status: 'occupied' },
+                        { $set: { status: 'available' } },
+                        { session }
+                    );
                 } else if (claimedOrder.tableNumber) {
                     await TableModel.findOneAndUpdate(
-                        { tableNumber: claimedOrder.tableNumber },
-                        { status: 'available' },
+                        { tableNumber: claimedOrder.tableNumber, status: 'occupied' },
+                        { $set: { status: 'available' } },
                         { session }
                     );
                 }
             }
-
-            await session.commitTransaction();
-        } catch (txErr) {
-            if (session.inTransaction()) {
-                await session.abortTransaction();
-            }
-            throw txErr;
-        } finally {
-            await session.endSession();
-        }
+        });
 
         // Emit socket events & notifications ONLY AFTER transaction commit
         if (completedBooking) {
@@ -1092,21 +1245,23 @@ export async function updateKitchenItemStatus(request, response) {
 
         await tableOrder.save();
 
-        // If paid order's last unserved dish is now served, free table ONLY if no new guest occupies it
+        // If paid order's last unserved dish is now served, free table ONLY if no new guest occupies it and preserve maintenance
         if (tableOrder.status === 'paid' && tableOrder.items.every((i) => i.status === 'served')) {
-            const hasOtherActive = await TableOrderModel.exists({
-                tableId: tableOrder.tableId,
-                _id: { $ne: tableOrder._id },
-                status: { $in: ['active', 'ending'] }
-            });
-            if (!hasOtherActive) {
-                if (tableOrder.tableId) {
-                    await TableModel.findByIdAndUpdate(tableOrder.tableId, { status: 'available' });
-                } else if (tableOrder.tableNumber) {
-                    await TableModel.findOneAndUpdate(
-                        { tableNumber: tableOrder.tableNumber },
-                        { status: 'available' }
-                    );
+            const otherActiveFilter = buildOtherActiveTableOrderFilter(tableOrder);
+            if (otherActiveFilter) {
+                const hasOtherActive = await TableOrderModel.exists(otherActiveFilter);
+                if (!hasOtherActive) {
+                    if (tableOrder.tableId) {
+                        await TableModel.findOneAndUpdate(
+                            { _id: tableOrder.tableId, status: 'occupied' },
+                            { $set: { status: 'available' } }
+                        );
+                    } else if (tableOrder.tableNumber) {
+                        await TableModel.findOneAndUpdate(
+                            { tableNumber: tableOrder.tableNumber, status: 'occupied' },
+                            { $set: { status: 'available' } }
+                        );
+                    }
                 }
             }
         }
@@ -1273,14 +1428,21 @@ export async function cancelTableOrder(request, response) {
             });
         }
 
-        if (cancelledOrder.tableId) {
-            const hasOtherActive = await TableOrderModel.exists({
-                tableId: cancelledOrder.tableId,
-                _id: { $ne: cancelledOrder._id },
-                status: { $in: ['active', 'ending'] }
-            });
+        const otherActiveFilter = buildOtherActiveTableOrderFilter(cancelledOrder);
+        if (otherActiveFilter) {
+            const hasOtherActive = await TableOrderModel.exists(otherActiveFilter);
             if (!hasOtherActive) {
-                await TableModel.findByIdAndUpdate(cancelledOrder.tableId, { status: 'available' });
+                if (cancelledOrder.tableId) {
+                    await TableModel.findOneAndUpdate(
+                        { _id: cancelledOrder.tableId, status: 'occupied' },
+                        { $set: { status: 'available' } }
+                    );
+                } else if (cancelledOrder.tableNumber) {
+                    await TableModel.findOneAndUpdate(
+                        { tableNumber: cancelledOrder.tableNumber, status: 'occupied' },
+                        { $set: { status: 'available' } }
+                    );
+                }
             }
         }
 

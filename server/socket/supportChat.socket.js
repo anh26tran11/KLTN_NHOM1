@@ -46,7 +46,20 @@ export function registerSupportChatSocket(io) {
                 }
 
                 const conversationIdToUse = hasConvId ? rawConvId.trim() : crypto.randomUUID();
-                const authUser = await resolveSocketUser(socket, data.token);
+                const rawPayloadToken = typeof data.token === "string" ? data.token.trim() : "";
+                const rawHandshakeToken =
+                    typeof socket.handshake?.auth?.token === "string"
+                        ? socket.handshake.auth.token.trim()
+                        : "";
+                const hasProvidedToken = Boolean(rawPayloadToken || rawHandshakeToken);
+                const authUser = await resolveSocketUser(socket, rawPayloadToken || undefined);
+                if (hasProvidedToken && !authUser) {
+                    socket.emit("chat:error", {
+                        code: "INVALID_TOKEN",
+                        message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn",
+                    });
+                    return;
+                }
                 if (authUser) {
                     socket.userId = String(authUser._id);
                     socket.userRole = authUser.role;
@@ -56,6 +69,8 @@ export function registerSupportChatSocket(io) {
                     ? await SupportChat.findOne({ conversationId: conversationIdToUse }).select("+clientTokenHash")
                     : null;
 
+                const createdNew = !chat;
+                let metadataUpdated = false;
                 let issuedClientToken = null;
 
                 if (!chat) {
@@ -123,6 +138,7 @@ export function registerSupportChatSocket(io) {
                     }
 
                     if (Object.keys(updates).length > 0) {
+                        metadataUpdated = true;
                         const updated = await SupportChat.findOneAndUpdate(
                             { conversationId: conversationIdToUse },
                             { $set: updates },
@@ -132,11 +148,17 @@ export function registerSupportChatSocket(io) {
                     }
                 }
 
+                const targetRoom = supportRoom(conversationIdToUse);
+                const alreadyInRoom =
+                    socket.conversationId === conversationIdToUse && socket.rooms.has(targetRoom);
+
                 if (socket.conversationId && socket.conversationId !== conversationIdToUse) {
                     socket.leave(supportRoom(socket.conversationId));
                 }
 
-                socket.join(supportRoom(conversationIdToUse));
+                if (!alreadyInRoom) {
+                    socket.join(targetRoom);
+                }
                 socket.conversationId = conversationIdToUse;
                 socket.customerName = chat.customerName;
                 socket.joinedAsAuthUser = Boolean(chat.customerId);
@@ -152,7 +174,9 @@ export function registerSupportChatSocket(io) {
                 }
                 socket.emit("conversation:joined", joinedPayload);
 
-                io.to("admin_room").emit("admin:conversationUpdated", toConversationSummary(chat));
+                if (createdNew || metadataUpdated || !alreadyInRoom) {
+                    io.to("admin_room").emit("admin:conversationUpdated", toConversationSummary(chat));
+                }
             } catch (err) {
                 console.error("[Socket] customer:join error:", err?.message || err);
                 socket.emit("chat:error", { message: "Không thể kết nối hỗ trợ" });
@@ -170,6 +194,16 @@ export function registerSupportChatSocket(io) {
                 if (socket.conversationId !== conversationId) {
                     socket.emit("chat:error", { message: "Bạn chưa tham gia hội thoại này" });
                     return;
+                }
+                if (socket.joinedAsAuthUser) {
+                    const authUser = await resolveSocketUser(socket, data.token);
+                    if (!authUser) {
+                        socket.emit("chat:error", {
+                            code: "INVALID_TOKEN",
+                            message: "Phiên đăng nhập đã hết hạn",
+                        });
+                        return;
+                    }
                 }
 
                 const now = new Date();
@@ -226,6 +260,16 @@ export function registerSupportChatSocket(io) {
                 if (socket.conversationId !== conversationId) {
                     socket.emit("chat:error", { message: "Bạn chưa tham gia hội thoại này" });
                     return;
+                }
+                if (socket.joinedAsAuthUser) {
+                    const authUser = await resolveSocketUser(socket, data.token);
+                    if (!authUser) {
+                        socket.emit("chat:error", {
+                            code: "INVALID_TOKEN",
+                            message: "Phiên đăng nhập đã hết hạn",
+                        });
+                        return;
+                    }
                 }
 
                 const now = new Date();
@@ -287,7 +331,10 @@ export function registerSupportChatSocket(io) {
 
                 const authUser = await resolveSocketUser(socket, data.token);
                 if (socket.joinedAsAuthUser && !authUser) {
-                    socket.emit("chat:error", { message: "Phiên đăng nhập đã hết hạn" });
+                    socket.emit("chat:error", {
+                        code: "INVALID_TOKEN",
+                        message: "Phiên đăng nhập đã hết hạn",
+                    });
                     return;
                 }
 
@@ -628,6 +675,9 @@ export function registerSupportChatSocket(io) {
         // ─── DISCONNECT ──────────────────────────────────────────────────────
         socket.on("disconnect", () => {
             try {
+                socket.conversationId = null;
+                socket.currentConversationId = null;
+                socket.isAdmin = false;
                 console.log(`[Socket] Disconnected: ${socket.id}`);
             } catch (err) {
                 console.error("[Socket] disconnect error:", err?.message || err);

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import bcryptjs from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import sendEmail from '../config/sendEmail.js';
+import sendEmail, { sendEmailInBackground } from '../config/sendEmail.js';
 import UserModel from '../models/user.model.js';
 import OrderModel from '../models/order.model.js';
 import verifyEmailTemplate from './../utils/verifyEmailTemplate.js';
@@ -1506,14 +1506,17 @@ export async function googleLoginController(req, res) {
                 });
                 await user.save();
 
-                sendEmail({
-                    sendTo: email,
-                    subject: "Chào mừng bạn đến với RestoHub Restaurant! 🎉",
-                    html: welcomeEmailTemplate({
-                        name: resolvedName,
-                        loginUrl: process.env.FRONTEND_URL || "/"
-                    })
-                }).catch((err) => console.error("[sendEmail] Welcome email error:", err));
+                sendEmailInBackground(
+                    {
+                        sendTo: email,
+                        subject: "Chào mừng bạn đến với RestoHub Restaurant! 🎉",
+                        html: welcomeEmailTemplate({
+                            name: resolvedName,
+                            loginUrl: process.env.FRONTEND_URL || "/"
+                        })
+                    },
+                    { dedupeKey: `welcome:${user._id}`, label: "google_welcome" }
+                );
             }
         }
 

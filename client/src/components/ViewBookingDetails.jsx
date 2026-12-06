@@ -11,13 +11,33 @@ import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
 import { Mail, QrCode, CheckCircle2, Clock, Copy } from 'lucide-react';
+import PaymentQrImage from './PaymentQrImage';
+import {
+    usePaymentConfig,
+    formatBankDisplayName,
+    buildVietQRUrl,
+} from '../utils/paymentConfig';
 
 const ViewBookingDetails = ({ close, data }) => {
     const [sendingMail, setSendingMail] = useState(false);
 
     const depositAmount = Number(data.depositAmount || 500000);
     const paymentCode = data.paymentIntentId || `RSH${data._id.toString().slice(-6).toUpperCase()}`;
-    const qrUrl = `https://img.vietqr.io/image/TPB-00002429064-compact2.jpg?amount=${depositAmount}&addInfo=${encodeURIComponent(paymentCode)}&accountName=TRAN%20TIEN%20ANH`;
+
+    const {
+        config: paymentConfig,
+        loading: paymentConfigLoading,
+        error: paymentConfigError,
+        reload: reloadPaymentConfig,
+    } = usePaymentConfig({
+        enabled: !data.depositPaid,
+        initialConfig: data,
+    });
+
+    const displayBankName = paymentConfig
+        ? formatBankDisplayName(paymentConfig.bankCode, paymentConfig.bankName)
+        : '';
+    const qrUrl = buildVietQRUrl(paymentConfig, depositAmount, paymentCode);
 
     const handleResendMail = async () => {
         try {
@@ -322,7 +342,7 @@ const ViewBookingDetails = ({ close, data }) => {
                             >
                                 {data.depositPaid ? (
                                     <>
-                                        <CheckCircle2 size={13} /> Đã nhận 500.000đ
+                                        <CheckCircle2 size={13} /> Đã nhận {depositAmount.toLocaleString('vi-VN')}đ
                                     </>
                                 ) : (
                                     <>
@@ -344,39 +364,54 @@ const ViewBookingDetails = ({ close, data }) => {
                             <div className="space-y-3 pt-1">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3">
                                     <div className="flex flex-col items-center justify-center p-2 bg-white rounded-lg border border-zinc-100 shadow-sm">
-                                        <img
+                                        <PaymentQrImage
                                             src={qrUrl}
                                             alt="VietQR Deposit"
                                             className="w-40 h-40 object-contain rounded-md"
+                                            containerClassName="min-w-[160px] min-h-[160px]"
+                                            configLoading={paymentConfigLoading}
+                                            configError={paymentConfigError}
+                                            onRetryConfig={reloadPaymentConfig}
                                         />
                                         <span className="text-[10px] text-zinc-500 mt-1 font-mono">Quét VietQR SePay</span>
                                     </div>
 
                                     <div className="space-y-1.5 text-xs">
-                                        <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                            <span className="text-muted-foreground">Ngân hàng:</span>
-                                            <strong className="text-zinc-900 dark:text-zinc-100">TPBank (TPB)</strong>
-                                        </div>
-                                        <div className="flex justify-between items-center py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                            <span className="text-muted-foreground">Số TK:</span>
-                                            <div className="flex items-center gap-1">
-                                                <strong className="font-mono text-zinc-900 dark:text-zinc-100">00002429064</strong>
-                                                <button
-                                                    onClick={() => handleCopy('00002429064', 'Đã chép số tài khoản!')}
-                                                    className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded text-muted-foreground hover:text-foreground"
-                                                    title="Sao chép"
-                                                >
-                                                    <Copy size={12} />
-                                                </button>
+                                        {paymentConfig ? (
+                                            <>
+                                                <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
+                                                    <span className="text-muted-foreground">Ngân hàng:</span>
+                                                    <strong className="text-zinc-900 dark:text-zinc-100">{displayBankName}</strong>
+                                                </div>
+                                                <div className="flex justify-between items-center py-1 border-b border-zinc-100 dark:border-zinc-800">
+                                                    <span className="text-muted-foreground">Số TK:</span>
+                                                    <div className="flex items-center gap-1">
+                                                        <strong className="font-mono text-zinc-900 dark:text-zinc-100">{paymentConfig.accountNumber}</strong>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleCopy(paymentConfig.accountNumber, 'Đã chép số tài khoản!')}
+                                                            className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded text-muted-foreground hover:text-foreground"
+                                                            title="Sao chép"
+                                                        >
+                                                            <Copy size={12} />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
+                                                    <span className="text-muted-foreground">Chủ TK:</span>
+                                                    <strong className="text-zinc-900 dark:text-zinc-100 uppercase">{paymentConfig.accountName}</strong>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <div className="py-2 px-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                                                {paymentConfigLoading
+                                                    ? 'Đang tải thông tin tài khoản ngân hàng...'
+                                                    : paymentConfigError || 'Chưa cấu hình tài khoản ngân hàng.'}
                                             </div>
-                                        </div>
-                                        <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                            <span className="text-muted-foreground">Chủ TK:</span>
-                                            <strong className="text-zinc-900 dark:text-zinc-100">TRAN TIEN ANH</strong>
-                                        </div>
+                                        )}
                                         <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
                                             <span className="text-muted-foreground">Tiền cọc:</span>
-                                            <strong className="text-orange-600 dark:text-orange-400 font-bold">500.000 đ</strong>
+                                            <strong className="text-orange-600 dark:text-orange-400 font-bold">{depositAmount.toLocaleString('vi-VN')} đ</strong>
                                         </div>
                                         <div className="flex justify-between items-center py-1">
                                             <span className="text-muted-foreground">Nội dung CK:</span>

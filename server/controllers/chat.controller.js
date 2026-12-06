@@ -477,6 +477,7 @@ const FAQ = [
         answer: "RestoHub hỗ trợ 2 phương thức thanh toán thuận tiện:\n1. 💵 Thanh toán tiền mặt: Trực tiếp tại quầy thu ngân của nhà hàng.\n2. 💳 Thanh toán trực tuyến (SePay): Quét mã VietQR chuyển khoản ngân hàng tự động, xác nhận tức thì."
     },
     {
+        id: "menu",
         keywords: ["menu", "thực đơn", "món ăn", "ăn gì", "đồ uống"],
         answer: "RestoHub cung cấp thực đơn phong phú gồm các món khai vị, món chính đặc sắc, tráng miệng và đồ uống hảo hạng. Bạn có thể xem thực đơn chi tiết kèm hình ảnh và giá cả trực tiếp trên trang chủ hoặc mục Thực đơn của chúng tôi!"
     },
@@ -494,22 +495,49 @@ const FAQ = [
     }
 ];
 
-function checkFAQ(message) {
+const SPECIFIC_MENU_QUERY_PHRASES = [
+    "gà", "ga", "bò", "bo", "heo", "sườn", "suon", "hải sản", "hai san",
+    "tôm", "tom", "cá", "ca", "lẩu", "lau", "nướng", "nuong",
+    "salad", "soup", "cơm", "com", "mì", "mi", "chay", "kiêng", "kieng",
+    "cay", "dị ứng", "di ung", "người", "nguoi", "trẻ em", "tre em",
+    "giá", "gia", "bao nhiêu", "bao nhieu", "gợi ý", "goi y",
+    "tư vấn", "tu van", "đặc sản", "dac san", "làm từ", "lam tu", "ngon",
+];
+
+function normalizeForFAQ(message) {
+    if (typeof message !== "string") return "";
+    return message
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s]/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+export function checkFAQ(message) {
+    if (typeof message !== "string") return null;
     const lower = message.toLowerCase().trim();
+    if (!lower) return null;
     if (hasTimeOrScheduleIntent(lower)) {
         return null;
     }
-    if (lower.split(/\s+/).length > 8) {
+
+    const normalized = normalizeForFAQ(lower);
+    if (!normalized) return null;
+
+    const words = normalized.split(" ");
+    if (words.length > 12) {
         return null;
     }
 
+    const padded = ` ${normalized} `;
+    const hasPhrase = (phrase) => padded.includes(` ${phrase} `);
+    const isSpecificMenuQuery = SPECIFIC_MENU_QUERY_PHRASES.some(hasPhrase);
+
     for (const item of FAQ) {
-        const matched = item.keywords.some(kw =>
-            lower === kw ||
-            lower.startsWith(`${kw} `) ||
-            lower.endsWith(` ${kw}`) ||
-            lower.includes(` ${kw} `)
-        );
+        if (item.id === "menu" && isSpecificMenuQuery) {
+            continue;
+        }
+        const matched = item.keywords.some((kw) => hasPhrase(normalizeForFAQ(kw)));
         if (matched) return item.answer;
     }
     return null;

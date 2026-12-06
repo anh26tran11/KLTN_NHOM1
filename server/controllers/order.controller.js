@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import sepayConfig, { generateVietQR } from "../config/sepay.js";
+import sepayConfig, { generateVietQR, getPublicPaymentConfig } from "../config/sepay.js";
 import OrderModel from "../models/order.model.js";
 import UserModel from "../models/user.model.js";
 import ProductModel from "../models/product.model.js";
@@ -10,12 +10,28 @@ import TableModel from "../models/table.model.js";
 import TableOrderModel from "../models/tableOrder.model.js";
 import PaymentWebhookLogModel from "../models/paymentWebhookLog.model.js";
 import NotificationModel from "../models/notification.model.js";
+import CheckoutIdempotencyModel from "../models/checkoutIdempotency.model.js";
 import {
     updateProductStock,
     restoreProductStock,
     awardOrderPoints,
 } from "../utils/productStockUpdater.js";
-import sendEmail from "../config/sendEmail.js";
+import { runTransactionWithRetry, abortTransactionWith } from "../utils/transaction.js";
+import {
+    ALLOWED_PAYMENT_STATUSES,
+    UNPAID_PAYMENT_STATUSES,
+    PAID_PAYMENT_STATUSES,
+    TERMINAL_PAYMENT_STATUSES,
+    ACTIVE_TABLE_ORDER_STATUSES,
+    isOrderPaid,
+    isOrderCancelled,
+    normalizeOrderPaymentState,
+    canTransitionOrderPaymentState,
+    canTransitionTableOrderStatus,
+    validateOrderStatusTransition,
+    buildOtherActiveTableOrderFilter,
+} from "../utils/orderStateMachine.js";
+import { sendEmailInBackground } from "../config/sendEmail.js";
 import bookingEmailTemplate from "../utils/bookingEmailTemplate.js";
 import bookingWithPreOrderEmailTemplate from "../utils/bookingWithPreOrderEmailTemplate.js";
 import orderEmailTemplate from "../utils/orderEmailTemplate.js";
@@ -43,8 +59,6 @@ const escapeRegex = (str = "") => String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\
 
 const STAFF_ROLES = ["MANAGER", "WAITER", "CASHIER"];
 const ALLOWED_ORDER_TYPES = ["dine_in", "pre_order"];
-const ALLOWED_PAYMENT_STATUSES = ["Chờ thanh toán", "Đã thanh toán", "Đã hủy", "Hoàn tiền"];
-const UNPAID_PAYMENT_STATUSES = ["Chờ thanh toán", "Đang chờ thanh toán", "pending", ""];
 const VALID_VOUCHER_TYPES = ["percentage", "fixed"];
 const STRICT_PAYMENT_CODE_REGEX = /^RSH[A-Z0-9]{4,29}$/;
 const CANCEL_SESSION_ID_REGEX = /^RSH[A-Z0-9_-]{4,40}$/i;
@@ -53,6 +67,251 @@ const MAX_CHECKOUT_ITEMS = 100;
 const MAX_ITEM_QTY = 999;
 const MAX_NOTES_LEN = 500;
 const DEFAULT_UNPAGINATED_LIMIT = 200;
+const IDEMPOTENCY_KEY_REGEX = /^[A-Za-z0-9_.:-]{8,128}$/;
+const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+const IDEMPOTENCY_LOCK_MS = 60 * 1000;
+const IDEMPOTENCY_WAIT_MAX_MS = 1_500;
+const IDEMPOTENCY_WAIT_STEP_MS = 100;
+
+let idempotencyIndexPromise = null;
+function ensureCheckoutIdempotencyReady() {
+    if (!idempotencyIndexPromise) {
+        idempotencyIndexPromise = CheckoutIdempotencyModel.init().catch((err) => {
+            idempotencyIndexPromise = null;
+            throw err;
+        });
+    }
+    return idempotencyIndexPromise;
+}
+
+function buildCheckoutRequestHash({
+    parsedItems,
+    orderType,
+    tableNumber,
+    voucherCode,
+    addressId,
+    customerContact,
+}) {
+    const canonicalItems = parsedItems
+        .map((item) => ({
+            productId: String(item.productId),
+            quantity: item.quantity,
+            cartItemId: item.cartItemId ? String(item.cartItemId) : null,
+            notes: item.notes || "",
+            selectedOptions: Array.isArray(item.selectedOptions)
+                ? item.selectedOptions
+                      .map((o) => ({
+                          n: String(o?.optionName ?? o?.name ?? "").trim().toLowerCase(),
+                          c: String(o?.choiceName ?? o?.choice ?? "").trim().toLowerCase(),
+                      }))
+                      .sort((a, b) => `${a.n}:${a.c}`.localeCompare(`${b.n}:${b.c}`))
+                : [],
+        }))
+        .sort((a, b) =>
+            `${a.productId}:${a.cartItemId || ""}:${a.quantity}:${a.notes}`.localeCompare(
+                `${b.productId}:${b.cartItemId || ""}:${b.quantity}:${b.notes}`
+            )
+        );
+
+    const canonicalPayload = {
+        orderType,
+        tableNumber: tableNumber ? String(tableNumber).trim().toUpperCase() : null,
+        voucherCode: typeof voucherCode === "string" ? voucherCode.trim().toUpperCase() : "",
+        addressId: addressId ? String(addressId) : null,
+        customerContact: customerContact
+            ? {
+                  name: customerContact.name || null,
+                  email: customerContact.email || null,
+                  phone: customerContact.phone || null,
+              }
+            : null,
+        items: canonicalItems,
+    };
+
+    return hashToken(JSON.stringify(canonicalPayload));
+}
+
+async function claimCheckoutIdempotencyKey({ userId, key, requestHash }) {
+    await ensureCheckoutIdempotencyReady();
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const now = new Date();
+        const lockExpiresAt = new Date(now.getTime() + IDEMPOTENCY_LOCK_MS);
+        const expiresAt = new Date(now.getTime() + IDEMPOTENCY_TTL_MS);
+
+        try {
+            const created = await CheckoutIdempotencyModel.create({
+                userId,
+                key,
+                requestHash,
+                status: "processing",
+                lockExpiresAt,
+                expiresAt,
+            });
+            return { action: "claimed", recordId: created._id };
+        } catch (err) {
+            if (!isDuplicateKeyError(err)) throw err;
+        }
+
+        const existing = await CheckoutIdempotencyModel.findOne({ userId, key }).lean();
+        if (!existing) {
+            continue;
+        }
+
+        // Expired key (prior to MongoDB TTL background sweep): reclaim atomically
+        if (existing.expiresAt && new Date(existing.expiresAt).getTime() <= now.getTime()) {
+            const reclaimed = await CheckoutIdempotencyModel.findOneAndUpdate(
+                { _id: existing._id, expiresAt: { $lte: now } },
+                {
+                    $set: {
+                        requestHash,
+                        status: "processing",
+                        responseStatus: null,
+                        responseBody: null,
+                        lockExpiresAt,
+                        expiresAt,
+                    },
+                },
+                { new: true }
+            );
+            if (reclaimed) {
+                return { action: "claimed", recordId: reclaimed._id };
+            }
+            continue;
+        }
+
+        if (existing.status === "completed") {
+            if (existing.requestHash !== requestHash) {
+                return {
+                    action: "conflict",
+                    status: 409,
+                    payload: {
+                        message: "Idempotency-Key đã được sử dụng cho một đơn hàng khác. Vui lòng tạo phiên đặt hàng mới.",
+                        error: true,
+                        success: false,
+                    },
+                };
+            }
+            return {
+                action: "replay",
+                status: existing.responseStatus || 200,
+                payload: existing.responseBody,
+            };
+        }
+
+        const isStaleProcessing =
+            existing.status === "processing" &&
+            existing.lockExpiresAt &&
+            new Date(existing.lockExpiresAt).getTime() <= now.getTime();
+
+        if (existing.status === "failed" || isStaleProcessing) {
+            const reclaimFilter =
+                existing.status === "failed"
+                    ? { _id: existing._id, status: "failed" }
+                    : { _id: existing._id, status: "processing", lockExpiresAt: { $lte: now } };
+            const reclaimed = await CheckoutIdempotencyModel.findOneAndUpdate(
+                reclaimFilter,
+                {
+                    $set: {
+                        requestHash,
+                        status: "processing",
+                        responseStatus: null,
+                        responseBody: null,
+                        lockExpiresAt,
+                        expiresAt,
+                    },
+                },
+                { new: true }
+            );
+            if (reclaimed) {
+                return { action: "claimed", recordId: reclaimed._id };
+            }
+            continue;
+        }
+
+        // Actively processing concurrently by another request with the same key
+        if (existing.requestHash !== requestHash) {
+            return {
+                action: "conflict",
+                status: 409,
+                payload: {
+                    message: "Idempotency-Key đang được xử lý cho một đơn hàng khác.",
+                    error: true,
+                    success: false,
+                },
+            };
+        }
+
+        const waitDeadline = Date.now() + IDEMPOTENCY_WAIT_MAX_MS;
+        let sawFailure = false;
+        while (Date.now() < waitDeadline) {
+            await new Promise((resolve) => setTimeout(resolve, IDEMPOTENCY_WAIT_STEP_MS));
+            const latest = await CheckoutIdempotencyModel.findById(existing._id).lean();
+            if (!latest) {
+                sawFailure = true;
+                break;
+            }
+            if (latest.status === "completed") {
+                return {
+                    action: "replay",
+                    status: latest.responseStatus || 200,
+                    payload: latest.responseBody,
+                };
+            }
+            if (latest.status === "failed") {
+                sawFailure = true;
+                break;
+            }
+        }
+
+        if (sawFailure) {
+            return {
+                action: "conflict",
+                status: 409,
+                payload: {
+                    message: "Yêu cầu thanh toán trước đó chưa hoàn tất. Vui lòng thử lại.",
+                    inProgress: false,
+                    error: true,
+                    success: false,
+                },
+            };
+        }
+
+        return {
+            action: "conflict",
+            status: 409,
+            payload: {
+                message: "Yêu cầu thanh toán này đang được xử lý. Vui lòng đợi trong giây lát rồi thử lại.",
+                inProgress: true,
+                error: true,
+                success: false,
+            },
+        };
+    }
+
+    return {
+        action: "conflict",
+        status: 409,
+        payload: {
+            message: "Yêu cầu thanh toán đang xung đột. Vui lòng thử lại.",
+            inProgress: true,
+            error: true,
+            success: false,
+        },
+    };
+}
+
+async function markCheckoutIdempotencyFailed(recordId) {
+    if (!recordId) return;
+    try {
+        await CheckoutIdempotencyModel.updateOne(
+            { _id: recordId, status: "processing" },
+            { $set: { status: "failed", lockExpiresAt: null } }
+        );
+    } catch (err) {
+        console.error("[CheckoutIdempotency] Failed to mark record failed:", err?.message || err);
+    }
+}
 
 const VOUCHER_USAGE_FILTER = {
     $or: [
@@ -154,6 +413,7 @@ async function claimVoucherAtomically({ voucherId, voucherCode, userId, session,
     const filter = {
         ...idFilter,
         isActive: true,
+        startDate: { $lte: now },
         endDate: { $gte: now },
         ...(userId ? { usersUsed: { $ne: userId } } : {}),
         ...VOUCHER_USAGE_FILTER,
@@ -163,18 +423,6 @@ async function claimVoucherAtomically({ voucherId, voucherCode, userId, session,
         ...(userId ? { $addToSet: { usersUsed: userId } } : {}),
     };
     return VoucherModel.findOneAndUpdate(filter, update, { session, new: true });
-}
-
-function isOrderPaid(order) {
-    return Boolean(order?.isPaid || ["Đã thanh toán", "paid", "PAID"].includes(order?.payment_status));
-}
-
-function isOrderCancelled(order) {
-    return Boolean(
-        order?.status === "cancelled" ||
-        order?.payment_status === "Đã hủy" ||
-        order?.payment_status === "Hoàn tiền"
-    );
 }
 
 export const pricewithDiscount = (price, dis = 0) => {
@@ -365,197 +613,221 @@ export async function assignSepayCodeController(request, response) {
     }
 
     const isStaff = STAFF_ROLES.includes(request.user?.role);
-    const session = await mongoose.startSession();
-    session.startTransaction();
 
     try {
-        // Authorize ownership and verify target state BEFORE conflict check (prevents 409 enumeration oracle)
-        if (hasOrders) {
-            const targetOrders = await OrderModel.find({
-                _id: { $in: uniqueOrderIds },
-                is_deleted: { $ne: true },
-            }).session(session);
+        const txOutcome = await runTransactionWithRetry(async (session) => {
+            // Authorize ownership and verify target state BEFORE conflict check (prevents 409 enumeration oracle)
+            if (hasOrders) {
+                const targetOrders = await OrderModel.find({
+                    _id: { $in: uniqueOrderIds },
+                    is_deleted: { $ne: true },
+                }).session(session);
 
-            if (!isStaff && targetOrders.some((o) => !o.userId || o.userId.toString() !== String(request.userId))) {
-                await session.abortTransaction();
-                return response.status(403).json({
-                    message: "Bạn không có quyền gán mã thanh toán cho đơn hàng này",
-                    error: true,
-                    success: false,
-                });
+                if (!isStaff && targetOrders.some((o) => !o.userId || o.userId.toString() !== String(request.userId))) {
+                    return abortTransactionWith({
+                        status: 403,
+                        payload: {
+                            message: "Bạn không có quyền gán mã thanh toán cho đơn hàng này",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+
+                if (targetOrders.length === 0 || targetOrders.length !== uniqueOrderIds.length) {
+                    return abortTransactionWith({
+                        status: 404,
+                        payload: {
+                            message: "Không tìm thấy một hoặc nhiều đơn hàng",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+
+                if (targetOrders.some((o) => isOrderPaid(o) || isOrderCancelled(o))) {
+                    return abortTransactionWith({
+                        status: 400,
+                        payload: {
+                            message: "Không thể gán mã thanh toán cho đơn hàng đã thanh toán hoặc đã hủy",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+
+                // C2: forbid splitting or regrouping sibling orders across different paymentId groups
+                const distinctPaymentIds = new Set(targetOrders.map((o) => (o.paymentId || "").trim()));
+                if (distinctPaymentIds.size !== 1) {
+                    return abortTransactionWith({
+                        status: 400,
+                        payload: {
+                            message: "Không được tách hoặc gộp lẻ các món từ phiên thanh toán khác nhau",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+
+                const existingPaymentId = [...distinctPaymentIds][0];
+                if (!existingPaymentId) {
+                    if (targetOrders.length > 1) {
+                        return abortTransactionWith({
+                            status: 400,
+                            payload: {
+                                message: "Không được tách hoặc gộp lẻ các món từ phiên thanh toán khác nhau",
+                                error: true,
+                                success: false,
+                            },
+                        });
+                    }
+                } else {
+                    const totalSiblingCount = await OrderModel.countDocuments({
+                        paymentId: existingPaymentId,
+                        is_deleted: { $ne: true },
+                        isPaid: { $ne: true },
+                        status: { $ne: "cancelled" },
+                        payment_status: { $nin: ["Đã thanh toán", "paid", "PAID", "Đã hủy", "Hoàn tiền"] },
+                    }).session(session);
+
+                    if (totalSiblingCount !== targetOrders.length) {
+                        return abortTransactionWith({
+                            status: 400,
+                            payload: {
+                                message: "Không được tách hoặc gộp lẻ các món từ phiên thanh toán khác nhau",
+                                error: true,
+                                success: false,
+                            },
+                        });
+                    }
+                }
+            } else {
+                const targetTableOrder = await TableOrderModel.findById(tableOrderId).session(session);
+                if (!targetTableOrder) {
+                    return abortTransactionWith({
+                        status: 404,
+                        payload: {
+                            message: "Không tìm thấy đơn tại bàn",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+                if (!isStaff && (!targetTableOrder.userId || targetTableOrder.userId.toString() !== String(request.userId))) {
+                    return abortTransactionWith({
+                        status: 403,
+                        payload: {
+                            message: "Bạn không có quyền cập nhật mã thanh toán cho bàn này",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+                if (!["active", "ending"].includes(targetTableOrder.status)) {
+                    return abortTransactionWith({
+                        status: 400,
+                        payload: {
+                            message: "Không thể gán mã thanh toán cho đơn bàn đã thanh toán hoặc đã hủy",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
             }
 
-            if (targetOrders.length === 0 || targetOrders.length !== uniqueOrderIds.length) {
-                await session.abortTransaction();
-                return response.status(404).json({
-                    message: "Không tìm thấy một hoặc nhiều đơn hàng",
-                    error: true,
-                    success: false,
-                });
-            }
+            // Prevent hijacking another order/booking/tableOrder's payment code inside transaction (sequential for session safety)
+            const conflictOrder = await OrderModel.findOne({
+                paymentId: finalCode,
+                ...(hasOrders ? { _id: { $nin: uniqueOrderIds } } : {}),
+            }).select("_id").session(session);
+            const conflictBooking = await BookingModel.findOne({
+                paymentIntentId: finalCode,
+            }).select("_id").session(session);
+            const conflictTableOrder = await TableOrderModel.findOne({
+                paymentId: finalCode,
+                ...(hasTableOrder ? { _id: { $ne: tableOrderId } } : {}),
+            }).select("_id").session(session);
 
-            if (targetOrders.some((o) => isOrderPaid(o) || isOrderCancelled(o))) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: "Không thể gán mã thanh toán cho đơn hàng đã thanh toán hoặc đã hủy",
-                    error: true,
-                    success: false,
-                });
-            }
-
-            // C2: forbid splitting or regrouping sibling orders across different paymentId groups
-            const distinctPaymentIds = new Set(targetOrders.map((o) => (o.paymentId || "").trim()));
-            if (distinctPaymentIds.size !== 1) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: "Không được tách hoặc gộp lẻ các món từ phiên thanh toán khác nhau",
-                    error: true,
-                    success: false,
-                });
-            }
-
-            const existingPaymentId = [...distinctPaymentIds][0];
-            if (!existingPaymentId) {
-                if (targetOrders.length > 1) {
-                    await session.abortTransaction();
-                    return response.status(400).json({
-                        message: "Không được tách hoặc gộp lẻ các món từ phiên thanh toán khác nhau",
+            if (conflictOrder || conflictBooking || conflictTableOrder) {
+                return abortTransactionWith({
+                    status: 409,
+                    payload: {
+                        message: "Mã thanh toán này đã được gắn cho đơn khác",
                         error: true,
                         success: false,
+                    },
+                });
+            }
+
+            if (hasOrders) {
+                const updateResult = await OrderModel.updateMany(
+                    {
+                        _id: { $in: uniqueOrderIds },
+                        is_deleted: { $ne: true },
+                        isPaid: { $ne: true },
+                        status: { $ne: "cancelled" },
+                        payment_status: { $nin: ["Đã thanh toán", "paid", "PAID", "Đã hủy", "Hoàn tiền"] },
+                        ...(isStaff ? {} : { userId: request.userId }),
+                    },
+                    { $set: { paymentId: finalCode } },
+                    { session }
+                );
+                if (updateResult.matchedCount === 0) {
+                    return abortTransactionWith({
+                        status: 404,
+                        payload: {
+                            message: "Không tìm thấy đơn hàng hợp lệ để cập nhật",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+                if (updateResult.matchedCount !== uniqueOrderIds.length) {
+                    return abortTransactionWith({
+                        status: 409,
+                        payload: {
+                            message: "Trạng thái đơn hàng đã thay đổi, vui lòng thử lại",
+                            error: true,
+                            success: false,
+                        },
                     });
                 }
             } else {
-                const totalSiblingCount = await OrderModel.countDocuments({
-                    paymentId: existingPaymentId,
-                    is_deleted: { $ne: true },
-                    isPaid: { $ne: true },
-                    status: { $ne: "cancelled" },
-                    payment_status: { $nin: ["Đã thanh toán", "paid", "PAID", "Đã hủy", "Hoàn tiền"] },
-                }).session(session);
-
-                if (totalSiblingCount !== targetOrders.length) {
-                    await session.abortTransaction();
-                    return response.status(400).json({
-                        message: "Không được tách hoặc gộp lẻ các món từ phiên thanh toán khác nhau",
-                        error: true,
-                        success: false,
+                const updatedTableOrder = await TableOrderModel.findOneAndUpdate(
+                    {
+                        _id: tableOrderId,
+                        status: { $in: ["active", "ending"] },
+                        ...(isStaff ? {} : { userId: request.userId }),
+                    },
+                    { $set: { paymentId: finalCode } },
+                    { session, new: true }
+                );
+                if (!updatedTableOrder) {
+                    return abortTransactionWith({
+                        status: 404,
+                        payload: {
+                            message: "Không tìm thấy đơn tại bàn hợp lệ để cập nhật",
+                            error: true,
+                            success: false,
+                        },
                     });
                 }
             }
-        } else {
-            const targetTableOrder = await TableOrderModel.findById(tableOrderId).session(session);
-            if (!targetTableOrder) {
-                await session.abortTransaction();
-                return response.status(404).json({
-                    message: "Không tìm thấy đơn tại bàn",
-                    error: true,
-                    success: false,
-                });
-            }
-            if (!isStaff && (!targetTableOrder.userId || targetTableOrder.userId.toString() !== String(request.userId))) {
-                await session.abortTransaction();
-                return response.status(403).json({
-                    message: "Bạn không có quyền cập nhật mã thanh toán cho bàn này",
-                    error: true,
-                    success: false,
-                });
-            }
-            if (!["active", "ending"].includes(targetTableOrder.status)) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: "Không thể gán mã thanh toán cho đơn bàn đã thanh toán hoặc đã hủy",
-                    error: true,
-                    success: false,
-                });
-            }
-        }
 
-        // Prevent hijacking another order/booking/tableOrder's payment code inside transaction
-        const [conflictOrder, conflictBooking, conflictTableOrder] = await Promise.all([
-            OrderModel.findOne({
-                paymentId: finalCode,
-                ...(hasOrders ? { _id: { $nin: uniqueOrderIds } } : {}),
-            }).select("_id").session(session),
-            BookingModel.findOne({ paymentIntentId: finalCode }).select("_id").session(session),
-            TableOrderModel.findOne({
-                paymentId: finalCode,
-                ...(hasTableOrder ? { _id: { $ne: tableOrderId } } : {}),
-            }).select("_id").session(session),
-        ]);
-
-        if (conflictOrder || conflictBooking || conflictTableOrder) {
-            await session.abortTransaction();
-            return response.status(409).json({
-                message: "Mã thanh toán này đã được gắn cho đơn khác",
-                error: true,
-                success: false,
-            });
-        }
-
-        if (hasOrders) {
-            const updateResult = await OrderModel.updateMany(
-                {
-                    _id: { $in: uniqueOrderIds },
-                    is_deleted: { $ne: true },
-                    isPaid: { $ne: true },
-                    status: { $ne: "cancelled" },
-                    payment_status: { $nin: ["Đã thanh toán", "paid", "PAID", "Đã hủy", "Hoàn tiền"] },
-                    ...(isStaff ? {} : { userId: request.userId }),
+            return {
+                status: 200,
+                payload: {
+                    message: "Đã gán mã SePay thành công",
+                    success: true,
+                    error: false,
+                    paymentCode: finalCode,
                 },
-                { $set: { paymentId: finalCode } },
-                { session }
-            );
-            if (updateResult.matchedCount === 0) {
-                await session.abortTransaction();
-                return response.status(404).json({
-                    message: "Không tìm thấy đơn hàng hợp lệ để cập nhật",
-                    error: true,
-                    success: false,
-                });
-            }
-            if (updateResult.matchedCount !== uniqueOrderIds.length) {
-                await session.abortTransaction();
-                return response.status(409).json({
-                    message: "Trạng thái đơn hàng đã thay đổi, vui lòng thử lại",
-                    error: true,
-                    success: false,
-                });
-            }
-        } else {
-            const updatedTableOrder = await TableOrderModel.findOneAndUpdate(
-                {
-                    _id: tableOrderId,
-                    status: { $in: ["active", "ending"] },
-                    ...(isStaff ? {} : { userId: request.userId }),
-                },
-                { $set: { paymentId: finalCode } },
-                { session, new: true }
-            );
-            if (!updatedTableOrder) {
-                await session.abortTransaction();
-                return response.status(404).json({
-                    message: "Không tìm thấy đơn tại bàn hợp lệ để cập nhật",
-                    error: true,
-                    success: false,
-                });
-            }
-        }
-
-        await session.commitTransaction();
-
-        return response.status(200).json({
-            message: "Đã gán mã SePay thành công",
-            success: true,
-            error: false,
-            paymentCode: finalCode,
+            };
         });
+
+        return response.status(txOutcome.status).json(txOutcome.payload);
     } catch (error) {
-        if (session.inTransaction()) {
-            await session.abortTransaction();
-        }
         return handleControllerError(response, error, "Lỗi khi gán mã thanh toán SePay");
-    } finally {
-        await session.endSession();
     }
 }
 
@@ -580,7 +852,7 @@ export async function cleanupCancelledPaymentController(request, response) {
             ...(isStaff ? {} : { userId }),
             isTemporary: true,
             isPaid: { $ne: true },
-            payment_status: { $ne: "Đã thanh toán" },
+            payment_status: { $nin: [...PAID_PAYMENT_STATUSES, "Hoàn tiền"] },
         });
 
         // 2. Atomically cancel pending unpaid booking (no blanket !booking.userId bypass!)
@@ -653,7 +925,7 @@ export async function cleanupCancelledPaymentController(request, response) {
                 bookingId: cancelledBooking._id,
                 ...(!isStaff && cancelledBooking.userId ? { userId } : {}),
                 isPaid: { $ne: true },
-                payment_status: { $ne: "Đã thanh toán" },
+                payment_status: { $nin: [...PAID_PAYMENT_STATUSES, "Hoàn tiền"] },
             });
         }
 
@@ -669,6 +941,20 @@ export async function cleanupCancelledPaymentController(request, response) {
 
 export async function paymentController(request, response) {
     const userId = request.userId;
+    const rawIdempotencyKey = request.get("Idempotency-Key");
+    let idempotencyKey = null;
+    if (rawIdempotencyKey !== undefined) {
+        const trimmedKey = String(rawIdempotencyKey).trim();
+        if (!IDEMPOTENCY_KEY_REGEX.test(trimmedKey)) {
+            return response.status(400).json({
+                message: "Idempotency-Key không hợp lệ (cần 8–128 ký tự ASCII an toàn).",
+                error: true,
+                success: false,
+            });
+        }
+        idempotencyKey = trimmedKey;
+    }
+
     const {
         list_items,
         addressId,
@@ -829,399 +1115,494 @@ export async function paymentController(request, response) {
         requestedQtyByProduct.set(rawPid, (requestedQtyByProduct.get(rawPid) || 0) + quantity);
     }
 
+    // Claim optional Checkout Idempotency-Key BEFORE generating payment code or opening a DB transaction
+    let idempotencyRecordId = null;
+    if (idempotencyKey) {
+        try {
+            const requestHash = buildCheckoutRequestHash({
+                parsedItems,
+                orderType,
+                tableNumber: cleanTableNumber,
+                voucherCode,
+                addressId,
+                customerContact: cleanCustomerContact,
+            });
+            const claim = await claimCheckoutIdempotencyKey({
+                userId,
+                key: idempotencyKey,
+                requestHash,
+            });
+            if (claim.action === "replay") {
+                response.setHeader("X-Idempotency-Replayed", "true");
+                return response.status(claim.status).json(claim.payload);
+            }
+            if (claim.action === "conflict") {
+                return response.status(claim.status).json(claim.payload);
+            }
+            idempotencyRecordId = claim.recordId;
+        } catch (error) {
+            return handleControllerError(response, error, "Không thể xác thực khóa giao dịch thanh toán");
+        }
+    }
+
     // Generate unique payment code BEFORE opening the MongoDB transaction
     let paymentCode;
     try {
         paymentCode = await getUniquePaymentCode();
     } catch (error) {
+        await markCheckoutIdempotencyFailed(idempotencyRecordId);
         return handleControllerError(response, error, "Không thể khởi tạo mã thanh toán");
     }
 
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
     try {
-        const user = await UserModel.findById(userId).session(session);
-        if (!user) {
-            await session.abortTransaction();
-            return response.status(404).json({
-                message: "Không tìm thấy User",
-                error: true,
-                success: false,
-            });
-        }
-
-        if (orderType === "dine_in" && cleanTableNumber) {
-            const normalizedTableNum = cleanTableNumber.toUpperCase();
-            const targetTable = await TableModel.findOne({ tableNumber: normalizedTableNum }).session(session);
-            if (!targetTable) {
-                await session.abortTransaction();
-                return response.status(404).json({
-                    message: `Không tìm thấy Bàn ${normalizedTableNum} trong hệ thống.`,
-                    error: true,
-                    success: false,
-                });
-            }
-            if (targetTable.status === "maintenance" || targetTable.isActive === false) {
-                await session.abortTransaction();
-                return response.status(409).json({
-                    message: `Bàn ${normalizedTableNum} đang bảo trì hoặc ngừng phục vụ, không thể đặt món.`,
-                    error: true,
-                    success: false,
-                });
-            }
-            cleanTableNumber = normalizedTableNum;
-        }
-
-        const uniqueProductIds = [...requestedQtyByProduct.keys()];
-        const dbProducts = await ProductModel.find({ _id: { $in: uniqueProductIds } }).session(session);
-        const productMap = new Map(dbProducts.map((p) => [p._id.toString(), p]));
-
-        // Check aggregated requested quantity per productId against max cap & authoritative stock
-        for (const [pId, totalRequested] of requestedQtyByProduct.entries()) {
-            const dbProduct = productMap.get(pId);
-            if (!dbProduct || dbProduct.isDeleted || dbProduct.publish !== true) {
-                await session.abortTransaction();
-                return response.status(404).json({
-                    message: "Sản phẩm không tồn tại hoặc đã ngừng phục vụ",
-                    error: true,
-                    success: false,
-                });
-            }
-            if (totalRequested > MAX_ITEM_QTY) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: `Tổng số lượng món "${dbProduct.name}" (${totalRequested}) vượt quá giới hạn tối đa ${MAX_ITEM_QTY} sản phẩm.`,
-                    error: true,
-                    success: false,
-                });
-            }
-            if (
-                dbProduct.status === "out_of_stock" ||
-                (typeof dbProduct.stock === "number" && totalRequested > dbProduct.stock)
-            ) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: `Món "${dbProduct.name}" hiện không đủ số lượng trong kho (còn ${dbProduct.stock || 0}, yêu cầu ${totalRequested})`,
-                    error: true,
-                    success: false,
-                });
-            }
-        }
-
-        let verifiedSubTotalAmt = 0;
-        const verifiedItems = [];
-
-        for (const item of parsedItems) {
-            const dbProduct = productMap.get(item.productId);
-            const optionCheck = resolveVerifiedOptions(dbProduct, item.selectedOptions);
-            if (!optionCheck.valid) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: optionCheck.message,
-                    error: true,
-                    success: false,
+        const txOutcome = await runTransactionWithRetry(async (session) => {
+            const user = await UserModel.findById(userId).session(session);
+            if (!user) {
+                return abortTransactionWith({
+                    status: 404,
+                    payload: {
+                        message: "Không tìm thấy User",
+                        error: true,
+                        success: false,
+                    },
                 });
             }
 
-            const unitPrice = Math.max(
-                0,
-                pricewithDiscount(dbProduct.price, dbProduct.discount || 0) + optionCheck.optionsPrice
-            );
-            const itemSubTotal = Math.round(unitPrice * item.quantity);
-            verifiedSubTotalAmt += itemSubTotal;
+            let resolvedTableNumber = cleanTableNumber;
+            if (orderType === "dine_in" && resolvedTableNumber) {
+                const normalizedTableNum = resolvedTableNumber.toUpperCase();
+                const targetTable = await TableModel.findOne({ tableNumber: normalizedTableNum }).session(session);
+                if (!targetTable) {
+                    return abortTransactionWith({
+                        status: 404,
+                        payload: {
+                            message: `Không tìm thấy Bàn ${normalizedTableNum} trong hệ thống.`,
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+                if (targetTable.status === "maintenance" || targetTable.isActive === false) {
+                    return abortTransactionWith({
+                        status: 409,
+                        payload: {
+                            message: `Bàn ${normalizedTableNum} đang bảo trì hoặc ngừng phục vụ, không thể đặt món.`,
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+                resolvedTableNumber = normalizedTableNum;
+            }
 
-            verifiedItems.push({
-                productId: dbProduct,
-                quantity: item.quantity,
-                selectedOptions: optionCheck.selectedOptions,
-                notes: item.notes,
-                cartItemId: item.cartItemId,
-                unitPrice,
-                itemSubTotal,
-                isEligible: true,
-            });
-        }
+            const uniqueProductIds = [...requestedQtyByProduct.keys()];
+            const dbProducts = await ProductModel.find({ _id: { $in: uniqueProductIds } }).session(session);
+            const productMap = new Map(dbProducts.map((p) => [p._id.toString(), p]));
 
-        // Validate voucher
-        let regularVoucher = null;
-        let discountAmount = 0;
-        const now = new Date();
+            // Check aggregated requested quantity per productId against max cap & authoritative stock
+            for (const [pId, totalRequested] of requestedQtyByProduct.entries()) {
+                const dbProduct = productMap.get(pId);
+                if (!dbProduct || dbProduct.isDeleted || dbProduct.publish !== true) {
+                    return abortTransactionWith({
+                        status: 404,
+                        payload: {
+                            message: "Sản phẩm không tồn tại hoặc đã ngừng phục vụ",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+                if (totalRequested > MAX_ITEM_QTY) {
+                    return abortTransactionWith({
+                        status: 400,
+                        payload: {
+                            message: `Tổng số lượng món "${dbProduct.name}" (${totalRequested}) vượt quá giới hạn tối đa ${MAX_ITEM_QTY} sản phẩm.`,
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+                if (
+                    dbProduct.status === "out_of_stock" ||
+                    (typeof dbProduct.stock === "number" && totalRequested > dbProduct.stock)
+                ) {
+                    return abortTransactionWith({
+                        status: 400,
+                        payload: {
+                            message: `Món "${dbProduct.name}" hiện không đủ số lượng trong kho (còn ${dbProduct.stock || 0}, yêu cầu ${totalRequested})`,
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+            }
 
-        if (cleanVoucherCode) {
-            regularVoucher = await VoucherModel.findOne({
-                code: cleanVoucherCode,
-                isActive: true,
-                discountType: { $in: VALID_VOUCHER_TYPES },
-                startDate: { $lte: now },
-                endDate: { $gte: now },
-                ...VOUCHER_USAGE_FILTER,
-            }).session(session);
+            let verifiedSubTotalAmt = 0;
+            const verifiedItems = [];
 
-            const isExhausted =
-                regularVoucher &&
-                regularVoucher.usageLimit !== null &&
-                regularVoucher.usageLimit !== undefined &&
-                regularVoucher.usageLimit !== -1 &&
-                (regularVoucher.usageLimit < -1 ||
-                    (regularVoucher.usageLimit >= 0 &&
-                        (regularVoucher.usageCount || 0) >= regularVoucher.usageLimit));
+            for (const item of parsedItems) {
+                const dbProduct = productMap.get(item.productId);
+                const optionCheck = resolveVerifiedOptions(dbProduct, item.selectedOptions);
+                if (!optionCheck.valid) {
+                    return abortTransactionWith({
+                        status: 400,
+                        payload: {
+                            message: optionCheck.message,
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
 
-            if (!regularVoucher || isExhausted) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: "Mã giảm giá không hợp lệ, đã hết hạn hoặc hết lượt sử dụng",
-                    error: true,
-                    success: false,
+                const unitPrice = Math.max(
+                    0,
+                    pricewithDiscount(dbProduct.price, dbProduct.discount || 0) + optionCheck.optionsPrice
+                );
+                const itemSubTotal = Math.round(unitPrice * item.quantity);
+                verifiedSubTotalAmt += itemSubTotal;
+
+                verifiedItems.push({
+                    productId: dbProduct,
+                    quantity: item.quantity,
+                    selectedOptions: optionCheck.selectedOptions,
+                    notes: item.notes,
+                    cartItemId: item.cartItemId,
+                    unitPrice,
+                    itemSubTotal,
+                    isEligible: true,
                 });
             }
 
-            const alreadyUsed =
-                userId &&
-                regularVoucher.usersUsed?.some((id) => id.toString() === userId.toString());
-            if (alreadyUsed) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: "Bạn đã sử dụng voucher này rồi",
-                    error: true,
-                    success: false,
-                });
-            }
+            // Validate voucher
+            let regularVoucher = null;
+            let discountAmount = 0;
+            const now = new Date();
 
-            if (regularVoucher.isFirstTimeCustomer) {
-                const priorOrders = await OrderModel.countDocuments({
-                    userId,
-                    isTemporary: { $ne: true },
-                    is_deleted: { $ne: true },
-                    status: { $ne: "cancelled" },
-                    payment_status: { $ne: "Đã hủy" },
+            if (cleanVoucherCode) {
+                regularVoucher = await VoucherModel.findOne({
+                    code: cleanVoucherCode,
+                    isActive: true,
+                    discountType: { $in: VALID_VOUCHER_TYPES },
+                    startDate: { $lte: now },
+                    endDate: { $gte: now },
+                    ...VOUCHER_USAGE_FILTER,
                 }).session(session);
-                if (priorOrders > 0) {
-                    await session.abortTransaction();
-                    return response.status(400).json({
-                        message: "Mã giảm giá này chỉ dành cho khách hàng đặt món lần đầu",
-                        error: true,
-                        success: false,
-                    });
-                }
-            }
 
-            const minOrder = regularVoucher.minOrderValue || 0;
-            if (verifiedSubTotalAmt < minOrder) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: `Đơn hàng phải có giá trị tối thiểu ${minOrder.toLocaleString("vi-VN")}đ để sử dụng voucher này`,
-                    error: true,
-                    success: false,
-                });
-            }
+                const isExhausted =
+                    regularVoucher &&
+                    regularVoucher.usageLimit !== null &&
+                    regularVoucher.usageLimit !== undefined &&
+                    regularVoucher.usageLimit !== -1 &&
+                    (regularVoucher.usageLimit < -1 ||
+                        (regularVoucher.usageLimit >= 0 &&
+                            (regularVoucher.usageCount || 0) >= regularVoucher.usageLimit));
 
-            let eligibleSubTotal = verifiedSubTotalAmt;
-            if (!regularVoucher.applyForAllProducts) {
-                const voucherProductIds = (regularVoucher.products || []).map((id) => id.toString());
-                const voucherCategoryIds = (regularVoucher.categories || []).map((id) => id.toString());
-                if (voucherProductIds.length === 0 && voucherCategoryIds.length === 0) {
-                    await session.abortTransaction();
-                    return response.status(400).json({
-                        message: "Voucher này không áp dụng cho sản phẩm trong giỏ hàng",
-                        error: true,
-                        success: false,
+                if (!regularVoucher || isExhausted) {
+                    return abortTransactionWith({
+                        status: 400,
+                        payload: {
+                            message: "Mã giảm giá không hợp lệ, đã hết hạn hoặc hết lượt sử dụng",
+                            error: true,
+                            success: false,
+                        },
                     });
                 }
 
-                eligibleSubTotal = 0;
-                let hasEligible = false;
-                for (const item of verifiedItems) {
-                    const prodIdStr = item.productId._id.toString();
-                    const prodCatIds = Array.isArray(item.productId.category)
-                        ? item.productId.category.map((c) => (c?._id || c).toString())
-                        : [];
-                    const eligible =
-                        voucherProductIds.includes(prodIdStr) ||
-                        prodCatIds.some((cid) => voucherCategoryIds.includes(cid));
-                    item.isEligible = eligible;
-                    if (eligible) {
-                        hasEligible = true;
-                        eligibleSubTotal += item.itemSubTotal;
+                const alreadyUsed =
+                    userId &&
+                    regularVoucher.usersUsed?.some((id) => id.toString() === userId.toString());
+                if (alreadyUsed) {
+                    return abortTransactionWith({
+                        status: 400,
+                        payload: {
+                            message: "Bạn đã sử dụng voucher này rồi",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+
+                if (regularVoucher.isFirstTimeCustomer) {
+                    const priorOrders = await OrderModel.countDocuments({
+                        userId,
+                        isTemporary: { $ne: true },
+                        is_deleted: { $ne: true },
+                        status: { $ne: "cancelled" },
+                        payment_status: { $ne: "Đã hủy" },
+                    }).session(session);
+                    if (priorOrders > 0) {
+                        return abortTransactionWith({
+                            status: 400,
+                            payload: {
+                                message: "Mã giảm giá này chỉ dành cho khách hàng đặt món lần đầu",
+                                error: true,
+                                success: false,
+                            },
+                        });
                     }
                 }
 
-                if (!hasEligible) {
-                    await session.abortTransaction();
-                    return response.status(400).json({
-                        message: "Voucher này không áp dụng cho sản phẩm trong giỏ hàng",
-                        error: true,
-                        success: false,
+                const minOrder = regularVoucher.minOrderValue || 0;
+                if (verifiedSubTotalAmt < minOrder) {
+                    return abortTransactionWith({
+                        status: 400,
+                        payload: {
+                            message: `Đơn hàng phải có giá trị tối thiểu ${minOrder.toLocaleString("vi-VN")}đ để sử dụng voucher này`,
+                            error: true,
+                            success: false,
+                        },
                     });
                 }
-            }
 
-            if (regularVoucher.discountType === "percentage") {
-                discountAmount = Math.round((eligibleSubTotal * regularVoucher.discountValue) / 100);
-                if (regularVoucher.maxDiscount !== null && regularVoucher.maxDiscount !== undefined) {
-                    discountAmount = Math.min(discountAmount, Math.max(0, Math.round(regularVoucher.maxDiscount)));
+                let eligibleSubTotal = verifiedSubTotalAmt;
+                if (!regularVoucher.applyForAllProducts) {
+                    const voucherProductIds = (regularVoucher.products || []).map((id) => id.toString());
+                    const voucherCategoryIds = (regularVoucher.categories || []).map((id) => id.toString());
+                    if (voucherProductIds.length === 0 && voucherCategoryIds.length === 0) {
+                        return abortTransactionWith({
+                            status: 400,
+                            payload: {
+                                message: "Voucher này không áp dụng cho sản phẩm trong giỏ hàng",
+                                error: true,
+                                success: false,
+                            },
+                        });
+                    }
+
+                    eligibleSubTotal = 0;
+                    let hasEligible = false;
+                    for (const item of verifiedItems) {
+                        const prodIdStr = item.productId._id.toString();
+                        const prodCatIds = Array.isArray(item.productId.category)
+                            ? item.productId.category.map((c) => (c?._id || c).toString())
+                            : [];
+                        const eligible =
+                            voucherProductIds.includes(prodIdStr) ||
+                            prodCatIds.some((cid) => voucherCategoryIds.includes(cid));
+                        item.isEligible = eligible;
+                        if (eligible) {
+                            hasEligible = true;
+                            eligibleSubTotal += item.itemSubTotal;
+                        }
+                    }
+
+                    if (!hasEligible) {
+                        return abortTransactionWith({
+                            status: 400,
+                            payload: {
+                                message: "Voucher này không áp dụng cho sản phẩm trong giỏ hàng",
+                                error: true,
+                                success: false,
+                            },
+                        });
+                    }
                 }
-                discountAmount = Math.max(0, Math.min(discountAmount, eligibleSubTotal));
-            } else if (regularVoucher.discountType === "fixed") {
-                discountAmount = Math.max(0, Math.min(Math.round(regularVoucher.discountValue), eligibleSubTotal));
+
+                if (regularVoucher.discountType === "percentage") {
+                    discountAmount = Math.round((eligibleSubTotal * regularVoucher.discountValue) / 100);
+                    if (regularVoucher.maxDiscount !== null && regularVoucher.maxDiscount !== undefined) {
+                        discountAmount = Math.min(discountAmount, Math.max(0, Math.round(regularVoucher.maxDiscount)));
+                    }
+                    discountAmount = Math.max(0, Math.min(discountAmount, eligibleSubTotal));
+                } else if (regularVoucher.discountType === "fixed") {
+                    discountAmount = Math.max(0, Math.min(Math.round(regularVoucher.discountValue), eligibleSubTotal));
+                }
             }
-        }
 
-        // H7: Exact VND allocation across eligible items (sum(itemTotal) === finalTotal)
-        const itemDiscounts = allocateDiscountAcrossItems(verifiedItems, discountAmount);
-        const allocatedDiscountTotal = itemDiscounts.reduce((sum, d) => sum + d, 0);
-        const finalTotal = Math.max(0, Math.round(verifiedSubTotalAmt - allocatedDiscountTotal));
+            // H7: Exact VND allocation across eligible items (sum(itemTotal) === finalTotal)
+            const itemDiscounts = allocateDiscountAcrossItems(verifiedItems, discountAmount);
+            const allocatedDiscountTotal = itemDiscounts.reduce((sum, d) => sum + d, 0);
+            const finalTotal = Math.max(0, Math.round(verifiedSubTotalAmt - allocatedDiscountTotal));
 
-        // Free order (0 VND after vouchers)
-        if (finalTotal === 0) {
-            const orderItems = verifiedItems.map((item, idx) => {
-                const itemDiscount = itemDiscounts[idx];
-                const itemTotal = Math.max(0, item.itemSubTotal - itemDiscount);
-                return {
-                    userId,
-                    orderId: `ORD-${new mongoose.Types.ObjectId()}`,
-                    productId: item.productId._id,
-                    product_details: {
-                        name: item.productId.name || "Sản phẩm không tên",
-                        image: Array.isArray(item.productId.image)
-                            ? item.productId.image
-                            : [item.productId.image || ""],
-                    },
-                    quantity: item.quantity,
-                    selectedOptions: item.selectedOptions,
-                    notes: item.notes,
-                    cartItemId: item.cartItemId,
-                    paymentId: paymentCode,
-                    payment_status: "Đã thanh toán",
-                    isPaid: true,
-                    paidAt: now,
-                    isTemporary: false,
-                    delivery_address: addressId || null,
-                    customerContact: cleanCustomerContact,
-                    subTotalAmt: item.itemSubTotal,
-                    totalAmt: itemTotal,
-                    earnedPoints: 0,
-                    points_earned: 0,
-                    status: "confirmed",
-                    orderType,
-                    tableNumber: cleanTableNumber,
-                    voucherCode: regularVoucher?.code || null,
-                    voucherDiscount: itemDiscount,
-                    voucherType: regularVoucher?.discountType || null,
-                    voucherId: regularVoucher?._id || null,
-                    paymentAmount: 0,
-                };
-            });
-
-            const newOrders = await OrderModel.insertMany(orderItems, { session });
-            const newOrderIds = newOrders.map((order) => order._id);
-
-            if (regularVoucher) {
-                const updatedVoucher = await claimVoucherAtomically({
-                    voucherId: regularVoucher._id,
-                    userId,
-                    session,
-                    now,
+            // Free order (0 VND after vouchers)
+            if (finalTotal === 0) {
+                const orderItems = verifiedItems.map((item, idx) => {
+                    const itemDiscount = itemDiscounts[idx];
+                    const itemTotal = Math.max(0, item.itemSubTotal - itemDiscount);
+                    return {
+                        userId,
+                        orderId: `ORD-${new mongoose.Types.ObjectId()}`,
+                        productId: item.productId._id,
+                        product_details: {
+                            name: item.productId.name || "Sản phẩm không tên",
+                            image: Array.isArray(item.productId.image)
+                                ? item.productId.image
+                                : [item.productId.image || ""],
+                        },
+                        quantity: item.quantity,
+                        selectedOptions: item.selectedOptions,
+                        notes: item.notes,
+                        cartItemId: item.cartItemId,
+                        paymentId: paymentCode,
+                        payment_status: "Đã thanh toán",
+                        isPaid: true,
+                        paidAt: now,
+                        isTemporary: false,
+                        delivery_address: addressId || null,
+                        customerContact: cleanCustomerContact,
+                        subTotalAmt: item.itemSubTotal,
+                        totalAmt: itemTotal,
+                        earnedPoints: 0,
+                        points_earned: 0,
+                        status: "confirmed",
+                        orderType,
+                        tableNumber: resolvedTableNumber,
+                        voucherCode: regularVoucher?.code || null,
+                        voucherDiscount: itemDiscount,
+                        voucherType: regularVoucher?.discountType || null,
+                        voucherId: regularVoucher?._id || null,
+                        paymentAmount: 0,
+                    };
                 });
-                if (!updatedVoucher) {
-                    throw createDomainError(409, "Voucher đã hết hạn, bị vô hiệu hóa, hết lượt sử dụng hoặc đã được dùng");
+
+                const newOrders = await OrderModel.insertMany(orderItems, { session });
+                const newOrderIds = newOrders.map((order) => order._id);
+
+                if (regularVoucher) {
+                    const updatedVoucher = await claimVoucherAtomically({
+                        voucherId: regularVoucher._id,
+                        userId,
+                        session,
+                        now,
+                    });
+                    if (!updatedVoucher) {
+                        throw createDomainError(409, "Voucher đã hết hạn, bị vô hiệu hóa, hết lượt sử dụng hoặc đã được dùng");
+                    }
                 }
+
+                const stockUpdateResult = await updateProductStock(newOrderIds, session);
+                if (!stockUpdateResult.success) {
+                    throw createDomainError(400, stockUpdateResult.message);
+                }
+
+                await awardOrderPoints(newOrders, session);
+
+                const cartItemIds = verifiedItems.map((item) => item.cartItemId).filter(Boolean);
+                if (cartItemIds.length > 0) {
+                    await CartProductModel.deleteMany({ _id: { $in: cartItemIds }, userId }, { session });
+                    await UserModel.updateOne(
+                        { _id: userId },
+                        { $pull: { shopping_cart: { $in: cartItemIds } } },
+                        { session }
+                    );
+                }
+
+                const freeOrderPayload = {
+                    message: "Đặt hàng thành công",
+                    error: false,
+                    success: true,
+                    data: {
+                        message: "Đặt hàng thành công",
+                        orders: newOrders.map((o) => (typeof o.toObject === "function" ? o.toObject() : o)),
+                        voucherCode: regularVoucher?.code,
+                    },
+                    isFreeOrder: true,
+                };
+
+                if (idempotencyRecordId) {
+                    await CheckoutIdempotencyModel.updateOne(
+                        { _id: idempotencyRecordId },
+                        {
+                            $set: {
+                                status: "completed",
+                                responseStatus: 200,
+                                responseBody: freeOrderPayload,
+                                lockExpiresAt: null,
+                            },
+                        },
+                        { session }
+                    );
+                }
+
+                return {
+                    status: 200,
+                    payload: freeOrderPayload,
+                };
             }
 
-            const stockUpdateResult = await updateProductStock(newOrderIds, session);
-            if (!stockUpdateResult.success) {
-                throw createDomainError(400, stockUpdateResult.message);
-            }
+            // Paid order: create temporary orders awaiting SePay confirmation
+            await OrderModel.insertMany(
+                verifiedItems.map((el, idx) => {
+                    const itemDiscount = itemDiscounts[idx];
+                    const itemTotal = Math.max(0, el.itemSubTotal - itemDiscount);
+                    const itemPoints = Math.floor(itemTotal / 10000);
+                    return {
+                        userId,
+                        orderId: `TEMP-${new mongoose.Types.ObjectId()}`,
+                        productId: el.productId._id,
+                        product_details: {
+                            name: el.productId.name || "Sản phẩm không tên",
+                            image: Array.isArray(el.productId.image)
+                                ? el.productId.image
+                                : [el.productId.image || ""],
+                        },
+                        quantity: el.quantity,
+                        selectedOptions: el.selectedOptions,
+                        notes: el.notes,
+                        cartItemId: el.cartItemId,
+                        paymentId: paymentCode,
+                        payment_status: "Chờ thanh toán",
+                        delivery_address: addressId || null,
+                        customerContact: cleanCustomerContact,
+                        subTotalAmt: el.itemSubTotal,
+                        totalAmt: itemTotal,
+                        earnedPoints: itemPoints,
+                        points_earned: itemPoints,
+                        status: "pending",
+                        isTemporary: true,
+                        voucherCode: regularVoucher?.code || null,
+                        voucherDiscount: itemDiscount,
+                        voucherType: regularVoucher?.discountType || null,
+                        voucherId: regularVoucher?._id || null,
+                        tableNumber: resolvedTableNumber,
+                        orderType,
+                        paymentAmount: finalTotal,
+                    };
+                }),
+                { session }
+            );
 
-            await awardOrderPoints(newOrders, session);
+            const checkoutUrl = `/payment/sepay?paymentId=${paymentCode}`;
+            const paidOrderPayload = {
+                id: paymentCode,
+                url: checkoutUrl,
+                checkoutUrl,
+                amount: Math.round(finalTotal),
+                memo: paymentCode,
+                data: {
+                    url: checkoutUrl,
+                },
+            };
 
-            const cartItemIds = verifiedItems.map((item) => item.cartItemId).filter(Boolean);
-            if (cartItemIds.length > 0) {
-                await CartProductModel.deleteMany({ _id: { $in: cartItemIds }, userId }, { session });
-                await UserModel.updateOne(
-                    { _id: userId },
-                    { $pull: { shopping_cart: { $in: cartItemIds } } },
+            if (idempotencyRecordId) {
+                await CheckoutIdempotencyModel.updateOne(
+                    { _id: idempotencyRecordId },
+                    {
+                        $set: {
+                            status: "completed",
+                            responseStatus: 200,
+                            responseBody: paidOrderPayload,
+                            lockExpiresAt: null,
+                        },
+                    },
                     { session }
                 );
             }
 
-            await session.commitTransaction();
-
-            return response.status(200).json({
-                message: "Đặt hàng thành công",
-                error: false,
-                success: true,
-                data: {
-                    message: "Đặt hàng thành công",
-                    orders: newOrders,
-                    voucherCode: regularVoucher?.code,
-                },
-                isFreeOrder: true,
-            });
-        }
-
-        // Paid order: create temporary orders awaiting SePay confirmation
-        await OrderModel.insertMany(
-            verifiedItems.map((el, idx) => {
-                const itemDiscount = itemDiscounts[idx];
-                const itemTotal = Math.max(0, el.itemSubTotal - itemDiscount);
-                const itemPoints = Math.floor(itemTotal / 10000);
-                return {
-                    userId,
-                    orderId: `TEMP-${new mongoose.Types.ObjectId()}`,
-                    productId: el.productId._id,
-                    product_details: {
-                        name: el.productId.name || "Sản phẩm không tên",
-                        image: Array.isArray(el.productId.image)
-                            ? el.productId.image
-                            : [el.productId.image || ""],
-                    },
-                    quantity: el.quantity,
-                    selectedOptions: el.selectedOptions,
-                    notes: el.notes,
-                    cartItemId: el.cartItemId,
-                    paymentId: paymentCode,
-                    payment_status: "Chờ thanh toán",
-                    delivery_address: addressId || null,
-                    customerContact: cleanCustomerContact,
-                    subTotalAmt: el.itemSubTotal,
-                    totalAmt: itemTotal,
-                    earnedPoints: itemPoints,
-                    points_earned: itemPoints,
-                    status: "pending",
-                    isTemporary: true,
-                    voucherCode: regularVoucher?.code || null,
-                    voucherDiscount: itemDiscount,
-                    voucherType: regularVoucher?.discountType || null,
-                    voucherId: regularVoucher?._id || null,
-                    tableNumber: cleanTableNumber,
-                    orderType,
-                    paymentAmount: finalTotal,
-                };
-            }),
-            { session }
-        );
-
-        await session.commitTransaction();
-
-        const checkoutUrl = `/payment/sepay?paymentId=${paymentCode}`;
-        return response.status(200).json({
-            id: paymentCode,
-            url: checkoutUrl,
-            checkoutUrl,
-            amount: Math.round(finalTotal),
-            memo: paymentCode,
-            data: {
-                url: checkoutUrl,
-            },
+            return {
+                status: 200,
+                payload: paidOrderPayload,
+            };
         });
-    } catch (error) {
-        if (session.inTransaction()) {
-            await session.abortTransaction();
+
+        if (txOutcome.status >= 400) {
+            await markCheckoutIdempotencyFailed(idempotencyRecordId);
         }
+
+        return response.status(txOutcome.status).json(txOutcome.payload);
+    } catch (error) {
+        await markCheckoutIdempotencyFailed(idempotencyRecordId);
         return handleControllerError(response, error, "Lỗi khi tạo phiên thanh toán");
-    } finally {
-        await session.endSession();
     }
 }
 
@@ -1332,214 +1713,230 @@ export async function updateOrderStatusController(request, response) {
     }
     const cleanCancelReason = typeof cancelReason === "string" ? cancelReason.trim() : "";
 
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
     try {
-        const order = await OrderModel.findOne({ _id: orderId, is_deleted: { $ne: true } }).session(session);
-        if (!order) {
-            await session.abortTransaction();
-            return response.status(404).json({
-                message: "Không tìm thấy đơn hàng",
-                error: true,
-                success: false,
-            });
-        }
-
-        const siblingOrders = order.paymentId && order.paymentId.trim() !== ""
-            ? await OrderModel.find({ paymentId: order.paymentId, is_deleted: { $ne: true } }).session(session)
-            : [order];
-
-        const anyCancelled = siblingOrders.some((s) => isOrderCancelled(s));
-        const now = new Date();
-
-        if (status === "Đã thanh toán") {
-            if (anyCancelled) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: "Không thể chuyển đơn hàng đã hủy hoặc đã hoàn tiền sang Đã thanh toán",
-                    error: true,
-                    success: false,
+        const txOutcome = await runTransactionWithRetry(async (session) => {
+            const order = await OrderModel.findOne({ _id: orderId, is_deleted: { $ne: true } }).session(session);
+            if (!order) {
+                return abortTransactionWith({
+                    status: 404,
+                    payload: {
+                        message: "Không tìm thấy đơn hàng",
+                        error: true,
+                        success: false,
+                    },
                 });
             }
 
-            const unpaidSiblings = siblingOrders.filter((s) => !isOrderPaid(s));
-            if (unpaidSiblings.length > 0) {
-                for (const s of unpaidSiblings) {
-                    if (s.orderId?.startsWith("TEMP-")) {
-                        s.orderId = s.orderId.replace(/^TEMP-/, "ORD-");
-                    }
-                    s.payment_status = "Đã thanh toán";
-                    s.isPaid = true;
-                    s.paidAt = now;
-                    s.isTemporary = false;
-                    s.status = "completed";
-                    await s.save({ session });
-                }
+            const siblingOrders = order.paymentId && order.paymentId.trim() !== ""
+                ? await OrderModel.find({ paymentId: order.paymentId, is_deleted: { $ne: true } }).session(session)
+                : [order];
 
-                const stockUpdateResult = await updateProductStock(
-                    unpaidSiblings.map((o) => o._id),
-                    session
-                );
-                if (!stockUpdateResult.success) {
-                    throw createDomainError(400, stockUpdateResult.message);
-                }
-
-                for (const { voucherCode: vCode, userId: vUserId } of collectDistinctVoucherClaims(unpaidSiblings)) {
-                    const claimed = await claimVoucherAtomically({
-                        voucherCode: vCode,
-                        userId: vUserId,
-                        session,
-                        now,
-                    });
-                    if (!claimed) {
-                        throw createDomainError(
-                            409,
-                            `Voucher "${vCode}" không còn hiệu lực, đã hết lượt sử dụng hoặc đã được dùng`
-                        );
-                    }
-                }
-
-                await awardOrderPoints(unpaidSiblings, session);
+            const transitionCheck = validateOrderStatusTransition(siblingOrders, status);
+            if (!transitionCheck.allowed) {
+                return abortTransactionWith({
+                    status: 400,
+                    payload: {
+                        message: transitionCheck.message,
+                        error: true,
+                        success: false,
+                    },
+                });
             }
-        } else if (status === "Đã hủy" || status === "Hoàn tiền") {
-            const paidSiblings = siblingOrders.filter((s) => isOrderPaid(s));
-            if (paidSiblings.length > 0) {
-                await restoreProductStock(
-                    paidSiblings.map((o) => o._id),
-                    session
-                );
 
-                for (const { voucherCode: vCode, userId: vUserId } of collectDistinctVoucherClaims(paidSiblings)) {
-                    await VoucherModel.updateOne(
-                        { code: vCode, usageCount: { $gt: 0 } },
-                        {
-                            $inc: { usageCount: -1 },
-                            ...(vUserId ? { $pull: { usersUsed: vUserId } } : {}),
-                        },
-                        { session }
-                    );
-                    if (vUserId) {
-                        await VoucherModel.updateOne(
-                            { code: vCode, usersUsed: vUserId },
-                            { $pull: { usersUsed: vUserId } },
-                            { session }
-                        );
+            if (transitionCheck.noop) {
+                return {
+                    status: 200,
+                    payload: {
+                        message: "Cập nhật trạng thái thành công",
+                        data: order,
+                        error: false,
+                        success: true,
+                    },
+                };
+            }
+
+            const now = new Date();
+
+            if (status === "Đã thanh toán") {
+                const unpaidSiblings = siblingOrders.filter((s) => !isOrderPaid(s));
+                if (unpaidSiblings.length > 0) {
+                    for (const s of unpaidSiblings) {
+                        if (s.orderId?.startsWith("TEMP-")) {
+                            s.orderId = s.orderId.replace(/^TEMP-/, "ORD-");
+                        }
+                        s.payment_status = "Đã thanh toán";
+                        s.isPaid = true;
+                        s.paidAt = now;
+                        s.isTemporary = false;
+                        s.status = "completed";
+                        await s.save({ session });
                     }
-                }
 
-                // Deduct previously earned loyalty points (clamped >= 0, idempotent via pointsHistory)
-                const pointsByUser = new Map();
-                for (const ps of paidSiblings) {
-                    if (!ps.userId) continue;
-                    const pts = Math.max(0, Math.floor(Number(ps.earnedPoints || ps.points_earned || 0)));
-                    if (pts <= 0) continue;
-                    const uidStr = ps.userId.toString();
-                    if (!pointsByUser.has(uidStr)) {
-                        pointsByUser.set(uidStr, { userId: ps.userId, orders: [] });
+                    const stockUpdateResult = await updateProductStock(
+                        unpaidSiblings.map((o) => o._id),
+                        session
+                    );
+                    if (!stockUpdateResult.success) {
+                        throw createDomainError(400, stockUpdateResult.message);
                     }
-                    pointsByUser.get(uidStr).orders.push({ orderId: ps.orderId, points: pts });
-                }
 
-                for (const { userId: uid, orders: userPaidOrders } of pointsByUser.values()) {
-                    const userDoc = await UserModel.findById(uid)
-                        .select("rewardsPoint pointsHistory")
-                        .session(session);
-                    if (!userDoc) continue;
-
-                    const earnedOrderIds = new Set(
-                        (userDoc.pointsHistory || [])
-                            .filter((h) => h.type === "earned")
-                            .map((h) => h.orderId)
-                    );
-                    const reversedOrderIds = new Set(
-                        (userDoc.pointsHistory || [])
-                            .filter((h) => h.type === "admin_adjustment" && h.points < 0)
-                            .map((h) => h.orderId)
-                    );
-
-                    let deductTotal = 0;
-                    const adjustments = [];
-                    for (const entry of userPaidOrders) {
-                        if (earnedOrderIds.has(entry.orderId) && !reversedOrderIds.has(entry.orderId)) {
-                            deductTotal += entry.points;
-                            adjustments.push({
-                                orderId: entry.orderId,
-                                points: -entry.points,
-                                type: "admin_adjustment",
-                                description: `Thu hồi điểm do đơn hàng ${entry.orderId} chuyển sang "${status}"`,
-                                createdAt: now,
-                            });
+                    for (const { voucherCode: vCode, userId: vUserId } of collectDistinctVoucherClaims(unpaidSiblings)) {
+                        const claimed = await claimVoucherAtomically({
+                            voucherCode: vCode,
+                            userId: vUserId,
+                            session,
+                            now,
+                        });
+                        if (!claimed) {
+                            throw createDomainError(
+                                409,
+                                `Voucher "${vCode}" không còn hiệu lực, đã hết lượt sử dụng hoặc đã được dùng`
+                            );
                         }
                     }
 
-                    if (adjustments.length > 0) {
-                        const nextPoints = Math.max(0, (Number(userDoc.rewardsPoint) || 0) - deductTotal);
-                        await UserModel.updateOne(
-                            { _id: uid },
+                    await awardOrderPoints(unpaidSiblings, session);
+                }
+            } else if (status === "Đã hủy" || status === "Hoàn tiền") {
+                const paidSiblings = siblingOrders.filter((s) => isOrderPaid(s));
+                if (paidSiblings.length > 0) {
+                    await restoreProductStock(
+                        paidSiblings.map((o) => o._id),
+                        session
+                    );
+
+                    for (const { voucherCode: vCode, userId: vUserId } of collectDistinctVoucherClaims(paidSiblings)) {
+                        await VoucherModel.updateOne(
+                            { code: vCode, usageCount: { $gt: 0 } },
                             {
-                                $set: { rewardsPoint: nextPoints },
-                                $push: { pointsHistory: { $each: adjustments } },
+                                $inc: { usageCount: -1 },
+                                ...(vUserId ? { $pull: { usersUsed: vUserId } } : {}),
                             },
                             { session }
                         );
+                        if (vUserId) {
+                            await VoucherModel.updateOne(
+                                { code: vCode, usersUsed: vUserId },
+                                { $pull: { usersUsed: vUserId } },
+                                { session }
+                            );
+                        }
+                    }
+
+                    // Deduct previously earned loyalty points (clamped >= 0, idempotent via pointsHistory)
+                    const pointsByUser = new Map();
+                    for (const ps of paidSiblings) {
+                        if (!ps.userId) continue;
+                        const pts = Math.max(0, Math.floor(Number(ps.earnedPoints || ps.points_earned || 0)));
+                        if (pts <= 0) continue;
+                        const uidStr = ps.userId.toString();
+                        if (!pointsByUser.has(uidStr)) {
+                            pointsByUser.set(uidStr, { userId: ps.userId, orders: [] });
+                        }
+                        pointsByUser.get(uidStr).orders.push({ orderId: ps.orderId, points: pts });
+                    }
+
+                    for (const { userId: uid, orders: userPaidOrders } of pointsByUser.values()) {
+                        const userDoc = await UserModel.findById(uid)
+                            .select("rewardsPoint pointsHistory")
+                            .session(session);
+                        if (!userDoc) continue;
+
+                        const earnedOrderIds = new Set(
+                            (userDoc.pointsHistory || [])
+                                .filter((h) => h.type === "earned")
+                                .map((h) => h.orderId)
+                        );
+                        const reversedOrderIds = new Set(
+                            (userDoc.pointsHistory || [])
+                                .filter((h) => h.type === "admin_adjustment" && h.points < 0)
+                                .map((h) => h.orderId)
+                        );
+
+                        let deductTotal = 0;
+                        const adjustments = [];
+                        for (const entry of userPaidOrders) {
+                            if (earnedOrderIds.has(entry.orderId) && !reversedOrderIds.has(entry.orderId)) {
+                                deductTotal += entry.points;
+                                adjustments.push({
+                                    orderId: entry.orderId,
+                                    points: -entry.points,
+                                    type: "admin_adjustment",
+                                    description: `Thu hồi điểm do đơn hàng ${entry.orderId} chuyển sang "${status}"`,
+                                    createdAt: now,
+                                });
+                            }
+                        }
+
+                        if (adjustments.length > 0) {
+                            const nextPoints = Math.max(0, (Number(userDoc.rewardsPoint) || 0) - deductTotal);
+                            await UserModel.updateOne(
+                                { _id: uid },
+                                {
+                                    $set: { rewardsPoint: nextPoints },
+                                    $push: { pointsHistory: { $each: adjustments } },
+                                },
+                                { session }
+                            );
+                        }
                     }
                 }
-            }
 
-            await OrderModel.updateMany(
-                { _id: { $in: siblingOrders.map((o) => o._id) } },
-                {
-                    $set: {
-                        isPaid: false,
-                        status: "cancelled",
-                        payment_status: status,
-                        cancelledAt: now,
-                        cancelReason: cleanCancelReason || order.cancelReason || "",
+                const cancelUpdateRes = await OrderModel.updateMany(
+                    {
+                        _id: { $in: siblingOrders.map((o) => o._id) },
+                        status: { $ne: "cancelled" },
+                        payment_status: { $nin: TERMINAL_PAYMENT_STATUSES },
                     },
+                    {
+                        $set: {
+                            isPaid: false,
+                            status: "cancelled",
+                            payment_status: status,
+                            cancelledAt: now,
+                            cancelReason: cleanCancelReason || order.cancelReason || "",
+                        },
+                    },
+                    { session }
+                );
+                if ((cancelUpdateRes.modifiedCount || 0) !== siblingOrders.length) {
+                    return abortTransactionWith({
+                        status: 409,
+                        payload: {
+                            message: "Trạng thái đơn hàng vừa thay đổi, vui lòng tải lại và thử lại",
+                            error: true,
+                            success: false,
+                        },
+                    });
+                }
+            } else if (status === "Chờ thanh toán") {
+                await OrderModel.updateMany(
+                    {
+                        _id: { $in: siblingOrders.map((o) => o._id) },
+                        isPaid: { $ne: true },
+                        status: { $ne: "cancelled" },
+                        payment_status: { $nin: [...PAID_PAYMENT_STATUSES, ...TERMINAL_PAYMENT_STATUSES] },
+                    },
+                    { $set: { payment_status: "Chờ thanh toán", status: "pending" } },
+                    { session }
+                );
+            }
+
+            const updatedOrder = await OrderModel.findById(orderId).session(session);
+            return {
+                status: 200,
+                payload: {
+                    message: "Cập nhật trạng thái thành công",
+                    data: updatedOrder,
+                    error: false,
+                    success: true,
                 },
-                { session }
-            );
-        } else if (status === "Chờ thanh toán") {
-            if (siblingOrders.some((s) => isOrderPaid(s))) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: "Không thể chuyển đơn đã thanh toán về Chờ thanh toán (hãy chọn Hoàn tiền hoặc Đã hủy)",
-                    error: true,
-                    success: false,
-                });
-            }
-            if (anyCancelled) {
-                await session.abortTransaction();
-                return response.status(400).json({
-                    message: "Không thể chuyển đơn đã hủy về Chờ thanh toán",
-                    error: true,
-                    success: false,
-                });
-            }
-            await OrderModel.updateMany(
-                { _id: { $in: siblingOrders.map((o) => o._id) } },
-                { $set: { payment_status: "Chờ thanh toán", status: "pending" } },
-                { session }
-            );
-        }
-
-        const updatedOrder = await OrderModel.findById(orderId).session(session);
-        await session.commitTransaction();
-
-        return response.status(200).json({
-            message: "Cập nhật trạng thái thành công",
-            data: updatedOrder,
-            error: false,
-            success: true,
+            };
         });
+
+        return response.status(txOutcome.status).json(txOutcome.payload);
     } catch (error) {
-        if (session.inTransaction()) {
-            await session.abortTransaction();
-        }
         return handleControllerError(response, error, "Lỗi khi cập nhật trạng thái đơn hàng");
-    } finally {
-        await session.endSession();
     }
 }
 
@@ -1792,6 +2189,9 @@ export async function handleSePayWebhook(request, response) {
 
         try {
             await dbSession.withTransaction(async () => {
+                // Reset attempt-scoped state so transient transaction retries never leak stale data
+                emailData = null;
+                isLegacyDuplicate = false;
                 const now = new Date();
                 const [logDoc] = await PaymentWebhookLogModel.create(
                     [
@@ -1828,9 +2228,10 @@ export async function handleSePayWebhook(request, response) {
                     : null;
 
                 if (booking && bookingOrder) {
+                    const bookingOrderState = normalizeOrderPaymentState(bookingOrder);
                     if (
                         booking.status === "cancelled" ||
-                        isOrderCancelled(bookingOrder) ||
+                        !canTransitionOrderPaymentState(bookingOrderState, "paid") ||
                         bookingOrder.is_deleted === true
                     ) {
                         throw createManualReviewError(
@@ -1968,9 +2369,6 @@ export async function handleSePayWebhook(request, response) {
                     .session(dbSession);
 
                 if (tableOrder) {
-                    if (tableOrder.status === "cancelled") {
-                        throw createManualReviewError("Đơn tại bàn đã bị hủy - cần kiểm tra thủ công");
-                    }
                     if (tableOrder.status === "paid") {
                         await PaymentWebhookLogModel.updateOne(
                             { _id: logDoc._id },
@@ -1978,6 +2376,9 @@ export async function handleSePayWebhook(request, response) {
                             { session: dbSession }
                         );
                         return;
+                    }
+                    if (!canTransitionTableOrderStatus(tableOrder.status, "paid")) {
+                        throw createManualReviewError("Đơn tại bàn đã bị hủy - cần kiểm tra thủ công");
                     }
 
                     const rawExpectedAmount = Number(tableOrder.total) || 0;
@@ -1993,7 +2394,7 @@ export async function handleSePayWebhook(request, response) {
 
                     // Atomic claim inside transaction
                     const claimedTableOrder = await TableOrderModel.findOneAndUpdate(
-                        { _id: tableOrder._id, status: { $in: ["active", "ending"] } },
+                        { _id: tableOrder._id, status: { $in: ACTIVE_TABLE_ORDER_STATUSES } },
                         {
                             $set: {
                                 status: "paid",
@@ -2108,19 +2509,24 @@ export async function handleSePayWebhook(request, response) {
 
                     const allServed = tableOrder.items.every((i) => i.status === "served");
                     if (allServed) {
-                        const TableModel = (await import("../models/table.model.js")).default;
-                        if (tableOrder.tableId) {
-                            await TableModel.findByIdAndUpdate(
-                                tableOrder.tableId,
-                                { status: "available" },
-                                { session: dbSession }
-                            );
-                        } else if (tableOrder.tableNumber) {
-                            await TableModel.findOneAndUpdate(
-                                { tableNumber: tableOrder.tableNumber },
-                                { status: "available" },
-                                { session: dbSession }
-                            );
+                        const otherActiveFilter = buildOtherActiveTableOrderFilter(claimedTableOrder);
+                        const hasOtherActive = otherActiveFilter
+                            ? await TableOrderModel.exists(otherActiveFilter).session(dbSession)
+                            : false;
+                        if (!hasOtherActive) {
+                            if (tableOrder.tableId) {
+                                await TableModel.findOneAndUpdate(
+                                    { _id: tableOrder.tableId, status: "occupied" },
+                                    { $set: { status: "available" } },
+                                    { session: dbSession }
+                                );
+                            } else if (tableOrder.tableNumber) {
+                                await TableModel.findOneAndUpdate(
+                                    { tableNumber: tableOrder.tableNumber, status: "occupied" },
+                                    { $set: { status: "available" } },
+                                    { session: dbSession }
+                                );
+                            }
                         }
                     }
 
@@ -2146,14 +2552,20 @@ export async function handleSePayWebhook(request, response) {
                     return;
                 }
 
-                if (matchedOrders.some((o) => isOrderCancelled(o) || o.is_deleted === true)) {
+                if (
+                    matchedOrders.some(
+                        (o) =>
+                            o.is_deleted === true ||
+                            !canTransitionOrderPaymentState(normalizeOrderPaymentState(o), "paid")
+                    )
+                ) {
                     throw createManualReviewError(
-                        "Đơn hàng đã bị hủy hoặc đã xóa - cần kiểm tra thủ công"
+                        "Đơn hàng đã bị hủy, hoàn tiền hoặc có trạng thái không hợp lệ - cần kiểm tra thủ công"
                     );
                 }
 
                 const orders = matchedOrders.filter(
-                    (o) => !isOrderPaid(o) && UNPAID_PAYMENT_STATUSES.includes(o.payment_status || "")
+                    (o) => normalizeOrderPaymentState(o) === "pending" && UNPAID_PAYMENT_STATUSES.includes(o.payment_status || "")
                 );
 
                 if (orders.length === 0) {
@@ -2335,33 +2747,7 @@ export async function handleSePayWebhook(request, response) {
             populatedBooking = await BookingModel.findById(emailData.bookingId).populate("tableId", "tableNumber");
         }
 
-        try {
-            if (emailData.type === "booking_deposit" && populatedBooking?.email) {
-                await sendEmail({
-                    sendTo: populatedBooking.email,
-                    subject: "Xác nhận đặt bàn & Thanh toán cọc thành công - RestoHub Restaurant",
-                    html: bookingEmailTemplate(populatedBooking),
-                });
-            } else if (emailData.type === "booking_with_preorder" && populatedBooking?.email) {
-                await sendEmail({
-                    sendTo: populatedBooking.email,
-                    subject: "Xác nhận đặt bàn & Món ăn - RestoHub Restaurant",
-                    html: bookingWithPreOrderEmailTemplate(populatedBooking, emailData.order),
-                });
-            } else if (emailData.type === "standard_order" && emailData.userId) {
-                const user = await UserModel.findById(emailData.userId).select("email").lean();
-                if (user?.email) {
-                    await sendEmail({
-                        sendTo: user.email,
-                        subject: "Xác nhận đơn hàng - RestoHub Restaurant",
-                        html: orderEmailTemplate(emailData.orders),
-                    });
-                }
-            }
-        } catch (emailError) {
-            console.error("Failed to send SePay confirmation email:", emailError);
-        }
-
+        // Emit realtime Socket.IO events & staff notifications immediately after commit
         try {
             const isBookingDeposit = emailData.type === "booking_deposit";
             const isBookingPreorder = emailData.type === "booking_with_preorder";
@@ -2400,6 +2786,44 @@ export async function handleSePayWebhook(request, response) {
                 .catch((err) => console.error(err));
         } catch (socketErr) {
             console.error("Error emitting SePay socket notification:", socketErr);
+        }
+
+        // Dispatch confirmation email asynchronously after commit so SMTP outages/latency never block webhook response
+        try {
+            const emailDedupeKey = `sepay:${txId}`;
+            if (emailData.type === "booking_deposit" && populatedBooking?.email) {
+                sendEmailInBackground(
+                    {
+                        sendTo: populatedBooking.email,
+                        subject: "Xác nhận đặt bàn & Thanh toán cọc thành công - RestoHub Restaurant",
+                        html: bookingEmailTemplate(populatedBooking),
+                    },
+                    { dedupeKey: emailDedupeKey, label: "sepay_booking_deposit" }
+                );
+            } else if (emailData.type === "booking_with_preorder" && populatedBooking?.email) {
+                sendEmailInBackground(
+                    {
+                        sendTo: populatedBooking.email,
+                        subject: "Xác nhận đặt bàn & Món ăn - RestoHub Restaurant",
+                        html: bookingWithPreOrderEmailTemplate(populatedBooking, emailData.order),
+                    },
+                    { dedupeKey: emailDedupeKey, label: "sepay_booking_preorder" }
+                );
+            } else if (emailData.type === "standard_order" && emailData.userId) {
+                const user = await UserModel.findById(emailData.userId).select("email").lean();
+                if (user?.email) {
+                    sendEmailInBackground(
+                        {
+                            sendTo: user.email,
+                            subject: "Xác nhận đơn hàng - RestoHub Restaurant",
+                            html: orderEmailTemplate(emailData.orders),
+                        },
+                        { dedupeKey: emailDedupeKey, label: "sepay_standard_order" }
+                    );
+                }
+            }
+        } catch (emailError) {
+            console.error("Failed to schedule SePay confirmation email:", emailError?.message || emailError);
         }
 
         return response.status(200).json({ success: true, matched: true });
@@ -2557,6 +2981,24 @@ async function resolveOptionalCaller(request) {
     } catch {
         return null;
     }
+}
+
+export async function getPublicPaymentConfigController(_request, response) {
+    const config = getPublicPaymentConfig();
+    if (!config.configured) {
+        return response.status(503).json({
+            message: "Hệ thống thanh toán chuyển khoản chưa được cấu hình đầy đủ. Vui lòng liên hệ quản trị viên.",
+            error: true,
+            success: false,
+            data: { configured: false },
+        });
+    }
+    return response.status(200).json({
+        message: "Lấy cấu hình thanh toán thành công",
+        error: false,
+        success: true,
+        data: config,
+    });
 }
 
 export async function getPaymentDetailsController(request, response) {

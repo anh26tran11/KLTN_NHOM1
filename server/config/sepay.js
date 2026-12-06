@@ -44,4 +44,34 @@ export function generateVietQR(amount, memo) {
     return `https://img.vietqr.io/image/${bank}-${account}-compact2.jpg?amount=${Math.round(numericAmount)}&addInfo=${encodeURIComponent(cleanMemo)}&accountName=${encodedName}`;
 }
 
+/**
+ * Returns ONLY public, non-secret bank transfer display fields for frontend QR rendering.
+ * Never returns SEPAY_API_KEY or internal credentials.
+ */
+export function getPublicPaymentConfig() {
+    const bankCode = getVietQRBankCode(sepayConfig.bankName);
+    const bankName = sepayConfig.bankName;
+    const accountNumber = sepayConfig.accountNumber;
+    const accountName = sepayConfig.accountName;
+    const configured = Boolean(bankCode && accountNumber && accountName);
+
+    if (!configured) {
+        return {
+            configured: false,
+            bankCode: '',
+            bankName: '',
+            accountNumber: '',
+            accountName: '',
+        };
+    }
+
+    return {
+        configured: true,
+        bankCode,
+        bankName,
+        accountNumber,
+        accountName,
+    };
+}
+
 export default sepayConfig;

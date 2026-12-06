@@ -203,6 +203,10 @@ const SummaryApi = {
         url: '/api/order/assign-sepay-code',
         method: 'post'
     },
+    get_payment_config: {
+        url: '/api/order/payment-config',
+        method: 'get'
+    },
     cleanup_cancelled_payment: {
         url: '/api/order/cancel-payment',
         method: 'post'
