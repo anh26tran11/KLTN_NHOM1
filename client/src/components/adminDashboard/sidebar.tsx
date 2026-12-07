@@ -37,6 +37,14 @@ import {
     TooltipTrigger,
     TooltipProvider,
 } from '@/components/ui/tooltip';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Link, useLocation } from 'react-router-dom';
 import logo from '@/assets/logo.png';
 import logoLight from '@/assets/logo2.png';
@@ -324,6 +332,12 @@ function SidebarMenuSection({
     onNavigate,
 }: SidebarMenuSectionProps) {
     const { t } = useLanguage();
+    const [flyoutOpen, setFlyoutOpen] = useState(false);
+
+    useEffect(() => {
+        if (!collapsed) setFlyoutOpen(false);
+    }, [collapsed]);
+
     const visibleItems = section.items.filter(
         (item) => !item.roles || item.roles.includes(userRole)
     );
@@ -345,7 +359,84 @@ function SidebarMenuSection({
             ? ChefHat
             : section.icon;
 
+    const hasActiveItem = visibleItems.some(
+        (item) =>
+            pathname === item.href ||
+            (item.href !== '/dashboard' && pathname.startsWith(item.href + '/'))
+    );
     const isOpen = isExpanded && !collapsed;
+
+    if (collapsed) {
+        return (
+            <div className="mb-1">
+                <DropdownMenu open={flyoutOpen} onOpenChange={setFlyoutOpen}>
+                    <Tooltip delayDuration={0} open={flyoutOpen ? false : undefined}>
+                        <TooltipTrigger asChild>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    aria-label={sectionTitle}
+                                    aria-expanded={flyoutOpen}
+                                    className={cn(
+                                        'w-full flex items-center py-2.5 px-[19px] rounded-xl text-left cursor-pointer overflow-hidden',
+                                        'text-sm font-semibold transition-[padding,background-color,color]',
+                                        SIDEBAR_EASE,
+                                        hasActiveItem || flyoutOpen
+                                            ? 'bg-primary/15 text-primary'
+                                            : 'text-foreground/85 hover:bg-muted hover:text-foreground'
+                                    )}
+                                >
+                                    <SectionIcon className="h-4 w-4 text-primary shrink-0" />
+                                </button>
+                            </DropdownMenuTrigger>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">{sectionTitle}</TooltipContent>
+                    </Tooltip>
+                    <DropdownMenuContent
+                        side="right"
+                        align="start"
+                        sideOffset={10}
+                        className="w-56 p-1.5 rounded-xl border border-border bg-popover shadow-xl"
+                    >
+                        <DropdownMenuLabel className="px-2.5 py-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                            {sectionTitle}
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator className="my-1" />
+                        <div className="space-y-0.5">
+                            {visibleItems.map((item) => {
+                                const isActive = pathname === item.href;
+                                return (
+                                    <DropdownMenuItem key={item.href} asChild className="p-0 focus:bg-transparent">
+                                        <Link
+                                            to={item.href}
+                                            onClick={() => {
+                                                setFlyoutOpen(false);
+                                                onNavigate();
+                                            }}
+                                            className={cn(
+                                                'flex items-center gap-2.5 w-full rounded-lg px-2.5 py-2 text-sm font-medium transition-colors cursor-pointer',
+                                                isActive
+                                                    ? 'bg-primary/15 text-primary font-semibold'
+                                                    : 'text-foreground/85 hover:bg-muted hover:text-foreground'
+                                            )}
+                                        >
+                                            <item.icon className="h-4 w-4 shrink-0" />
+                                            <span className="truncate flex-1">{t(item.labelKey)}</span>
+                                            {item.href === '/dashboard/support-chat' && unreadCount > 0 && (
+                                                <span className="flex items-center justify-center rounded-full bg-red-500 font-bold text-white h-5 min-w-5 px-1 text-[10px]">
+                                                    {unreadCount > 9 ? '9+' : unreadCount}
+                                                </span>
+                                            )}
+                                        </Link>
+                                    </DropdownMenuItem>
+                                );
+                            })}
+                        </div>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        );
+    }
 
     return (
         <div className="mb-1">
@@ -361,34 +452,21 @@ function SidebarMenuSection({
                             'hover:bg-muted hover:text-foreground',
                             'transition-[padding,background-color,color]',
                             SIDEBAR_EASE,
-                            collapsed ? 'px-[19px]' : 'px-3'
+                            'px-3'
                         )}
                     >
                         <SectionIcon className="h-4 w-4 text-primary shrink-0" />
-                        <span
-                            className={cn(
-                                'truncate whitespace-nowrap overflow-hidden transition-[max-width,opacity,transform,margin] duration-200 ease-out motion-reduce:transition-none',
-                                collapsed
-                                    ? 'ml-0 max-w-0 opacity-0 -translate-x-1 pointer-events-none'
-                                    : 'ml-2.5 max-w-[175px] opacity-100 translate-x-0 flex-1'
-                            )}
-                        >
+                        <span className="truncate whitespace-nowrap overflow-hidden ml-2.5 max-w-[175px] opacity-100 translate-x-0 flex-1 transition-[max-width,opacity,transform,margin] duration-200 ease-out motion-reduce:transition-none">
                             {sectionTitle}
                         </span>
                         <ChevronDown
                             className={cn(
-                                'h-4 shrink-0 text-muted-foreground transition-[transform,opacity,width,margin] duration-200 ease-out motion-reduce:transition-none',
-                                isExpanded && 'rotate-180',
-                                collapsed
-                                    ? 'ml-0 w-0 opacity-0 overflow-hidden'
-                                    : 'ml-2 w-4 opacity-100'
+                                'h-4 shrink-0 text-muted-foreground ml-2 w-4 opacity-100 transition-[transform,opacity,width,margin] duration-200 ease-out motion-reduce:transition-none',
+                                isExpanded && 'rotate-180'
                             )}
                         />
                     </button>
                 </TooltipTrigger>
-                {collapsed && (
-                    <TooltipContent side="right">{sectionTitle}</TooltipContent>
-                )}
             </Tooltip>
             <div
                 className={cn(
