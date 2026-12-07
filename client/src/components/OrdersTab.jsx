@@ -723,94 +723,15 @@ const OrdersTab = () => {
 
     return (
         <div className="space-y-3.5 sm:space-y-4 min-w-0">
-            {/* Unified Filter & Export Toolbar */}
+            {/* Compact One-Line Period Filter & Export Toolbar */}
             <div className="rounded-2xl sm:rounded-xl border border-border/80 bg-card p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-xs">
-                {/* Mobile-first compact Date Range + Export Actions + Quick Presets Strip */}
-                <div className="sm:hidden space-y-2.5">
-                    <div className="space-y-1">
-                        <div className="grid grid-cols-2 gap-2">
-                            <DateInput
-                                placeholder={t('adminReports.fromDate')}
-                                aria-label={t('adminReports.fromDate')}
-                                error={Boolean(dateError)}
-                                value={filters.startDate?.split('T')[0] || ''}
-                                onChange={(e) =>
-                                    handleCustomDateChange(
-                                        'startDate',
-                                        e.target.value
-                                    )
-                                }
-                                max={filters.endDate?.split('T')[0] || ''}
-                            />
-                            <DateInput
-                                placeholder={t('adminReports.toDate')}
-                                aria-label={t('adminReports.toDate')}
-                                error={Boolean(dateError)}
-                                value={filters.endDate?.split('T')[0] || ''}
-                                onChange={(e) =>
-                                    handleCustomDateChange(
-                                        'endDate',
-                                        e.target.value
-                                    )
-                                }
-                                min={filters.startDate?.split('T')[0] || ''}
-                            />
-                        </div>
-                        {dateError && (
-                            <p className="text-[11px] text-rose-500 font-medium">
-                                {dateError}
-                            </p>
-                        )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                        <Button
-                            type="button"
-                            onClick={exportToExcel}
-                            className="h-10 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shadow-none cursor-pointer w-full justify-center"
-                        >
-                            <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                            <span>{t('adminReports.exportExcel')}</span>
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={exportToPdf}
-                            className="h-10 rounded-xl text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer w-full justify-center"
-                        >
-                            <FileText className="w-4 h-4 shrink-0" />
-                            <span>{t('adminReports.exportPdf')}</span>
-                        </Button>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pt-0.5">
-                        {periodPresets.map((preset) => {
-                            const active = dateRange === preset.key;
-                            return (
-                                <button
-                                    key={preset.key}
-                                    type="button"
-                                    onClick={() => setDateRange(preset.key)}
-                                    className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                                        active
-                                            ? 'bg-primary text-primary-foreground shadow-xs'
-                                            : 'bg-background hover:bg-muted/70 text-muted-foreground hover:text-foreground border border-border/70'
-                                    }`}
-                                >
-                                    {preset.label}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                {/* Desktop Row 1: Quick Period Pills + Export Actions */}
-                <div className="hidden sm:flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-semibold text-muted-foreground mr-1 inline-flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5">
+                        <span className="text-xs font-semibold text-muted-foreground sm:mr-1 inline-flex items-center gap-1.5 shrink-0">
                             <Calendar className="w-3.5 h-3.5" />{' '}
                             {t('adminReports.reportPeriodLabel')}
                         </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
                             {periodPresets.map((preset) => {
                                 const active = dateRange === preset.key;
                                 return (
@@ -818,7 +739,7 @@ const OrdersTab = () => {
                                         key={preset.key}
                                         type="button"
                                         onClick={() => setDateRange(preset.key)}
-                                        className={`h-9 px-3.5 rounded-xl text-sm font-semibold transition-all cursor-pointer whitespace-nowrap text-center ${
+                                        className={`h-9 px-2 sm:px-3.5 rounded-xl text-[11px] sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap text-center ${
                                             active
                                                 ? 'bg-primary text-primary-foreground shadow-xs'
                                                 : 'bg-background hover:bg-muted/70 text-muted-foreground hover:text-foreground border border-border/70'
@@ -831,29 +752,28 @@ const OrdersTab = () => {
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-2 w-full sm:w-auto shrink-0">
                         <Button
                             type="button"
                             onClick={exportToExcel}
-                            className="h-9 px-3.5 rounded-xl text-sm font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shadow-none cursor-pointer justify-center"
+                            className="h-9 px-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shadow-none cursor-pointer w-full sm:w-auto justify-center"
                         >
-                            <FileSpreadsheet className="w-4 h-4" />
+                            <FileSpreadsheet className="w-4 h-4 shrink-0" />
                             <span>{t('adminReports.exportExcel')}</span>
                         </Button>
                         <Button
                             type="button"
                             onClick={exportToPdf}
-                            className="h-9 px-3.5 rounded-xl text-sm font-semibold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer justify-center"
+                            className="h-9 px-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer w-full sm:w-auto justify-center"
                         >
-                            <FileText className="w-4 h-4" />
+                            <FileText className="w-4 h-4 shrink-0" />
                             <span>{t('adminReports.exportPdf')}</span>
                         </Button>
                     </div>
                 </div>
 
-                {/* Desktop Custom Date Picker Row (only when custom selected) */}
                 {dateRange === 'custom' && (
-                    <div className="hidden sm:grid pt-2.5 border-t border-border/60 grid-cols-2 gap-3">
+                    <div className="pt-2.5 border-t border-border/60 grid grid-cols-2 gap-2 sm:gap-3">
                         <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
                                 {t('adminReports.fromDate')}
