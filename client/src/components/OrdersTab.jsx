@@ -4,10 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { vi, enUS } from 'date-fns/locale';
 import {
-    Search,
     FileSpreadsheet,
     FileText,
-    FilterX,
     Receipt,
     Wallet,
     TrendingUp,
@@ -16,7 +14,6 @@ import {
     LineChart as LineChartIcon,
     PieChart as PieChartIcon,
     Calendar,
-    X,
     ShoppingBag,
 } from 'lucide-react';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
@@ -41,17 +38,9 @@ import {
 } from 'chart.js';
 
 import Loading from '../components/Loading';
-import { Input } from '@/components/ui/input';
 import { DateInput } from '@/components/ui/date-input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { useLanguage } from '@/context/LanguageContext';
 
 ChartJS.register(
@@ -96,14 +85,6 @@ const OrdersTab = () => {
     const { t, language, localize } = useLanguage();
     const dateLocale = language === 'en' ? enUS : vi;
     const millionSuffix = t('adminReports.compactMillion');
-
-    const statusOptions = [
-        { value: 'ALL', label: t('adminReports.statusAll') },
-        { value: 'Đã thanh toán', label: t('adminReports.statusPaid') },
-        { value: 'Chờ thanh toán', label: t('adminReports.statusAwaitingPayment') },
-        { value: 'Đang chờ thanh toán', label: t('adminReports.statusPendingPayment') },
-        { value: 'Đã hủy', label: t('adminReports.statusCancelled') },
-    ];
 
     const periodPresets = [
         { key: 'today', label: t('adminReports.periodToday') },
@@ -206,8 +187,6 @@ const OrdersTab = () => {
     const [filters, setFilters] = useState(() => {
         const today = new Date();
         return {
-            search: '',
-            status: '',
             startDate: `${format(subDays(today, 30), 'yyyy-MM-dd')}T00:00:00`,
             endDate: `${format(today, 'yyyy-MM-dd')}T23:59:59`,
         };
@@ -302,33 +281,6 @@ const OrdersTab = () => {
     const filteredOrders = React.useMemo(() => {
         let result = [...orders];
 
-        if (filters.search.trim()) {
-            const searchLower = filters.search.trim().toLowerCase();
-            result = result.filter((order) => {
-                const searchFields = [
-                    order.orderId,
-                    order.paymentId,
-                    order.userId?.name,
-                    order.userId?.email,
-                    order.userId?.mobile,
-                    order.payment_status,
-                    formatPaymentStatus(order.payment_status),
-                    order.product_details?.name,
-                    localize(order.product_details, 'name'),
-                ].filter(Boolean);
-
-                return searchFields.some((field) =>
-                    String(field).toLowerCase().includes(searchLower)
-                );
-            });
-        }
-
-        if (filters.status) {
-            result = result.filter(
-                (order) => order.payment_status === filters.status
-            );
-        }
-
         if (filters.startDate) {
             const start = new Date(filters.startDate);
             result = result.filter(
@@ -343,7 +295,7 @@ const OrdersTab = () => {
         }
 
         return result;
-    }, [orders, filters, formatPaymentStatus, localize]);
+    }, [orders, filters]);
 
     const { totalRevenue, orderCount, totalItemsSold } = React.useMemo(() => {
         const uniqueOrderKeys = new Set();
@@ -367,22 +319,6 @@ const OrdersTab = () => {
             totalItemsSold: itemsSold,
         };
     }, [filteredOrders]);
-
-    const hasActiveFilters = Boolean(
-        filters.search.trim() || filters.status || dateRange !== '30days'
-    );
-
-    const resetFilters = () => {
-        const today = new Date();
-        setFilters({
-            search: '',
-            status: '',
-            startDate: `${format(subDays(today, 30), 'yyyy-MM-dd')}T00:00:00`,
-            endDate: `${format(today, 'yyyy-MM-dd')}T23:59:59`,
-        });
-        setDateRange('30days');
-        setDateError('');
-    };
 
     const exportToExcel = () => {
         if (filteredOrders.length === 0) {
@@ -961,79 +897,6 @@ const OrdersTab = () => {
                         </div>
                     </div>
                 )}
-
-                {/* Row 2: Search + Status Filter + Fixed Reset */}
-                <div className="pt-2.5 border-t border-border/60 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5">
-                    <div className="relative flex-1 min-w-0">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                        <Input
-                            type="text"
-                            placeholder={t(
-                                'adminReports.ordersSearchPlaceholder'
-                            )}
-                            className="w-full pl-9 sm:pl-10 pr-8 h-9 sm:h-10 text-xs sm:text-sm rounded-xl bg-background"
-                            value={filters.search}
-                            onChange={(e) =>
-                                setFilters((prev) => ({
-                                    ...prev,
-                                    search: e.target.value,
-                                }))
-                            }
-                        />
-                        {filters.search && (
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setFilters((prev) => ({
-                                        ...prev,
-                                        search: '',
-                                    }))
-                                }
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                            >
-                                <X className="w-3.5 h-3.5" />
-                            </button>
-                        )}
-                    </div>
-
-                    <div className="flex items-center gap-2 sm:contents">
-                        <Select
-                            value={filters.status || 'ALL'}
-                            onValueChange={(val) =>
-                                setFilters((prev) => ({
-                                    ...prev,
-                                    status: val === 'ALL' ? '' : val,
-                                }))
-                            }
-                        >
-                            <SelectTrigger className="flex-1 min-w-0 sm:flex-none sm:w-56 h-9 sm:h-10 rounded-xl bg-background text-xs sm:text-sm shrink-0">
-                                <SelectValue
-                                    placeholder={t(
-                                        'adminReports.paymentStatusPlaceholder'
-                                    )}
-                                />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {statusOptions.map((opt) => (
-                                    <SelectItem key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-
-                        <Button
-                            type="button"
-                            variant="outline"
-                            disabled={!hasActiveFilters}
-                            onClick={resetFilters}
-                            className="h-9 sm:h-10 px-3 sm:px-3.5 has-[>svg]:px-2.5 sm:has-[>svg]:px-3 text-xs sm:text-sm font-medium rounded-xl cursor-pointer shrink-0"
-                        >
-                            <FilterX className="w-4 h-4" />
-                            <span>{t('adminReports.reset')}</span>
-                        </Button>
-                    </div>
-                </div>
             </div>
 
             {/* 4 Modern KPI Summary Cards */}
