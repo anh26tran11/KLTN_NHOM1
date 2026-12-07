@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Calendar } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/context/LanguageContext';
 
 const formatIsoToDisplay = (iso) => {
     if (!iso || typeof iso !== 'string') return '';
@@ -14,7 +15,7 @@ const formatIsoToDisplay = (iso) => {
 function DateInput({
     value = '',
     onChange,
-    placeholder = 'Chọn ngày',
+    placeholder,
     min,
     max,
     name,
@@ -25,6 +26,9 @@ function DateInput({
     className,
     'aria-label': ariaLabel,
 }) {
+    const { language } = useLanguage();
+    const resolvedPlaceholder =
+        placeholder || (language === 'en' ? 'Select date' : 'Chọn ngày');
     const normalizedValue = value ? String(value).split('T')[0] : '';
     const displayText = formatIsoToDisplay(normalizedValue);
 
@@ -56,7 +60,7 @@ function DateInput({
                         : 'text-muted-foreground font-normal'
                 )}
             >
-                {displayText || placeholder}
+                {displayText || resolvedPlaceholder}
             </span>
             <Calendar
                 aria-hidden="true"
@@ -73,7 +77,7 @@ function DateInput({
                 max={max || undefined}
                 disabled={disabled}
                 required={required}
-                aria-label={ariaLabel || placeholder}
+                aria-label={ariaLabel || resolvedPlaceholder}
                 className="absolute inset-0 w-full h-full min-w-0 max-w-full opacity-0 cursor-pointer appearance-none text-[16px]"
             />
         </div>

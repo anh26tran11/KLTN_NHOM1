@@ -24,8 +24,11 @@ import { Button } from './ui/button';
 import { Label } from './ui/label';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
+import EnglishFieldsSection from './EnglishFieldsSection';
+import { useLanguage } from '@/context/LanguageContext';
 
 const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
+    const { t } = useLanguage();
     const [formData, setFormData] = useState({
         code: '',
         name: '',
@@ -42,6 +45,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
         products: [],
         categories: [],
         isFirstTimeCustomer: false,
+        i18n: { en: { name: '', description: '' } },
     });
 
     const [loading, setLoading] = useState(false);
@@ -72,7 +76,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
             AxiosToastError({
                 response: {
                     data: {
-                        message: 'Vui lòng điền đầy đủ các trường bắt buộc',
+                        message: t('adminVoucher.form.validationRequired'),
                     },
                 },
             });
@@ -83,7 +87,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
             AxiosToastError({
                 response: {
                     data: {
-                        message: 'Thời gian kết thúc phải sau thời gian bắt đầu',
+                        message: t('adminVoucher.form.validationEndAfterStart'),
                     },
                 },
             });
@@ -98,7 +102,9 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                 AxiosToastError({
                     response: {
                         data: {
-                            message: 'Phần trăm giảm giá phải từ 0.01% đến 100%',
+                            message: t(
+                                'adminVoucher.form.validationPercentRange'
+                            ),
                         },
                     },
                 });
@@ -108,7 +114,9 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                 AxiosToastError({
                     response: {
                         data: {
-                            message: 'Vui lòng nhập số tiền giảm giá tối đa',
+                            message: t(
+                                'adminVoucher.form.validationMaxDiscountRequired'
+                            ),
                         },
                     },
                 });
@@ -118,7 +126,11 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
             if (!discountVal || discountVal <= 0) {
                 AxiosToastError({
                     response: {
-                        data: { message: 'Số tiền giảm giá phải lớn hơn 0' },
+                        data: {
+                            message: t(
+                                'adminVoucher.form.validationFixedPositive'
+                            ),
+                        },
                     },
                 });
                 return;
@@ -180,12 +192,11 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                             <TicketPercent className="w-5 h-5" />
                         </div>
                         <DialogTitle className="text-lg sm:text-xl font-bold text-foreground">
-                            Thêm mã giảm giá mới
+                            {t('adminVoucher.form.addTitle')}
                         </DialogTitle>
                     </div>
                     <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
-                        Thiết lập thông tin mã khuyến mãi, mức giảm giá, điều
-                        kiện đơn hàng và khung giờ áp dụng.
+                        {t('adminVoucher.form.addDescription')}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -194,7 +205,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                             <Label htmlFor="voucher-code">
-                                Mã voucher{' '}
+                                {t('adminVoucher.form.codeLabel')}{' '}
                                 <span className="text-destructive">*</span>
                             </Label>
                             <Input
@@ -203,7 +214,9 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                 name="code"
                                 value={formData.code}
                                 onChange={handleOnChange}
-                                placeholder="VD: WELCOME20"
+                                placeholder={t(
+                                    'adminVoucher.form.codePlaceholder'
+                                )}
                                 className="h-11 rounded-xl bg-background font-mono uppercase tracking-wider text-sm"
                                 required
                                 spellCheck={false}
@@ -212,7 +225,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
 
                         <div className="space-y-1.5">
                             <Label htmlFor="voucher-name">
-                                Tên chương trình{' '}
+                                {t('adminVoucher.form.nameLabel')}{' '}
                                 <span className="text-destructive">*</span>
                             </Label>
                             <Input
@@ -221,7 +234,9 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                 name="name"
                                 value={formData.name}
                                 onChange={handleOnChange}
-                                placeholder="VD: Ưu đãi chào mừng 20%"
+                                placeholder={t(
+                                    'adminVoucher.form.namePlaceholder'
+                                )}
                                 className="h-11 rounded-xl bg-background text-sm"
                                 required
                                 spellCheck={false}
@@ -231,24 +246,40 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
 
                     {/* Description */}
                     <div className="space-y-1.5">
-                        <Label htmlFor="voucher-description">Mô tả</Label>
+                        <Label htmlFor="voucher-description">
+                            {t('adminVoucher.form.descriptionLabel')}
+                        </Label>
                         <Textarea
                             id="voucher-description"
                             name="description"
                             value={formData.description}
                             onChange={handleOnChange}
                             rows={2}
-                            placeholder="Ghi chú ngắn gọn về điều kiện hoặc đối tượng nhận ưu đãi..."
+                            placeholder={t(
+                                'adminVoucher.form.descriptionPlaceholder'
+                            )}
                             className="rounded-xl bg-background text-sm resize-none"
                             spellCheck={false}
                         />
                     </div>
 
+                    {/* Optional English Translation */}
+                    <EnglishFieldsSection
+                        fields={['name', 'description']}
+                        enData={formData.i18n?.en}
+                        onChange={(en) =>
+                            setFormData((prev) => ({
+                                ...prev,
+                                i18n: { ...prev.i18n, en },
+                            }))
+                        }
+                    />
+
                     {/* Row 2: Discount Type & Active Status */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                             <Label>
-                                Loại giảm giá{' '}
+                                {t('adminVoucher.form.discountTypeLabel')}{' '}
                                 <span className="text-destructive">*</span>
                             </Label>
                             <Select
@@ -261,21 +292,27 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                 }
                             >
                                 <SelectTrigger className="w-full data-[size=default]:h-11 rounded-xl bg-background text-sm">
-                                    <SelectValue placeholder="Chọn loại giảm giá" />
+                                    <SelectValue
+                                        placeholder={t(
+                                            'adminVoucher.form.discountTypePlaceholder'
+                                        )}
+                                    />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="percentage">
-                                        Phần trăm (%)
+                                        {t('adminVoucher.filters.percentage')}
                                     </SelectItem>
                                     <SelectItem value="fixed">
-                                        Số tiền cố định (VNĐ)
+                                        {t('adminVoucher.filters.fixed')}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label>Trạng thái kích hoạt</Label>
+                            <Label>
+                                {t('adminVoucher.form.activeStatusLabel')}
+                            </Label>
                             <div className="h-11 px-3.5 rounded-xl border border-input bg-background flex items-center justify-between">
                                 <span
                                     className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
@@ -285,8 +322,8 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                     }`}
                                 >
                                     {formData.isActive
-                                        ? 'Đang hoạt động'
-                                        : 'Tạm tắt'}
+                                        ? t('adminVoucher.form.statusActive')
+                                        : t('adminVoucher.form.statusInactive')}
                                 </span>
                                 <button
                                     type="button"
@@ -322,8 +359,8 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                         <div className="space-y-1.5">
                             <Label htmlFor="voucher-discountValue">
                                 {formData.discountType === 'percentage'
-                                    ? 'Phần trăm giảm giá'
-                                    : 'Số tiền giảm giá'}{' '}
+                                    ? t('adminVoucher.form.percentValueLabel')
+                                    : t('adminVoucher.form.fixedValueLabel')}{' '}
                                 <span className="text-destructive">*</span>
                             </Label>
                             <div className="relative">
@@ -350,8 +387,12 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                     }
                                     placeholder={
                                         formData.discountType === 'percentage'
-                                            ? 'VD: 20'
-                                            : 'VD: 50000'
+                                            ? t(
+                                                  'adminVoucher.form.percentPlaceholder'
+                                              )
+                                            : t(
+                                                  'adminVoucher.form.fixedPlaceholder'
+                                              )
                                     }
                                     className="no-spinner h-11 w-full pl-3.5 pr-9 rounded-xl bg-background text-sm"
                                     required
@@ -364,15 +405,15 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                             </div>
                             <p className="text-[11px] text-muted-foreground">
                                 {formData.discountType === 'percentage'
-                                    ? 'Nhập giá trị từ 0.01% đến 100%'
-                                    : 'Nhập số tiền giảm trực tiếp (lớn hơn 0đ)'}
+                                    ? t('adminVoucher.form.percentHint')
+                                    : t('adminVoucher.form.fixedHint')}
                             </p>
                         </div>
 
                         {formData.discountType === 'percentage' ? (
                             <div className="space-y-1.5">
                                 <Label htmlFor="voucher-maxDiscount">
-                                    Giảm giá tối đa (VNĐ){' '}
+                                    {t('adminVoucher.form.maxDiscountLabel')}{' '}
                                     <span className="text-destructive">*</span>
                                 </Label>
                                 <div className="relative">
@@ -382,7 +423,9 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                         name="maxDiscount"
                                         value={formData.maxDiscount}
                                         onChange={handleOnChange}
-                                        placeholder="VD: 100000"
+                                        placeholder={t(
+                                            'adminVoucher.form.maxDiscountPlaceholder'
+                                        )}
                                         min="1"
                                         step="1"
                                         className="no-spinner h-11 w-full pl-3.5 pr-9 rounded-xl bg-background text-sm"
@@ -393,13 +436,13 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                     </span>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground">
-                                    Mức giảm trần tối đa cho mỗi đơn hàng
+                                    {t('adminVoucher.form.maxDiscountHint')}
                                 </p>
                             </div>
                         ) : (
                             <div className="space-y-1.5">
                                 <Label htmlFor="voucher-minOrderValue">
-                                    Đơn hàng tối thiểu (VNĐ)
+                                    {t('adminVoucher.form.minOrderLabel')}
                                 </Label>
                                 <div className="relative">
                                     <Input
@@ -410,7 +453,9 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                         onChange={handleOnChange}
                                         min="0"
                                         step="1"
-                                        placeholder="0 (Không giới hạn)"
+                                        placeholder={t(
+                                            'adminVoucher.form.minOrderPlaceholder'
+                                        )}
                                         className="no-spinner h-11 w-full pl-3.5 pr-9 rounded-xl bg-background text-sm"
                                     />
                                     <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-semibold pointer-events-none">
@@ -418,7 +463,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                     </span>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground">
-                                    Để trống hoặc nhập 0 nếu áp dụng cho mọi đơn
+                                    {t('adminVoucher.form.minOrderHint')}
                                 </p>
                             </div>
                         )}
@@ -429,7 +474,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                         {formData.discountType === 'percentage' && (
                             <div className="space-y-1.5">
                                 <Label htmlFor="voucher-minOrderValue">
-                                    Đơn hàng tối thiểu (VNĐ)
+                                    {t('adminVoucher.form.minOrderLabel')}
                                 </Label>
                                 <div className="relative">
                                     <Input
@@ -440,7 +485,9 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                         onChange={handleOnChange}
                                         min="0"
                                         step="1"
-                                        placeholder="0 (Không giới hạn)"
+                                        placeholder={t(
+                                            'adminVoucher.form.minOrderPlaceholder'
+                                        )}
                                         className="no-spinner h-11 w-full pl-3.5 pr-9 rounded-xl bg-background text-sm"
                                     />
                                     <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-semibold pointer-events-none">
@@ -448,7 +495,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                     </span>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground">
-                                    Để trống hoặc nhập 0 nếu áp dụng cho mọi đơn
+                                    {t('adminVoucher.form.minOrderHint')}
                                 </p>
                             </div>
                         )}
@@ -461,7 +508,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                             }`}
                         >
                             <Label htmlFor="voucher-usageLimit">
-                                Giới hạn lượt sử dụng
+                                {t('adminVoucher.form.usageLimitLabel')}
                             </Label>
                             <Input
                                 id="voucher-usageLimit"
@@ -471,12 +518,13 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                                 onChange={handleOnChange}
                                 min="1"
                                 step="1"
-                                placeholder="Để trống nếu không giới hạn số lượt"
+                                placeholder={t(
+                                    'adminVoucher.form.usageLimitPlaceholder'
+                                )}
                                 className="no-spinner h-11 w-full px-3.5 rounded-xl bg-background text-sm"
                             />
                             <p className="text-[11px] text-muted-foreground">
-                                Tổng số lượt tối đa khách hàng có thể áp dụng mã
-                                này
+                                {t('adminVoucher.form.usageLimitHint')}
                             </p>
                         </div>
                     </div>
@@ -485,7 +533,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                             <Label htmlFor="voucher-startDate">
-                                Thời gian bắt đầu{' '}
+                                {t('adminVoucher.form.startDateLabel')}{' '}
                                 <span className="text-destructive">*</span>
                             </Label>
                             <Input
@@ -501,7 +549,7 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
 
                         <div className="space-y-1.5">
                             <Label htmlFor="voucher-endDate">
-                                Thời gian kết thúc{' '}
+                                {t('adminVoucher.form.endDateLabel')}{' '}
                                 <span className="text-destructive">*</span>
                             </Label>
                             <Input
@@ -533,10 +581,10 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                             />
                             <div className="space-y-0.5">
                                 <span className="block text-xs sm:text-sm font-semibold text-foreground">
-                                    Áp dụng toàn thực đơn
+                                    {t('adminVoucher.form.applyAllTitle')}
                                 </span>
                                 <span className="block text-[11px] text-muted-foreground">
-                                    Cho phép dùng với tất cả món ăn hiện có
+                                    {t('adminVoucher.form.applyAllDesc')}
                                 </span>
                             </div>
                         </label>
@@ -555,10 +603,10 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                             />
                             <div className="space-y-0.5">
                                 <span className="block text-xs sm:text-sm font-semibold text-foreground">
-                                    Chỉ dành cho khách hàng mới
+                                    {t('adminVoucher.form.firstTimeTitle')}
                                 </span>
                                 <span className="block text-[11px] text-muted-foreground">
-                                    Áp dụng cho đơn hàng đầu tiên của tài khoản
+                                    {t('adminVoucher.form.firstTimeDesc')}
                                 </span>
                             </div>
                         </label>
@@ -572,14 +620,18 @@ const AddVoucher = ({ onClose, fetchVoucher, onSuccess }) => {
                             disabled={loading}
                             className="h-11 px-5 rounded-xl text-sm font-medium cursor-pointer"
                         >
-                            Hủy bỏ
+                            {t('adminVoucher.form.cancel')}
                         </Button>
                         <Button
                             type="submit"
                             disabled={loading}
                             className="h-11 px-6 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold cursor-pointer"
                         >
-                            {loading ? <Loading /> : 'Thêm mã giảm giá'}
+                            {loading ? (
+                                <Loading />
+                            ) : (
+                                t('adminVoucher.form.submitAdd')
+                            )}
                         </Button>
                     </DialogFooter>
                 </form>

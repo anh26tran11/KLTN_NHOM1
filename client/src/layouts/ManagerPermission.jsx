@@ -4,8 +4,10 @@ import { Navigate, useLocation, Link } from 'react-router-dom';
 import Loading from '../components/Loading';
 import { Button } from '../components/ui/button';
 import { getDefaultWorkspaceByRole } from '../utils/routePermissions';
+import { useLanguage } from '../context/LanguageContext';
 
 const ManagerPermission = ({ children }) => {
+    const { t } = useLanguage();
     const user = useSelector((state) => state.user);
     const location = useLocation();
     const token = localStorage.getItem('accesstoken');
@@ -38,22 +40,21 @@ const ManagerPermission = ({ children }) => {
                     <div className="text-center max-w-md">
                         <div className="text-6xl mb-4">🔒</div>
                         <h2 className="text-2xl font-bold text-foreground mb-2">
-                            Không có quyền truy cập
+                            {t('permissionGuard.title')}
                         </h2>
                         <p className="text-muted-foreground mb-4">
-                            Chỉ Quản lý mới có thể truy cập trang này (vai trò
-                            hiện tại:{' '}
+                            {t('permissionGuard.managerOnly')}{' '}
                             <span className="font-semibold text-foreground">
-                                {user.role}
+                                {t(`userMenu.roles.${user.role}`) || user.role}
                             </span>
                             ).
                         </p>
                         <p className="text-sm text-muted-foreground mb-5">
-                            Vui lòng liên hệ Quản lý nếu bạn cần quyền truy cập.
+                            {t('permissionGuard.contactManager')}
                         </p>
                         <Link to={getDefaultWorkspaceByRole(user.role)}>
                             <Button className="rounded-xl font-semibold">
-                                Về khu vực làm việc
+                                {t('permissionGuard.backToWorkspace')}
                             </Button>
                         </Link>
                     </div>

@@ -21,8 +21,10 @@ import {
 import { Button } from './ui/button';
 import Divider from './Divider';
 import GlareHover from './GlareHover';
+import { useLanguage } from '../context/LanguageContext';
 
 const EditAddressDetails = ({ close, data }) => {
+    const { t } = useLanguage();
     const { register, handleSubmit, reset, setValue, watch } = useForm({
         defaultValues: {
             _id: data._id,
@@ -49,11 +51,11 @@ const EditAddressDetails = ({ close, data }) => {
         // Starts with 0, followed by 9 or 1-9, then 8 more digits (total 10 digits)
         const mobileRegex = /^(0[1-9]|0[1-9][0-9]{8})$/;
         if (!value) {
-            setMobileError('Vui lòng nhập số điện thoại');
+            setMobileError(t('legacyCommon.errPhoneRequired'));
             return false;
         }
         if (!mobileRegex.test(value)) {
-            setMobileError('Số điện thoại không hợp lệ');
+            setMobileError(t('legacyCommon.errPhoneInvalid'));
             return false;
         }
         setMobileError('');
@@ -263,8 +265,8 @@ const EditAddressDetails = ({ close, data }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('legacyCommon.closeTitle')}
+                    aria-label={t('legacyCommon.closeAria')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer"
@@ -276,7 +278,7 @@ const EditAddressDetails = ({ close, data }) => {
                     <CardHeader className="p-5 sm:p-6 border-b border-border/60">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-base sm:text-lg text-highlight font-display font-bold uppercase tracking-wide">
-                                Sửa địa chỉ
+                                {t('legacyCommon.editAddressTitle')}
                             </CardTitle>
                         </div>
                     </CardHeader>
@@ -284,12 +286,13 @@ const EditAddressDetails = ({ close, data }) => {
                     <CardContent className="py-4 space-y-5 text-sm">
                         <div className="space-y-2">
                             <Label htmlFor="addressline">
-                                Địa chỉ <span className="text-rose-400">*</span>
+                                {t('legacyCommon.addressLabel')}{' '}
+                                <span className="text-rose-400">*</span>
                             </Label>
                             <Input
                                 type="text"
                                 id="addressline"
-                                placeholder="Nhập địa chỉ"
+                                placeholder={t('legacyCommon.addressPlaceholder')}
                                 className="w-full h-11 p-2 border-2 rounded outline-none"
                                 {...register('address_line', {
                                     required: true,
@@ -299,7 +302,7 @@ const EditAddressDetails = ({ close, data }) => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="city">
-                                Tỉnh/Thành phố{' '}
+                                {t('legacyCommon.cityLabel')}{' '}
                                 <span className="text-rose-400">*</span>
                             </Label>
                             <Select
@@ -316,7 +319,7 @@ const EditAddressDetails = ({ close, data }) => {
                                     );
                                 }}
                                 filterOption={customFilter}
-                                placeholder="Nhập Tỉnh/Thành phố"
+                                placeholder={t('legacyCommon.cityPlaceholder')}
                                 isSearchable
                                 isClearable
                                 classNamePrefix="select"
@@ -357,7 +360,7 @@ const EditAddressDetails = ({ close, data }) => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="district">
-                                Quận/Huyện{' '}
+                                {t('legacyCommon.districtLabel')}{' '}
                                 <span className="text-rose-400">*</span>
                             </Label>
                             <Select
@@ -374,7 +377,9 @@ const EditAddressDetails = ({ close, data }) => {
                                     );
                                 }}
                                 filterOption={customFilter}
-                                placeholder="Nhập Quận/Huyện"
+                                placeholder={t(
+                                    'legacyCommon.districtPlaceholder'
+                                )}
                                 isSearchable
                                 isClearable
                                 isDisabled={!selectedProvince}
@@ -420,7 +425,7 @@ const EditAddressDetails = ({ close, data }) => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="ward">
-                                Phường/Xã{' '}
+                                {t('legacyCommon.wardLabel')}{' '}
                                 <span className="text-rose-400">*</span>
                             </Label>
                             <Select
@@ -436,11 +441,15 @@ const EditAddressDetails = ({ close, data }) => {
                                 }}
                                 getOptionLabel={(option) => option.name}
                                 getOptionValue={(option) => option.code}
-                                placeholder="Chọn Phường/Xã"
+                                placeholder={t(
+                                    'legacyCommon.wardSelectPlaceholder'
+                                )}
                                 isSearchable
                                 isClearable
                                 isDisabled={!selectedDistrict}
-                                noOptionsMessage={() => 'Không có dữ liệu'}
+                                noOptionsMessage={() =>
+                                    t('legacyCommon.noOptions')
+                                }
                                 classNames={{
                                     control: (state) =>
                                         state.isDisabled ? 'opacity-60' : '',
@@ -483,23 +492,27 @@ const EditAddressDetails = ({ close, data }) => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="mobile">
-                                Số điện thoại{' '}
+                                {t('legacyCommon.phoneLabel')}{' '}
                                 <span className="text-rose-400">*</span>
                             </Label>
                             <Input
                                 type="tel"
                                 id="mobile"
-                                placeholder="Nhập số điện thoại"
+                                placeholder={t('legacyCommon.phonePlaceholder')}
                                 className={`w-full h-11 p-2 border-2 rounded outline-none ${
                                     mobileError
                                         ? 'border-rose-400'
                                         : 'focus-within:border-secondary-100'
                                 }`}
                                 {...register('mobile', {
-                                    required: 'Vui lòng nhập số điện thoại',
+                                    required: t(
+                                        'legacyCommon.errPhoneRequired'
+                                    ),
                                     pattern: {
                                         value: /^(0[1-9]|0[1-9][0-9]{8})$/,
-                                        message: 'Số điện thoại không hợp lệ',
+                                        message: t(
+                                            'legacyCommon.errPhoneInvalid'
+                                        ),
                                     },
                                     onChange: handleMobileChange,
                                     onBlur: (e) =>
@@ -535,12 +548,12 @@ const EditAddressDetails = ({ close, data }) => {
                                 }`}
                             >
                                 {data.isDefault
-                                    ? 'Địa chỉ mặc định'
-                                    : 'Đặt làm địa chỉ mặc định'}
+                                    ? t('legacyCommon.defaultAddress')
+                                    : t('legacyCommon.setDefaultAddress')}
                             </label>
                             {data.isDefault && (
                                 <span className="text-primary text-xs ml-2 font-medium">
-                                    (Đang là mặc định)
+                                    {t('legacyCommon.currentlyDefault')}
                                 </span>
                             )}
                         </div>
@@ -552,7 +565,7 @@ const EditAddressDetails = ({ close, data }) => {
                                 type="submit"
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 py-2 rounded-xl shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99]"
                             >
-                                Cập nhật
+                                {t('legacyCommon.updateAddressBtn')}
                             </Button>
                         </CardFooter>
                     </CardContent>

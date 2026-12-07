@@ -2,6 +2,9 @@ import bookingPayment from './extra/bookingPayment.js';
 import accountOrders from './extra/accountOrders.js';
 import authNav from './extra/authNav.js';
 import storefrontExtra from './extra/storefrontExtra.js';
+import adminCatalog from './extra/adminCatalog.js';
+import staffOperations from './extra/staffOperations.js';
+import adminHrSupportReport from './extra/adminHrSupportReport.js';
 
 export const STORAGE_KEY = 'restohub_lang';
 export const DEFAULT_LANGUAGE = 'vi';
@@ -13,6 +16,9 @@ export const translations = {
         ...accountOrders.vi,
         ...authNav.vi,
         ...storefrontExtra.vi,
+        ...adminCatalog.vi,
+        ...staffOperations.vi,
+        ...adminHrSupportReport.vi,
         common: {
             loading: 'Đang tải...',
             retry: 'Thử lại',
@@ -60,6 +66,14 @@ export const translations = {
             tracking: 'Theo dõi đặt bàn',
             login: 'Đăng nhập',
             register: 'Đăng ký',
+            registrationSuccess: 'Đăng ký thành công',
+            verifyEmail: 'Xác thực email',
+            forgotPassword: 'Quên mật khẩu',
+            otpVerification: 'Xác thực OTP',
+            resetPassword: 'Đặt lại mật khẩu',
+            paymentSuccess: 'Thanh toán thành công',
+            paymentCancel: 'Đã hủy thanh toán',
+            account: 'Tài khoản',
             knowledge: 'Tri thức Chatbot AI',
         },
         header: {
@@ -457,6 +471,9 @@ export const translations = {
         ...accountOrders.en,
         ...authNav.en,
         ...storefrontExtra.en,
+        ...adminCatalog.en,
+        ...staffOperations.en,
+        ...adminHrSupportReport.en,
         common: {
             loading: 'Loading...',
             retry: 'Retry',
@@ -504,6 +521,14 @@ export const translations = {
             tracking: 'Live Reservation Tracking',
             login: 'Sign In',
             register: 'Sign Up',
+            registrationSuccess: 'Registration Complete',
+            verifyEmail: 'Verify Email',
+            forgotPassword: 'Forgot Password',
+            otpVerification: 'OTP Verification',
+            resetPassword: 'Reset Password',
+            paymentSuccess: 'Payment Successful',
+            paymentCancel: 'Payment Cancelled',
+            account: 'Account',
             knowledge: 'AI Chatbot Knowledge Base',
         },
         header: {

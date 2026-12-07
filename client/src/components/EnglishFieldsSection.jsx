@@ -3,12 +3,14 @@ import { ChevronDown, Globe } from 'lucide-react';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { Label } from '@radix-ui/react-label';
+import { useLanguage } from '@/context/LanguageContext';
 
 export default function EnglishFieldsSection({
     enData = {},
     onChange,
     fields = ['name', 'description'],
 }) {
+    const { t } = useLanguage();
     const hasInitial = fields.some(
         (f) => typeof enData?.[f] === 'string' && enData[f].trim().length > 0
     );
@@ -30,7 +32,7 @@ export default function EnglishFieldsSection({
             >
                 <span className="flex items-center gap-1.5">
                     <Globe className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Bản dịch tiếng Anh (tùy chọn — cho khách EN)</span>
+                    <span>{t('adminCatalog.englishFields.title')}</span>
                 </span>
                 <ChevronDown
                     className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`}
@@ -41,13 +43,13 @@ export default function EnglishFieldsSection({
                     {fields.includes('name') && (
                         <div className="space-y-1">
                             <Label className="text-xs font-semibold text-muted-foreground">
-                                English Name
+                                {t('adminCatalog.englishFields.nameLabel')}
                             </Label>
                             <Input
                                 type="text"
                                 value={enData?.name || ''}
                                 onChange={(e) => handleField('name', e.target.value)}
-                                placeholder="E.g. Grilled Beef Steak"
+                                placeholder={t('adminCatalog.englishFields.namePlaceholder')}
                                 className="h-9 rounded-lg bg-background text-sm"
                             />
                         </div>
@@ -55,13 +57,13 @@ export default function EnglishFieldsSection({
                     {fields.includes('unit') && (
                         <div className="space-y-1">
                             <Label className="text-xs font-semibold text-muted-foreground">
-                                English Unit / Serving
+                                {t('adminCatalog.englishFields.unitLabel')}
                             </Label>
                             <Input
                                 type="text"
                                 value={enData?.unit || ''}
                                 onChange={(e) => handleField('unit', e.target.value)}
-                                placeholder="E.g. Plate, Bowl, Pot (for 2)"
+                                placeholder={t('adminCatalog.englishFields.unitPlaceholder')}
                                 className="h-9 rounded-lg bg-background text-sm"
                             />
                         </div>
@@ -69,13 +71,13 @@ export default function EnglishFieldsSection({
                     {fields.includes('description') && (
                         <div className="space-y-1">
                             <Label className="text-xs font-semibold text-muted-foreground">
-                                English Description
+                                {t('adminCatalog.englishFields.descriptionLabel')}
                             </Label>
                             <Textarea
                                 rows={2}
                                 value={enData?.description || ''}
                                 onChange={(e) => handleField('description', e.target.value)}
-                                placeholder="Optional English description..."
+                                placeholder={t('adminCatalog.englishFields.descriptionPlaceholder')}
                                 className="rounded-lg bg-background text-sm"
                             />
                         </div>

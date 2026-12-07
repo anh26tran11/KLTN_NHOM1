@@ -6,8 +6,10 @@ import {
     useReactTable,
 } from '@tanstack/react-table';
 import NoData from './NoData';
+import { useLanguage } from '../context/LanguageContext';
 
 const DisplayTable = ({ data, column }) => {
+    const { t } = useLanguage();
     const table = useReactTable({
         data: data || [],
         columns: column,
@@ -24,7 +26,9 @@ const DisplayTable = ({ data, column }) => {
                 <thead className="bg-blue-950 text-white">
                     {table.getHeaderGroups().map((headerGroup) => (
                         <tr key={headerGroup.id}>
-                            <th className="border py-2">Sr.No</th>
+                            <th className="border py-2">
+                                {t('legacyCommon.tableSerialNo')}
+                            </th>
                             {headerGroup.headers.map((header) => (
                                 <th
                                     key={header.id}

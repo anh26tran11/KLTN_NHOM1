@@ -62,4 +62,70 @@ export function numberToVietnameseWords(amount) {
     return result.replace(/\s+/g, ' ');
 }
 
+const EN_ONES = [
+    '',
+    'one',
+    'two',
+    'three',
+    'four',
+    'five',
+    'six',
+    'seven',
+    'eight',
+    'nine',
+    'ten',
+    'eleven',
+    'twelve',
+    'thirteen',
+    'fourteen',
+    'fifteen',
+    'sixteen',
+    'seventeen',
+    'eighteen',
+    'nineteen',
+];
+const EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const EN_SCALES = ['', 'thousand', 'million', 'billion', 'trillion'];
+
+function readThreeDigitsEn(n) {
+    const hundred = Math.floor(n / 100);
+    const rem = n % 100;
+    const parts = [];
+    if (hundred > 0) {
+        parts.push(`${EN_ONES[hundred]} hundred`);
+    }
+    if (rem >= 20) {
+        const ten = Math.floor(rem / 10);
+        const unit = rem % 10;
+        parts.push(unit > 0 ? `${EN_TENS[ten]}-${EN_ONES[unit]}` : EN_TENS[ten]);
+    } else if (rem > 0) {
+        parts.push(EN_ONES[rem]);
+    }
+    return parts.join(' ');
+}
+
+export function numberToEnglishWords(amount) {
+    if (!amount || isNaN(amount) || amount === 0) return 'Zero VND';
+    let num = Math.round(Math.abs(amount));
+    const groups = [];
+    while (num > 0) {
+        groups.push(num % 1000);
+        num = Math.floor(num / 1000);
+    }
+    const parts = [];
+    for (let i = groups.length - 1; i >= 0; i--) {
+        if (groups[i] > 0) {
+            const chunk = readThreeDigitsEn(groups[i]);
+            parts.push(EN_SCALES[i] ? `${chunk} ${EN_SCALES[i]}` : chunk);
+        }
+    }
+    const joined = parts.join(' ').trim();
+    if (!joined) return 'Zero VND';
+    return `${joined.charAt(0).toUpperCase()}${joined.slice(1)} VND`;
+}
+
+export function numberToCurrencyWords(amount, lang = 'vi') {
+    return lang === 'en' ? numberToEnglishWords(amount) : numberToVietnameseWords(amount);
+}
+
 export default numberToVietnameseWords;

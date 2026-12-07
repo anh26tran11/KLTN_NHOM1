@@ -19,8 +19,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from './ui/select';
+import { useLanguage } from '@/context/LanguageContext';
 
 const VoucherAnalytics = () => {
+    const { t, language, localize } = useLanguage();
+    const dateLocale = language === 'en' ? 'en-US' : 'vi-VN';
     const [loading, setLoading] = useState(true);
     const [overview, setOverview] = useState(null);
     const [topVouchers, setTopVouchers] = useState([]);
@@ -68,7 +71,7 @@ const VoucherAnalytics = () => {
             <div className="p-12 bg-card rounded-xl border border-border/80 flex flex-col items-center justify-center text-muted-foreground">
                 <RefreshCw className="w-6 h-6 animate-spin text-primary mb-2.5" />
                 <span className="text-sm">
-                    Đang tải thống kê sử dụng mã giảm giá...
+                    {t('adminVoucher.analytics.loading')}
                 </span>
             </div>
         );
@@ -87,7 +90,7 @@ const VoucherAnalytics = () => {
                             {overview?.totalVouchers || 0}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Tổng số voucher
+                            {t('adminVoucher.analytics.totalVouchers')}
                         </div>
                     </div>
                 </div>
@@ -101,7 +104,7 @@ const VoucherAnalytics = () => {
                             {overview?.activeVouchers || 0}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Voucher đang bật
+                            {t('adminVoucher.analytics.activeVouchers')}
                         </div>
                     </div>
                 </div>
@@ -115,7 +118,7 @@ const VoucherAnalytics = () => {
                             {overview?.totalUsage || 0}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Tổng lượt áp dụng
+                            {t('adminVoucher.analytics.totalUsage')}
                         </div>
                     </div>
                 </div>
@@ -129,7 +132,7 @@ const VoucherAnalytics = () => {
                             {DisplayPriceInVND(overview?.totalSavings || 0)}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Tổng ưu đãi khách nhận
+                            {t('adminVoucher.analytics.totalSavings')}
                         </div>
                     </div>
                 </div>
@@ -142,12 +145,12 @@ const VoucherAnalytics = () => {
                         <div className="flex items-center gap-2">
                             <Award className="w-4 h-4 text-primary shrink-0" />
                             <h3 className="font-bold text-sm sm:text-base text-foreground">
-                                Top 5 mã giảm giá phổ biến
+                                {t('adminVoucher.analytics.top5Title')}
                             </h3>
                         </div>
                         {overview?.avgDiscountPerOrder > 0 && (
                             <span className="text-[11px] text-muted-foreground">
-                                TB/đơn:{' '}
+                                {t('adminVoucher.analytics.avgPerOrder')}{' '}
                                 <strong className="text-foreground">
                                     {DisplayPriceInVND(
                                         overview.avgDiscountPerOrder
@@ -163,11 +166,10 @@ const VoucherAnalytics = () => {
                                 <Award className="w-5 h-5" />
                             </div>
                             <p className="text-sm font-medium text-foreground">
-                                Chưa có dữ liệu sử dụng voucher
+                                {t('adminVoucher.analytics.emptyTopTitle')}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                                Các mã được áp dụng nhiều nhất sẽ hiển thị tại
-                                đây.
+                                {t('adminVoucher.analytics.emptyTopDesc')}
                             </p>
                         </div>
                     ) : (
@@ -186,17 +188,24 @@ const VoucherAnalytics = () => {
                                                 {voucher.code}
                                             </p>
                                             <p className="text-xs text-muted-foreground truncate">
-                                                {voucher.name ||
-                                                    'Chương trình ưu đãi'}
+                                                {localize(voucher, 'name') ||
+                                                    t(
+                                                        'adminVoucher.analytics.defaultPromoName'
+                                                    )}
                                             </p>
                                         </div>
                                     </div>
                                     <div className="text-right shrink-0">
                                         <p className="font-bold text-xs sm:text-sm text-primary">
-                                            {voucher.usageCount} lượt
+                                            {t(
+                                                'adminVoucher.analytics.usesCount',
+                                                { count: voucher.usageCount }
+                                            )}
                                         </p>
                                         <p className="text-[11px] text-muted-foreground">
-                                            Giảm{' '}
+                                            {t(
+                                                'adminVoucher.analytics.discountPrefix'
+                                            )}{' '}
                                             {DisplayPriceInVND(
                                                 voucher.totalSavings || 0
                                             )}
@@ -214,7 +223,7 @@ const VoucherAnalytics = () => {
                         <div className="flex items-center gap-2">
                             <CalendarRange className="w-4 h-4 text-primary shrink-0" />
                             <h3 className="font-bold text-sm sm:text-base text-foreground">
-                                Xu hướng sử dụng theo ngày
+                                {t('adminVoucher.analytics.trendTitle')}
                             </h3>
                         </div>
 
@@ -224,17 +233,21 @@ const VoucherAnalytics = () => {
                                 onValueChange={setSelectedPeriod}
                             >
                                 <SelectTrigger className="w-full data-[size=default]:h-9 rounded-xl bg-background text-xs sm:text-sm">
-                                    <SelectValue placeholder="Khoảng thời gian" />
+                                    <SelectValue
+                                        placeholder={t(
+                                            'adminVoucher.analytics.periodPlaceholder'
+                                        )}
+                                    />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="7d">
-                                        7 ngày qua
+                                        {t('adminVoucher.analytics.period7d')}
                                     </SelectItem>
                                     <SelectItem value="30d">
-                                        30 ngày qua
+                                        {t('adminVoucher.analytics.period30d')}
                                     </SelectItem>
                                     <SelectItem value="90d">
-                                        90 ngày qua
+                                        {t('adminVoucher.analytics.period90d')}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -247,11 +260,10 @@ const VoucherAnalytics = () => {
                                 <CalendarRange className="w-5 h-5" />
                             </div>
                             <p className="text-sm font-medium text-foreground">
-                                Chưa ghi nhận lượt sử dụng
+                                {t('adminVoucher.analytics.emptyTrendTitle')}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                                Không có đơn hàng nào áp dụng mã giảm giá trong
-                                khoảng thời gian đã chọn.
+                                {t('adminVoucher.analytics.emptyTrendDesc')}
                             </p>
                         </div>
                     ) : (
@@ -261,13 +273,19 @@ const VoucherAnalytics = () => {
                                     <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px] sm:text-[11px] font-bold">
                                         <tr>
                                             <th className="text-left py-2.5 sm:py-3 px-2 sm:px-4">
-                                                Ngày ghi nhận
+                                                {t(
+                                                    'adminVoucher.analytics.colDate'
+                                                )}
                                             </th>
                                             <th className="text-right py-2.5 sm:py-3 px-2 sm:px-4">
-                                                Lượt áp dụng
+                                                {t(
+                                                    'adminVoucher.analytics.colUsage'
+                                                )}
                                             </th>
                                             <th className="text-right py-2.5 sm:py-3 px-2 sm:px-4">
-                                                Tổng tiền giảm
+                                                {t(
+                                                    'adminVoucher.analytics.colTotalDiscount'
+                                                )}
                                             </th>
                                         </tr>
                                     </thead>
@@ -281,11 +299,16 @@ const VoucherAnalytics = () => {
                                                     {new Date(
                                                         item.date
                                                     ).toLocaleDateString(
-                                                        'vi-VN'
+                                                        dateLocale
                                                     )}
                                                 </td>
                                                 <td className="text-right py-2.5 px-2 sm:px-4 font-semibold text-sky-600 dark:text-sky-400 whitespace-nowrap">
-                                                    {item.usageCount} lượt
+                                                    {t(
+                                                        'adminVoucher.analytics.usesCount',
+                                                        {
+                                                            count: item.usageCount,
+                                                        }
+                                                    )}
                                                 </td>
                                                 <td className="text-right py-2.5 px-2 sm:px-4 font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap">
                                                     {DisplayPriceInVND(

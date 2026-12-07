@@ -1,4 +1,5 @@
-import toast from "react-hot-toast"
+import toast from "react-hot-toast";
+import { getStoredLanguage, translateServerMessage } from "../i18n/serverMessages";
 
 const AxiosToastError = (error) => {
     if (error?.suppressToast) {
@@ -6,13 +7,14 @@ const AxiosToastError = (error) => {
         return;
     }
 
-    const message =
+    const lang = getStoredLanguage();
+    const rawMessage =
         error?.response?.data?.message ||
         error?.message ||
         (typeof error === "string" ? error : null) ||
-        "Đã xảy ra lỗi không xác định";
+        (lang === "en" ? "An unexpected error occurred" : "Đã xảy ra lỗi không xác định");
 
-    toast.error(message);
-}
+    toast.error(translateServerMessage(rawMessage, lang));
+};
 
 export default AxiosToastError;

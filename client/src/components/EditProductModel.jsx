@@ -34,8 +34,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from './ui/select';
+import { useLanguage } from '@/context/LanguageContext';
 
 const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
+    const { t, localize } = useLanguage();
     const dispatch = useDispatch();
     const [openAddField, setOpenAddField] = useState(false);
     const [data, setData] = useState({
@@ -107,7 +109,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
 
         const maxImages = 10;
         if (data.image.length + files.length > maxImages) {
-            alert(`Bạn chỉ có thể tải lên tối đa ${maxImages} ảnh`);
+            alert(
+                t('adminCatalog.product.maxImagesAlert', { max: maxImages })
+            );
             return;
         }
 
@@ -125,8 +129,8 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                 image: [...prev.image, ...newImageUrls],
             }));
         } catch (error) {
-            console.error('Lỗi khi tải ảnh lên:', error);
-            alert('Có lỗi xảy ra khi tải ảnh lên. Vui lòng thử lại.');
+            console.error('Error uploading images:', error);
+            alert(t('adminCatalog.product.uploadErrorAlert'));
         } finally {
             setLoading(false);
         }
@@ -269,16 +273,29 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
         e.preventDefault();
 
         if (data.category.length === 0) {
-            AxiosToastError({ message: 'Vui lòng chọn ít nhất 1 danh mục' });
+            AxiosToastError({
+                message: t('adminCatalog.product.validationCategoryRequired'),
+            });
             return;
         }
         if (data.subCategory.length === 0) {
-            AxiosToastError({ message: 'Vui lòng chọn ít nhất 1 loại sản phẩm thuộc danh mục đã chọn' });
+            AxiosToastError({
+                message: t(
+                    'adminCatalog.product.validationSubCategoryRequired'
+                ),
+            });
             return;
         }
         if (uncoveredCategories.length > 0) {
             AxiosToastError({
-                message: `Vui lòng chọn ít nhất 1 loại sản phẩm cho danh mục: ${uncoveredCategories.map((c) => c.name).join(', ')}`,
+                message: t(
+                    'adminCatalog.product.validationUncoveredCategories',
+                    {
+                        names: uncoveredCategories
+                            .map((c) => localize(c, 'name'))
+                            .join(', '),
+                    }
+                ),
             });
             return;
         }
@@ -340,8 +357,8 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('adminCatalog.common.closeEsc')}
+                    aria-label={t('adminCatalog.common.close')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10 
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50 
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 cursor-pointer"
@@ -356,7 +373,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                     <CardHeader className="pt-5 pb-3 sticky top-0 bg-card z-10 border-b border-border/50">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-lg text-highlight font-bold uppercase tracking-wide">
-                                Chỉnh sửa sản phẩm
+                                {t('adminCatalog.product.editModalTitle')}
                             </CardTitle>
                         </div>
                     </CardHeader>
@@ -365,7 +382,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         {/* Product Name */}
                         <div className="space-y-2">
                             <Label htmlFor="name">
-                                Tên sản phẩm{' '}
+                                {t('adminCatalog.product.nameLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Input
@@ -376,7 +393,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 value={data.name}
                                 onChange={handleOnChange}
                                 className="text-sm h-12"
-                                placeholder="Nhập tên sản phẩm"
+                                placeholder={t(
+                                    'adminCatalog.product.namePlaceholder'
+                                )}
                                 spellCheck={false}
                                 required
                             />
@@ -384,7 +403,8 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         {/* Image Upload */}
                         <div className="space-y-2">
                             <Label htmlFor="image">
-                                Hình ảnh <span className="text-red-500">*</span>
+                                {t('adminCatalog.common.image')}{' '}
+                                <span className="text-red-500">*</span>
                             </Label>
 
                             {/* Upload Area */}
@@ -425,11 +445,14 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                         </div>
                                         <div className="sm text-xs text-rose-600 dark:text-white">
                                             <p className="font-medium">
-                                                Nhấn để chọn ảnh
+                                                {t(
+                                                    'adminCatalog.product.clickToChooseImages'
+                                                )}
                                             </p>
                                             <p className="sm:text-xs text-[10px] text-rose-400 dark:text-gray-300">
-                                                PNG, JPG (tối đa 10 ảnh, mỗi ảnh
-                                                tối đa 5MB)
+                                                {t(
+                                                    'adminCatalog.product.imagesHint'
+                                                )}
                                             </p>
                                         </div>
                                     </div>
@@ -440,7 +463,10 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                             {data.image.length > 0 && (
                                 <div className="mt-3">
                                     <p className="sm:text-sm text-xs font-semibold text-rose-500 mb-2">
-                                        Đã chọn {data.image.length} ảnh
+                                        {t(
+                                            'adminCatalog.product.selectedImagesCount',
+                                            { count: data.image.length }
+                                        )}
                                     </p>
                                     <div className="flex flex-wrap gap-3">
                                         {data.image.map((img, index) => (
@@ -450,7 +476,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                             >
                                                 <img
                                                     src={img}
-                                                    alt={`Preview ${index + 1}`}
+                                                    alt={`${t('adminCatalog.common.previewAlt')} ${index + 1}`}
                                                     className="w-full h-full object-cover cursor-pointer hover:scale-110 transition-all
                                                             duration-200 border border-white rounded-lg"
                                                     onClick={() =>
@@ -467,7 +493,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                                     }}
                                                     className="absolute top-0 right-0 bg-red-500 text-white rounded-md sm:p-1 p-[2px] opacity-0 group-hover:opacity-100
                                                         transition-opacity"
-                                                    title="Xóa ảnh"
+                                                    title={t(
+                                                        'adminCatalog.product.removeImageTitle'
+                                                    )}
                                                 >
                                                     <IoClose size={16} />
                                                 </button>
@@ -481,7 +509,8 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         {/* Category Selection */}
                         <div className="space-y-2">
                             <Label htmlFor="category">
-                                Danh mục <span className="text-red-500">*</span>
+                                {t('adminCatalog.product.categoryLabel')}{' '}
+                                <span className="text-red-500">*</span>
                             </Label>
 
                             {/* Selected Categories */}
@@ -492,7 +521,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                             key={cate._id}
                                             className="inline-flex items-center gap-2 bg-rose-600/90 text-white sm:text-sm text-xs px-3 py-1 rounded-full"
                                         >
-                                            {cate.name}
+                                            {localize(cate, 'name')}
                                             <button
                                                 type="button"
                                                 onClick={() =>
@@ -521,7 +550,17 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
 
                                     if (refsLoaded && !categoryHasSubCategory(value)) {
                                         AxiosToastError({
-                                            message: `Danh mục "${categoryDetails?.name || ''}" chưa có loại sản phẩm nào. Vui lòng tạo loại sản phẩm trước.`,
+                                            message: t(
+                                                'adminCatalog.product.categoryMissingSubError',
+                                                {
+                                                    name: categoryDetails
+                                                        ? localize(
+                                                              categoryDetails,
+                                                              'name'
+                                                          )
+                                                        : '',
+                                                }
+                                            ),
                                         });
                                         return;
                                     }
@@ -544,7 +583,11 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 }}
                             >
                                 <SelectTrigger className="w-full h-12">
-                                    <SelectValue placeholder="Chọn danh mục" />
+                                    <SelectValue
+                                        placeholder={t(
+                                            'adminCatalog.product.selectCategoryPlaceholder'
+                                        )}
+                                    />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {allCategory
@@ -565,9 +608,11 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                                     value={category._id}
                                                     disabled={!hasSubs}
                                                 >
-                                                    {category.name}
+                                                    {localize(category, 'name')}
                                                     {!hasSubs
-                                                        ? ' (chưa có loại sản phẩm)'
+                                                        ? t(
+                                                              'adminCatalog.product.categoryMissingSubSuffix'
+                                                          )
                                                         : ''}
                                                 </SelectItem>
                                             );
@@ -579,7 +624,8 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         {/* Sub Category Selection */}
                         <div className="space-y-2">
                             <Label htmlFor="subCategory">
-                                Loại sản phẩm <span className="text-red-500">*</span>
+                                {t('adminCatalog.product.subCategoryLabel')}{' '}
+                                <span className="text-red-500">*</span>
                             </Label>
 
                             {/* Selected SubCategories */}
@@ -590,7 +636,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                             key={subCate._id}
                                             className="inline-flex items-center gap-2 bg-rose-600/90 text-white sm:text-sm text-xs px-3 py-1 rounded-full"
                                         >
-                                            {subCate.name}
+                                            {localize(subCate, 'name')}
                                             <button
                                                 type="button"
                                                 onClick={() =>
@@ -642,7 +688,11 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                     }}
                                 >
                                     <SelectTrigger className="w-full h-12">
-                                        <SelectValue placeholder="Chọn loại sản phẩm" />
+                                        <SelectValue
+                                            placeholder={t(
+                                                'adminCatalog.product.selectSubCategoryPlaceholder'
+                                            )}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {availableSubCategories.length > 0 ? (
@@ -651,12 +701,17 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                                     key={subCategory._id}
                                                     value={subCategory._id}
                                                 >
-                                                    {subCategory.name}
+                                                    {localize(
+                                                        subCategory,
+                                                        'name'
+                                                    )}
                                                 </SelectItem>
                                             ))
                                         ) : (
                                             <div className="px-3 py-2 text-xs text-muted-foreground">
-                                                Không còn loại sản phẩm khả dụng cho danh mục đã chọn
+                                                {t(
+                                                    'adminCatalog.product.noAvailableSubCategory'
+                                                )}
                                             </div>
                                         )}
                                     </SelectContent>
@@ -664,17 +719,25 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                             ) : (
                                 <div className="w-full h-12 flex items-center justify-center border border-dashed border-gray-300 rounded-md opacity-50">
                                     <p className="text-sm text-muted-foreground">
-                                        Vui lòng chọn danh mục trước
+                                        {t(
+                                            'adminCatalog.product.selectCategoryFirst'
+                                        )}
                                     </p>
                                 </div>
                             )}
                             {data.category.length > 0 && uncoveredCategories.length > 0 && (
                                 <p className="text-xs text-amber-600 dark:text-amber-400">
-                                    Bắt buộc chọn ít nhất 1 loại sản phẩm cho danh mục:{' '}
+                                    {t(
+                                        'adminCatalog.product.uncoveredCategoriesHint'
+                                    )}{' '}
                                     <span className="font-semibold">
-                                        {uncoveredCategories.map((c) => c.name).join(', ')}
+                                        {uncoveredCategories
+                                            .map((c) => localize(c, 'name'))
+                                            .join(', ')}
                                     </span>{' '}
-                                    (sản phẩm chưa có loại sẽ bị ẩn khỏi thực đơn khách hàng).
+                                    {t(
+                                        'adminCatalog.product.uncoveredCategoriesHiddenNote'
+                                    )}
                                 </p>
                             )}
                         </div>
@@ -682,7 +745,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         {/* Unit */}
                         <div className="space-y-2">
                             <Label htmlFor="unit">
-                                Đơn vị tính{' '}
+                                {t('adminCatalog.product.unitLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Input
@@ -692,7 +755,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 value={data.unit}
                                 onChange={handleOnChange}
                                 className="text-sm h-12"
-                                placeholder="Ví dụ: cái, thiết bị, bộ..."
+                                placeholder={t(
+                                    'adminCatalog.product.unitPlaceholder'
+                                )}
                                 spellCheck={false}
                                 required
                                 onKeyDown={handleKeyDown}
@@ -701,7 +766,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         {/* Stock */}
                         <div className="space-y-2">
                             <Label htmlFor="stock">
-                                Số lượng tồn kho{' '}
+                                {t('adminCatalog.product.stockLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Input
@@ -712,7 +777,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 value={data.stock || ''}
                                 onChange={handleOnChange}
                                 className="text-sm h-12 no-spinner"
-                                placeholder="Nhập số lượng tồn kho"
+                                placeholder={t(
+                                    'adminCatalog.product.stockPlaceholder'
+                                )}
                                 required
                                 onKeyDown={handleKeyDown}
                             />
@@ -720,7 +787,8 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         {/* Price */}
                         <div className="space-y-2">
                             <Label htmlFor="price">
-                                Giá bán <span className="text-red-500">*</span>
+                                {t('adminCatalog.product.priceLabel')}{' '}
+                                <span className="text-red-500">*</span>
                             </Label>
                             <div className="relative">
                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-secondary-200 font-sem">
@@ -734,7 +802,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                     value={data.price || ''}
                                     onChange={handleOnChange}
                                     className="text-sm h-12 pl-12 no-spinner"
-                                    placeholder="Nhập giá bán"
+                                    placeholder={t(
+                                        'adminCatalog.product.pricePlaceholder'
+                                    )}
                                     required
                                     onKeyDown={handleKeyDown}
                                 />
@@ -742,13 +812,15 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         </div>
                         <div className="grid gap-2">
                             <Label id="discount" htmlFor="discount">
-                                Giảm giá
+                                {t('adminCatalog.product.discountLabel')}
                             </Label>
                             <Input
                                 type="number"
                                 className="text-sm h-12 no-spinner"
                                 id="discount"
-                                placeholder="Nhập % giảm giá (nếu có)"
+                                placeholder={t(
+                                    'adminCatalog.product.discountPlaceholder'
+                                )}
                                 value={data.discount}
                                 name="discount"
                                 onChange={handleOnChange}
@@ -757,7 +829,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         </div>
                         {/* Description */}
                         <div className="space-y-2">
-                            <Label htmlFor="description">Mô tả sản phẩm</Label>
+                            <Label htmlFor="description">
+                                {t('adminCatalog.product.descriptionLabel')}
+                            </Label>
                             <Textarea
                                 id="description"
                                 name="description"
@@ -765,7 +839,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 onChange={handleOnChange}
                                 rows={4}
                                 className="text-sm"
-                                placeholder="Nhập mô tả chi tiết về sản phẩm..."
+                                placeholder={t(
+                                    'adminCatalog.product.descriptionPlaceholder'
+                                )}
                                 spellCheck={false}
                                 onKeyDown={handleKeyDown}
                             />
@@ -774,7 +850,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         {/* Status - Trạng thái món */}
                         <div className="space-y-2">
                             <Label htmlFor="status">
-                                Trạng thái món{' '}
+                                {t('adminCatalog.product.statusLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Select
@@ -787,17 +863,27 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 }
                             >
                                 <SelectTrigger className="w-full h-12">
-                                    <SelectValue placeholder="Chọn trạng thái" />
+                                    <SelectValue
+                                        placeholder={t(
+                                            'adminCatalog.product.statusPlaceholder'
+                                        )}
+                                    />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="available">
-                                        Có sẵn
+                                        {t(
+                                            'adminCatalog.product.statusAvailable'
+                                        )}
                                     </SelectItem>
                                     <SelectItem value="out_of_stock">
-                                        Hết hàng
+                                        {t(
+                                            'adminCatalog.product.statusOutOfStock'
+                                        )}
                                     </SelectItem>
                                     <SelectItem value="seasonal">
-                                        Theo mùa
+                                        {t(
+                                            'adminCatalog.product.statusSeasonal'
+                                        )}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -806,7 +892,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                         {/* Preparation Time */}
                         <div className="space-y-2">
                             <Label htmlFor="preparationTime">
-                                Thời gian chuẩn bị (phút){' '}
+                                {t('adminCatalog.product.prepTimeLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Input
@@ -817,7 +903,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 value={data.preparationTime || ''}
                                 onChange={handleOnChange}
                                 className="text-sm h-12 no-spinner"
-                                placeholder="Nhập thời gian chuẩn bị (phút)"
+                                placeholder={t(
+                                    'adminCatalog.product.prepTimePlaceholder'
+                                )}
                                 required
                                 onKeyDown={handleKeyDown}
                             />
@@ -841,7 +929,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 htmlFor="isFeatured"
                                 className="text-sm font-medium cursor-pointer"
                             >
-                                Món nổi bật/đặc biệt
+                                {t('adminCatalog.product.isFeaturedLabel')}
                             </Label>
                         </div>
 
@@ -851,7 +939,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 <Divider />
                                 <div className="space-y-4">
                                     <CardTitle className="text-sm text-highlight font-bold uppercase">
-                                        Thông tin bổ sung
+                                        {t(
+                                            'adminCatalog.product.moreDetailsTitle'
+                                        )}
                                     </CardTitle>
                                     {Object.keys(data.more_details).map(
                                         (field) => (
@@ -904,7 +994,9 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                                         }}
                                                         className="bg-transparent hover:bg-transparent text-red-500
                                                             hover:text-red-700 h-12"
-                                                        title="Xóa trường"
+                                                        title={t(
+                                                            'adminCatalog.product.removeFieldTitle'
+                                                        )}
                                                     >
                                                         <IoClose size={20} />
                                                     </Button>
@@ -925,7 +1017,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                             px-3 py-2 rounded-xl border border-border/80 shadow-xs hover:bg-muted/40 cursor-pointer"
                         >
                             <IoAddCircleOutline size={18} />
-                            Thêm trường tùy chỉnh
+                            {t('adminCatalog.product.addCustomFieldButton')}
                         </Button>
 
                         <EnglishFieldsSection
@@ -946,7 +1038,7 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 disabled={loading}
                                 className="h-10 px-6 font-semibold rounded-xl border-border hover:bg-muted text-foreground cursor-pointer"
                             >
-                                Hủy
+                                {t('adminCatalog.common.cancel')}
                             </Button>
                             <Button
                                 disabled={
@@ -963,7 +1055,11 @@ const EditProductModel = ({ close, data: propsData, fetchProduct }) => {
                                 type="submit"
                                 className="h-10 px-6 bg-foreground text-background font-bold rounded-xl cursor-pointer hover:opacity-90 shadow-sm"
                             >
-                                {loading ? <Loading /> : 'Cập Nhật'}
+                                {loading ? (
+                                    <Loading />
+                                ) : (
+                                    t('adminCatalog.common.updateTitleCase')
+                                )}
                             </Button>
                         </CardFooter>
                     </CardContent>

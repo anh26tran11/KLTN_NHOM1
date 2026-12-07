@@ -20,8 +20,10 @@ import Divider from './Divider';
 import GlareHover from './GlareHover';
 import Loading from './Loading';
 import EnglishFieldsSection from './EnglishFieldsSection';
+import { useLanguage } from '@/context/LanguageContext';
 
 const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
+    const { t } = useLanguage();
     const [data, setData] = useState({
         _id: CategoryData._id,
         name: CategoryData.name,
@@ -61,8 +63,7 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
             AxiosToastError({
                 response: {
                     data: {
-                        message:
-                            'Kích thước file quá lớn. Vui lòng chọn file nhỏ hơn 10MB.',
+                        message: t('adminCatalog.common.fileTooLarge10MB'),
                     },
                 },
             });
@@ -131,8 +132,8 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('adminCatalog.common.closeEsc')}
+                    aria-label={t('adminCatalog.common.close')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer"
@@ -145,7 +146,7 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                     <CardHeader className="pt-5 pb-3 border-b border-border/50">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-lg text-highlight font-bold uppercase tracking-wide">
-                                Sửa danh mục
+                                {t('adminCatalog.category.editModalTitle')}
                             </CardTitle>
                         </div>
                     </CardHeader>
@@ -155,7 +156,7 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                         {/* Category Name */}
                         <div className="space-y-2">
                             <Label htmlFor="name">
-                                Tên danh mục{' '}
+                                {t('adminCatalog.category.nameLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Input
@@ -166,14 +167,16 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                                 value={data.name}
                                 onChange={handleOnChange}
                                 className="text-sm h-12"
-                                placeholder="Nhập tên danh mục"
+                                placeholder={t('adminCatalog.category.namePlaceholder')}
                                 required
                             />
                         </div>
 
                         {/* Description */}
                         <div className="space-y-2">
-                            <Label htmlFor="description">Mô tả</Label>
+                            <Label htmlFor="description">
+                                {t('adminCatalog.category.descriptionLabel')}
+                            </Label>
                             <Input
                                 type="text"
                                 id="description"
@@ -181,7 +184,7 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                                 value={data.description}
                                 onChange={handleOnChange}
                                 className="text-sm h-12"
-                                placeholder="Nhập mô tả"
+                                placeholder={t('adminCatalog.category.descriptionPlaceholder')}
                             />
                         </div>
 
@@ -197,7 +200,8 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                         {/* Image Upload */}
                         <div className="space-y-2">
                             <Label htmlFor="image">
-                                Hình ảnh <span className="text-red-500">*</span>
+                                {t('adminCatalog.common.image')}{' '}
+                                <span className="text-red-500">*</span>
                             </Label>
                             <Label
                                 htmlFor="image"
@@ -212,12 +216,12 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                                     <div className="relative">
                                         <img
                                             src={data.image}
-                                            alt="Preview"
+                                            alt={t('adminCatalog.common.previewAlt')}
                                             className="sm:h-40 h-32 mx-auto object-contain rounded-lg"
                                         />
                                         <div className="absolute inset-0 bg-black bg-opacity-0 hover:bg-opacity-10 rounded-lg transition-all flex items-center justify-center">
                                             <span className="text-white bg-black/70 text-xs px-2 py-1 rounded">
-                                                Thay đổi ảnh
+                                                {t('adminCatalog.common.changeImage')}
                                             </span>
                                         </div>
                                     </div>
@@ -231,10 +235,10 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                                         </div>
                                         <div className="sm:text-sm text-xs text-red-500">
                                             <p className="font-medium">
-                                                Tải ảnh lên
+                                                {t('adminCatalog.common.uploadImage')}
                                             </p>
                                             <p className="sm:text-xs text-[10px] text-red-300">
-                                                PNG, JPG, JPEG (tối đa 10MB)
+                                                {t('adminCatalog.common.imageHint10MB')}
                                             </p>
                                         </div>
                                     </div>
@@ -258,7 +262,7 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                                 onClick={close}
                                 className="rounded-xl"
                             >
-                                Hủy
+                                {t('adminCatalog.common.cancel')}
                             </Button>
                             <Button
                                 disabled={
@@ -267,7 +271,11 @@ const EditCategoryModel = ({ close, fetchData, data: CategoryData }) => {
                                 type="submit"
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl"
                             >
-                                {loading ? <Loading /> : 'Chỉnh Sửa'}
+                                {loading ? (
+                                    <Loading />
+                                ) : (
+                                    t('adminCatalog.common.saveEdit')
+                                )}
                             </Button>
                         </CardFooter>
                     </CardContent>

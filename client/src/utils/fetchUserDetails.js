@@ -1,14 +1,18 @@
 import Axios from "./Axios";
 import SummaryApi from "../common/SummaryApi";
+import { getStoredLanguage } from "../i18n/serverMessages";
 
 const fetchUserDetails = async () => {
+    const notSignedInMsg = () =>
+        getStoredLanguage() === 'en' ? 'You are not signed in' : 'Bạn chưa đăng nhập';
+
     // Kiểm tra token trước khi gọi API
     const accessToken = localStorage.getItem('accesstoken');
     if (!accessToken) {
         return {
             success: false,
             data: null,
-            message: "Bạn chưa đăng nhập",
+            message: notSignedInMsg(),
         };
     }
 
@@ -29,7 +33,7 @@ const fetchUserDetails = async () => {
         return {
             success: false,
             data: null,
-            message: "Bạn chưa đăng nhập",
+            message: notSignedInMsg(),
         };
     }
 };

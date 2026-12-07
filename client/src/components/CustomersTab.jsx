@@ -20,14 +20,7 @@ import { DateInput } from '@/components/ui/date-input';
 import Axios from '@/utils/Axios';
 import SummaryApi from '@/common/SummaryApi';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
-
-const periodPresets = [
-    { key: '7days', label: '7 ngày qua' },
-    { key: '30days', label: '30 ngày qua' },
-    { key: 'thismonth', label: 'Tháng này' },
-    { key: 'all', label: 'Tất cả thời gian' },
-    { key: 'custom', label: 'Tùy chọn ngày' },
-];
+import { useLanguage } from '@/context/LanguageContext';
 
 const buildRangeFilters = (range) => {
     const today = new Date();
@@ -61,6 +54,14 @@ const buildRangeFilters = (range) => {
 };
 
 const CustomersTab = () => {
+    const { t } = useLanguage();
+    const periodPresets = [
+        { key: '7days', label: t('adminReports.period7Days') },
+        { key: '30days', label: t('adminReports.period30Days') },
+        { key: 'thismonth', label: t('adminReports.periodThisMonth') },
+        { key: 'all', label: t('adminReports.periodAllTime') },
+        { key: 'custom', label: t('adminReports.periodCustom') },
+    ];
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [customerData, setCustomerData] = useState(null);
@@ -107,12 +108,12 @@ const CustomersTab = () => {
         } catch (error) {
             toast.error(
                 error?.response?.data?.message ||
-                    'Có lỗi xảy ra khi tải phân tích khách hàng'
+                    t('adminReports.errLoadCustomers')
             );
         } finally {
             setLoading(false);
         }
-    }, [filters, navigate]);
+    }, [filters, navigate, t]);
 
     useEffect(() => {
         loadCustomerAnalytics();
@@ -131,9 +132,7 @@ const CustomersTab = () => {
         const next = { ...filters, [field]: formatted };
         if (next.startDate && next.endDate) {
             if (new Date(next.startDate) > new Date(next.endDate)) {
-                setDateError(
-                    'Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc'
-                );
+                setDateError(t('adminReports.dateRangeError'));
                 return;
             }
         }
@@ -155,11 +154,13 @@ const CustomersTab = () => {
             ? {
                   labels: customerData.customerGrowth.map((item) => {
                       const [year, month] = String(item.month).split('-');
-                      return month && year ? `Thg ${month}/${year}` : item.month;
+                      return month && year
+                          ? t('adminReports.monthPrefix', { month, year })
+                          : item.month;
                   }),
                   datasets: [
                       {
-                          label: 'Khách hàng đăng ký mới',
+                          label: t('adminReports.datasetNewCustomers'),
                           data: customerData.customerGrowth.map(
                               (item) => item.count
                           ),
@@ -193,7 +194,10 @@ const CustomersTab = () => {
                 borderWidth: 1,
                 padding: 10,
                 callbacks: {
-                    label: (ctx) => `Khách mới: ${ctx.parsed.y} tài khoản`,
+                    label: (ctx) =>
+                        t('adminReports.tooltipNewCustomers', {
+                            count: ctx.parsed.y,
+                        }),
                 },
             },
         },
@@ -226,7 +230,8 @@ const CustomersTab = () => {
     };
 
     const periodLabel =
-        periodPresets.find((p) => p.key === dateRange)?.label || 'Trong kỳ';
+        periodPresets.find((p) => p.key === dateRange)?.label ||
+        t('adminReports.periodInRange');
 
     return (
         <div className="space-y-3.5 sm:space-y-4 min-w-0">
@@ -235,7 +240,8 @@ const CustomersTab = () => {
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
                     <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5">
                         <span className="text-xs font-semibold text-muted-foreground sm:mr-1 inline-flex items-center gap-1.5 shrink-0">
-                            <Calendar className="w-3.5 h-3.5" /> Kỳ phân tích:
+                            <Calendar className="w-3.5 h-3.5" />{' '}
+                            {t('adminReports.analysisPeriodLabel')}
                         </span>
                         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
                             {periodPresets.map((preset) => {
@@ -275,7 +281,7 @@ const CustomersTab = () => {
                                     loading ? 'animate-spin text-primary' : ''
                                 }`}
                             />
-                            <span>Làm mới</span>
+                            <span>{t('adminReports.refresh')}</span>
                         </Button>
                         <Button
                             type="button"
@@ -285,7 +291,7 @@ const CustomersTab = () => {
                             className="h-9 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer w-full sm:w-auto justify-center"
                         >
                             <FilterX className="w-3.5 h-3.5" />
-                            <span>Đặt lại</span>
+                            <span>{t('adminReports.reset')}</span>
                         </Button>
                     </div>
                 </div>
@@ -294,11 +300,11 @@ const CustomersTab = () => {
                     <div className="pt-2.5 border-t border-border/60 grid grid-cols-2 gap-2 sm:gap-3">
                         <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
-                                Từ ngày
+                                {t('adminReports.fromDate')}
                             </label>
                             <DateInput
-                                placeholder="Từ ngày"
-                                aria-label="Từ ngày"
+                                placeholder={t('adminReports.fromDate')}
+                                aria-label={t('adminReports.fromDate')}
                                 error={Boolean(dateError)}
                                 value={filters.startDate?.split('T')[0] || ''}
                                 onChange={(e) =>
@@ -312,11 +318,11 @@ const CustomersTab = () => {
                         </div>
                         <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
-                                Đến ngày
+                                {t('adminReports.toDate')}
                             </label>
                             <DateInput
-                                placeholder="Đến ngày"
-                                aria-label="Đến ngày"
+                                placeholder={t('adminReports.toDate')}
+                                aria-label={t('adminReports.toDate')}
                                 error={Boolean(dateError)}
                                 value={filters.endDate?.split('T')[0] || ''}
                                 onChange={(e) =>
@@ -342,16 +348,17 @@ const CustomersTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Tổng khách hàng
+                            {t('adminReports.kpiTotalCustomers')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-foreground truncate">
                             {customerData?.summary?.totalCustomers ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Có đơn trong kỳ:{' '}
-                            {customerData?.summary?.activeOrderingCustomers ??
-                                0}{' '}
-                            khách
+                            {t('adminReports.kpiActiveOrderingSub', {
+                                count:
+                                    customerData?.summary
+                                        ?.activeOrderingCustomers ?? 0,
+                            })}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-primary/15 text-primary items-center justify-center shrink-0">
@@ -362,13 +369,15 @@ const CustomersTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Khách đăng ký mới
+                            {t('adminReports.kpiNewCustomers')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
                             {customerData?.summary?.newCustomers ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Kỳ: {periodLabel}
+                            {t('adminReports.kpiPeriodSub', {
+                                period: periodLabel,
+                            })}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-500 items-center justify-center shrink-0">
@@ -379,13 +388,13 @@ const CustomersTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Khách quay lại
+                            {t('adminReports.kpiReturningCustomers')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-sky-600 dark:text-sky-400 truncate">
                             {customerData?.summary?.returningCustomers ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Đặt từ 2 hóa đơn trở lên
+                            {t('adminReports.kpiReturningSub')}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-sky-500/15 text-sky-500 items-center justify-center shrink-0">
@@ -396,13 +405,13 @@ const CustomersTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Đơn TB / Khách
+                            {t('adminReports.kpiAvgOrdersPerCustomer')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-primary truncate">
                             {customerData?.summary?.avgOrdersPerCustomer ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Tính trên khách có đặt đơn
+                            {t('adminReports.kpiAvgOrdersSub')}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-primary/15 text-primary items-center justify-center shrink-0">
@@ -415,13 +424,13 @@ const CustomersTab = () => {
                 <Card className="py-14 px-4 text-center text-muted-foreground rounded-xl bg-card border-border/80">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
                     <p className="text-sm font-medium">
-                        Đang tải phân tích khách hàng...
+                        {t('adminReports.loadingCustomers')}
                     </p>
                 </Card>
             ) : !customerData ? (
                 <Card className="py-14 px-4 text-center text-muted-foreground border-dashed rounded-xl bg-card/50">
                     <p className="text-sm font-semibold">
-                        Không thể tải dữ liệu khách hàng
+                        {t('adminReports.errCustomersData')}
                     </p>
                 </Card>
             ) : (
@@ -435,11 +444,10 @@ const CustomersTab = () => {
                                     <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-[15px] sm:text-base font-bold text-foreground">
-                                            Top khách hàng theo số đơn
+                                            {t('adminReports.topByOrdersTitle')}
                                         </h2>
                                         <p className="text-[11px] sm:text-xs text-muted-foreground">
-                                            Khách hàng thân thiết gọi món thường
-                                            xuyên nhất
+                                            {t('adminReports.topByOrdersSub')}
                                         </p>
                                     </div>
                                 </div>
@@ -451,13 +459,15 @@ const CustomersTab = () => {
                                         <thead className="border-b border-border/70 sm:border-b-0 sm:bg-muted/40 text-muted-foreground text-[10px] sm:text-xs uppercase">
                                             <tr>
                                                 <th className="text-left py-2 pr-2 sm:py-2.5 sm:px-3 w-10 sm:w-14">
-                                                    Hạng
+                                                    {t('adminReports.colRank')}
                                                 </th>
                                                 <th className="text-left py-2 px-1.5 sm:py-2.5 sm:px-3">
-                                                    Khách hàng
+                                                    {t(
+                                                        'adminReports.colCustomer'
+                                                    )}
                                                 </th>
                                                 <th className="text-right py-2 pl-2 sm:py-2.5 sm:px-3 whitespace-nowrap">
-                                                    Số đơn
+                                                    {t('adminReports.colOrders')}
                                                 </th>
                                             </tr>
                                         </thead>
@@ -486,10 +496,12 @@ const CustomersTab = () => {
                                                             </p>
                                                         </td>
                                                         <td className="text-right py-2.5 pl-2 sm:px-3 font-extrabold text-primary tabular-nums whitespace-nowrap">
-                                                            {
-                                                                customer.orderCount
-                                                            }{' '}
-                                                            đơn
+                                                            {t(
+                                                                'adminReports.ordersCountUnit',
+                                                                {
+                                                                    count: customer.orderCount,
+                                                                }
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 )
@@ -501,11 +513,12 @@ const CustomersTab = () => {
                                 <div className="py-9 px-4 text-center border border-dashed border-border/70 rounded-xl bg-muted/10 text-muted-foreground">
                                     <ShoppingBag className="w-8 h-8 mx-auto mb-2 opacity-40" />
                                     <p className="text-xs sm:text-sm font-semibold text-foreground">
-                                        Chưa có đơn hàng thành viên trong kỳ này
+                                        {t(
+                                            'adminReports.emptyMemberOrdersTitle'
+                                        )}
                                     </p>
                                     <p className="text-xs mt-0.5">
-                                        Chọn "Tất cả thời gian" để xem xếp hạng
-                                        toàn thời gian
+                                        {t('adminReports.emptyAllTimeHint')}
                                     </p>
                                 </div>
                             )}
@@ -518,11 +531,12 @@ const CustomersTab = () => {
                                     <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500 shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-[15px] sm:text-base font-bold text-foreground">
-                                            Top khách hàng theo chi tiêu
+                                            {t(
+                                                'adminReports.topByRevenueTitle'
+                                            )}
                                         </h2>
                                         <p className="text-[11px] sm:text-xs text-muted-foreground">
-                                            Khách hàng đóng góp doanh thu cao
-                                            nhất
+                                            {t('adminReports.topByRevenueSub')}
                                         </p>
                                     </div>
                                 </div>
@@ -534,13 +548,17 @@ const CustomersTab = () => {
                                         <thead className="border-b border-border/70 sm:border-b-0 sm:bg-muted/40 text-muted-foreground text-[10px] sm:text-xs uppercase">
                                             <tr>
                                                 <th className="text-left py-2 pr-2 sm:py-2.5 sm:px-3 w-10 sm:w-14">
-                                                    Hạng
+                                                    {t('adminReports.colRank')}
                                                 </th>
                                                 <th className="text-left py-2 px-1.5 sm:py-2.5 sm:px-3">
-                                                    Khách hàng
+                                                    {t(
+                                                        'adminReports.colCustomer'
+                                                    )}
                                                 </th>
                                                 <th className="text-right py-2 pl-2 sm:py-2.5 sm:px-3 whitespace-nowrap">
-                                                    Tổng chi tiêu
+                                                    {t(
+                                                        'adminReports.colTotalSpent'
+                                                    )}
                                                 </th>
                                             </tr>
                                         </thead>
@@ -583,12 +601,12 @@ const CustomersTab = () => {
                                 <div className="py-9 px-4 text-center border border-dashed border-border/70 rounded-xl bg-muted/10 text-muted-foreground">
                                     <Users className="w-8 h-8 mx-auto mb-2 opacity-40" />
                                     <p className="text-xs sm:text-sm font-semibold text-foreground">
-                                        Chưa phát sinh doanh thu thành viên
-                                        trong kỳ này
+                                        {t(
+                                            'adminReports.emptyMemberRevenueTitle'
+                                        )}
                                     </p>
                                     <p className="text-xs mt-0.5">
-                                        Chọn "Tất cả thời gian" để xem xếp hạng
-                                        toàn thời gian
+                                        {t('adminReports.emptyAllTimeHint')}
                                     </p>
                                 </div>
                             )}
@@ -601,11 +619,10 @@ const CustomersTab = () => {
                             <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
                             <div className="min-w-0">
                                 <h2 className="text-[15px] sm:text-base font-bold text-foreground">
-                                    Tăng trưởng tài khoản khách hàng theo tháng
+                                    {t('adminReports.customerGrowthTitle')}
                                 </h2>
                                 <p className="text-[11px] sm:text-xs text-muted-foreground">
-                                    Số lượng tài khoản thực khách đăng ký mới
-                                    qua từng tháng
+                                    {t('adminReports.customerGrowthSub')}
                                 </p>
                             </div>
                         </div>
@@ -618,7 +635,7 @@ const CustomersTab = () => {
                                 />
                             ) : (
                                 <div className="flex items-center justify-center h-full text-sm text-muted-foreground border border-dashed border-border/70 rounded-xl">
-                                    Chưa có dữ liệu tăng trưởng khách hàng
+                                    {t('adminReports.emptyGrowthData')}
                                 </div>
                             )}
                         </div>

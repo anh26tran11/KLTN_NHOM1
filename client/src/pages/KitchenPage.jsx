@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -29,6 +29,7 @@ import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import { getSocket } from '../utils/socket';
 import toast from 'react-hot-toast';
+import { useLanguage } from '@/context/LanguageContext';
 
 // Image component with fallback to avoid broken image icons
 function DishImage({ src, alt }) {
@@ -53,6 +54,9 @@ function DishImage({ src, alt }) {
 }
 
 export default function KitchenPage() {
+    const { t, language, localize } = useLanguage();
+    const tRef = useRef(t);
+    tRef.current = t;
     const [kitchenItems, setKitchenItems] = useState([]);
     const [loading, setLoading] = useState(false);
     const [selectedTable, setSelectedTable] = useState('ALL');
@@ -93,7 +97,7 @@ export default function KitchenPage() {
             }
         } catch (error) {
             console.error('Error fetching kitchen items:', error);
-            toast.error('Không thể tải danh sách món bếp');
+            toast.error(tRef.current('staffKitchen.toasts.loadError'));
         } finally {
             setLoading(false);
         }
@@ -107,7 +111,7 @@ export default function KitchenPage() {
 
         const handleNewKitchenOrder = (data) => {
             if (soundEnabled) playChime();
-            toast(`🍳 Món mới cần nấu từ Bàn ${data?.tableNumber || ''}!`, {
+            toast(`🍳 ${tRef.current('staffKitchen.toasts.newOrder', { table: data?.tableNumber || '' })}`, {
                 icon: '👨‍🍳',
                 duration: 5000,
             });
@@ -153,16 +157,19 @@ export default function KitchenPage() {
                 if (newStatus === 'done') {
                     if (soundEnabled) playChime();
                     toast.success(
-                        `Đã hoàn tất món "${dishName}" (Bàn ${tableNumber})! Đã báo phục vụ bưng món.`,
+                        t('staffKitchen.toasts.doneSuccess', {
+                            dish: dishName,
+                            table: tableNumber,
+                        }),
                         {
                             icon: '🚀',
                         }
                     );
                 } else if (newStatus === 'cooking') {
-                    toast.success(`Bắt đầu chế biến món "${dishName}"`);
+                    toast.success(t('staffKitchen.toasts.cookingSuccess', { dish: dishName }));
                 } else if (newStatus === 'pending') {
                     toast.success(
-                        `Đã chuyển món "${dishName}" về trạng thái Chờ chế biến`
+                        t('staffKitchen.toasts.pendingSuccess', { dish: dishName })
                     );
                 }
 
@@ -178,7 +185,7 @@ export default function KitchenPage() {
         } catch (error) {
             console.error('Error updating status:', error);
             toast.error(
-                error.response?.data?.message || 'Lỗi cập nhật trạng thái món'
+                error.response?.data?.message || t('staffKitchen.toasts.updateError')
             );
         } finally {
             setUpdatingItemId(null);
@@ -229,27 +236,27 @@ export default function KitchenPage() {
     // Format human-friendly elapsed time without overflowing long numbers
     const formatWaitTime = (addedAt) => {
         const mins = getWaitMinutes(addedAt);
-        if (mins < 1) return 'Vừa gọi';
-        if (mins < 60) return `${mins} phút trước`;
+        if (mins < 1) return t('staffKitchen.waitTime.justNow');
+        if (mins < 60) return t('staffKitchen.waitTime.minutesAgo', { mins });
         const hours = Math.floor(mins / 60);
         const remMins = mins % 60;
         if (hours < 24) {
             return remMins > 0
-                ? `${hours}h ${remMins}p trước`
-                : `${hours} giờ trước`;
+                ? t('staffKitchen.waitTime.hoursMinutesAgo', { hours, mins: remMins })
+                : t('staffKitchen.waitTime.hoursAgo', { hours });
         }
         const days = Math.floor(hours / 24);
-        return `${days} ngày trước`;
+        return t('staffKitchen.waitTime.daysAgo', { days });
     };
 
     // Format badge text for late items
     const formatWaitBadge = (addedAt) => {
         const mins = getWaitMinutes(addedAt);
-        if (mins < 60) return `Trễ ${mins}p`;
+        if (mins < 60) return t('staffKitchen.waitTime.lateMinutes', { mins });
         const hours = Math.floor(mins / 60);
-        if (hours < 24) return `Chờ > ${hours}h`;
+        if (hours < 24) return t('staffKitchen.waitTime.waitOverHours', { hours });
         const days = Math.floor(hours / 24);
-        return `Chờ > ${days} ngày`;
+        return t('staffKitchen.waitTime.waitOverDays', { days });
     };
 
     // Format order time (today vs older dates)
@@ -262,7 +269,7 @@ export default function KitchenPage() {
             d.getMonth() === now.getMonth() &&
             d.getFullYear() === now.getFullYear();
 
-        const timeStr = d.toLocaleTimeString('vi-VN', {
+        const timeStr = d.toLocaleTimeString(language === 'en' ? 'en-GB' : 'vi-VN', {
             hour: '2-digit',
             minute: '2-digit',
         });
@@ -276,25 +283,25 @@ export default function KitchenPage() {
     const filterTabs = [
         {
             key: 'ALL',
-            label: 'Tất cả món',
+            label: t('staffKitchen.tabs.all'),
             count: kitchenItems.length,
             icon: LayoutGrid,
         },
         {
             key: 'pending',
-            label: 'Chờ chế biến',
+            label: t('staffKitchen.tabs.pending'),
             count: pendingCount,
             icon: Clock,
         },
         {
             key: 'cooking',
-            label: 'Đang chế biến',
+            label: t('staffKitchen.tabs.cooking'),
             count: cookingCount,
             icon: Flame,
         },
         {
             key: 'done',
-            label: 'Đã hoàn tất',
+            label: t('staffKitchen.tabs.done'),
             count: doneCount,
             icon: CheckCircle2,
         },
@@ -310,10 +317,10 @@ export default function KitchenPage() {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                            Màn hình bếp (KDS)
+                            {t('staffKitchen.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            Theo dõi món gọi theo thời gian thực và báo nhân viên phục vụ khi hoàn tất.
+                            {t('staffKitchen.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -330,8 +337,8 @@ export default function KitchenPage() {
                         }`}
                         title={
                             soundEnabled
-                                ? 'Nhấn để tắt chuông báo khi có món mới'
-                                : 'Nhấn để bật chuông báo khi có món mới'
+                                ? t('staffKitchen.soundOnTooltip')
+                                : t('staffKitchen.soundOffTooltip')
                         }
                     >
                         {soundEnabled ? (
@@ -340,7 +347,7 @@ export default function KitchenPage() {
                             <VolumeX className="w-4 h-4 shrink-0" />
                         )}
                         <span>
-                            {soundEnabled ? 'Âm báo: BẬT' : 'Âm báo: TẮT'}
+                            {soundEnabled ? t('staffKitchen.soundOn') : t('staffKitchen.soundOff')}
                         </span>
                     </Button>
 
@@ -356,7 +363,7 @@ export default function KitchenPage() {
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
-                        <span>Làm mới</span>
+                        <span>{t('staffKitchen.refresh')}</span>
                     </Button>
                 </div>
             </Card>
@@ -382,16 +389,16 @@ export default function KitchenPage() {
                     <div className="min-w-0 flex-1 w-full">
                         <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-base sm:text-2xl font-extrabold sm:font-bold text-amber-600 dark:text-amber-400 tracking-tight leading-tight">
-                                {pendingCount} món
+                                {t('staffKitchen.dishesUnit', { count: pendingCount })}
                             </span>
                             {statusFilter === 'pending' && (
                                 <span className="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500 text-white">
-                                    Đang lọc
+                                    {t('staffKitchen.filteringBadge')}
                                 </span>
                             )}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Chờ chế biến
+                            {t('staffKitchen.status.pending')}
                         </div>
                     </div>
                 </button>
@@ -415,16 +422,16 @@ export default function KitchenPage() {
                     <div className="min-w-0 flex-1 w-full">
                         <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-base sm:text-2xl font-extrabold sm:font-bold text-orange-600 dark:text-orange-400 tracking-tight leading-tight">
-                                {cookingCount} món
+                                {t('staffKitchen.dishesUnit', { count: cookingCount })}
                             </span>
                             {statusFilter === 'cooking' && (
                                 <span className="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-600 text-white">
-                                    Đang lọc
+                                    {t('staffKitchen.filteringBadge')}
                                 </span>
                             )}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Đang chế biến
+                            {t('staffKitchen.status.cooking')}
                         </div>
                     </div>
                 </button>
@@ -448,16 +455,16 @@ export default function KitchenPage() {
                     <div className="min-w-0 flex-1 w-full">
                         <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-base sm:text-2xl font-extrabold sm:font-bold text-emerald-600 dark:text-emerald-400 tracking-tight leading-tight">
-                                {doneCount} món
+                                {t('staffKitchen.dishesUnit', { count: doneCount })}
                             </span>
                             {statusFilter === 'done' && (
                                 <span className="hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
-                                    Đang lọc
+                                    {t('staffKitchen.filteringBadge')}
                                 </span>
                             )}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Đã hoàn tất
+                            {t('staffKitchen.status.done')}
                         </div>
                     </div>
                 </button>
@@ -508,12 +515,12 @@ export default function KitchenPage() {
                         <SelectTrigger className="flex-1 min-w-0 sm:flex-initial sm:w-52 h-10 rounded-xl bg-card sm:bg-background border-border/80 text-xs sm:text-[13px] font-medium px-3 shadow-xs sm:shadow-none">
                             <div className="flex items-center gap-2 truncate">
                                 <UtensilsCrossed className="hidden sm:block size-3.5 text-muted-foreground shrink-0" />
-                                <SelectValue placeholder="Chọn bàn cần xem" />
+                                <SelectValue placeholder={t('staffKitchen.selectTablePlaceholder')} />
                             </div>
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="ALL" className="text-xs sm:text-sm">
-                                Tất cả các bàn ({uniqueTables.length} bàn)
+                                {t('staffKitchen.allTablesOption', { count: uniqueTables.length })}
                             </SelectItem>
                             {uniqueTables.map((tbl) => (
                                 <SelectItem
@@ -521,7 +528,7 @@ export default function KitchenPage() {
                                     value={tbl}
                                     className="text-xs sm:text-sm"
                                 >
-                                    Bàn {tbl} ({tableCounts[tbl]} món)
+                                    {t('staffKitchen.tableOption', { table: tbl, count: tableCounts[tbl] })}
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -535,7 +542,7 @@ export default function KitchenPage() {
                         className="h-10 px-3 has-[>svg]:px-3 text-xs sm:text-[13px] font-medium rounded-xl cursor-pointer shrink-0 bg-card sm:bg-background border-border/80 shadow-xs sm:shadow-none"
                     >
                         <FilterX className="size-3.5" />
-                        <span>Đặt lại</span>
+                        <span>{t('staffKitchen.resetBtn')}</span>
                     </Button>
                 </div>
             </div>
@@ -546,13 +553,13 @@ export default function KitchenPage() {
                     <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500 mb-3 opacity-85" />
                     <p className="text-base sm:text-lg font-bold text-foreground">
                         {hasActiveFilters
-                            ? 'Không có món ăn nào khớp với bộ lọc đang chọn'
-                            : 'Hiện không có món nào cần bếp xử lý!'}
+                            ? t('staffKitchen.emptyFilteredTitle')
+                            : t('staffKitchen.emptyAllTitle')}
                     </p>
                     <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-md mx-auto">
                         {hasActiveFilters
-                            ? 'Hãy bấm "Đặt lại" để xem toàn bộ danh sách các món ăn từ tất cả các bàn.'
-                            : 'Các món gọi mới từ thực khách hoặc nhân viên phục vụ sẽ tự động hiển thị tại đây theo thời gian thực.'}
+                            ? t('staffKitchen.emptyFilteredDesc')
+                            : t('staffKitchen.emptyAllDesc')}
                     </p>
                     {hasActiveFilters && (
                         <Button
@@ -562,7 +569,7 @@ export default function KitchenPage() {
                             className="mt-4 h-11 px-5 text-sm font-bold rounded-xl cursor-pointer mx-auto"
                         >
                             <FilterX className="size-4" />
-                            Xem tất cả món
+                            {t('staffKitchen.viewAllDishes')}
                         </Button>
                     )}
                 </Card>
@@ -570,6 +577,10 @@ export default function KitchenPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-5">
                     {filteredItems.map((item) => {
                         const isUpdating = updatingItemId === item.itemId;
+                        const dishName =
+                            localize(item, 'name') ||
+                            localize(item?.productId, 'name') ||
+                            item.name;
                         const waitMins = getWaitMinutes(item.addedAt);
                         const isLate =
                             waitMins >= 15 &&
@@ -594,7 +605,7 @@ export default function KitchenPage() {
                                     <div className="flex items-center justify-between gap-1.5 sm:gap-2">
                                         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
                                             <span className="font-extrabold sm:font-black text-xs sm:text-sm px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full sm:rounded-xl bg-foreground text-background shrink-0 shadow-xs tracking-wide">
-                                                BÀN {item.tableNumber}
+                                                {t('staffKitchen.tableBadge', { table: item.tableNumber })}
                                             </span>
                                             {isLate && (
                                                 <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full sm:rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35 text-[11px] sm:text-xs font-extrabold whitespace-nowrap">
@@ -619,23 +630,23 @@ export default function KitchenPage() {
                                             {item.status === 'pending' && (
                                                 <>
                                                     <Clock className="hidden sm:block size-3.5" />
-                                                    <span>Chờ chế biến</span>
+                                                    <span>{t('staffKitchen.status.pending')}</span>
                                                 </>
                                             )}
                                             {item.status === 'cooking' && (
                                                 <>
                                                     <Flame className="hidden sm:block size-3.5" />
-                                                    <span>Đang chế biến</span>
+                                                    <span>{t('staffKitchen.status.cooking')}</span>
                                                 </>
                                             )}
                                             {item.status === 'done' && (
                                                 <>
                                                     <CheckCircle2 className="hidden sm:block size-3.5" />
-                                                    <span>Đã hoàn tất</span>
+                                                    <span>{t('staffKitchen.status.done')}</span>
                                                 </>
                                             )}
                                             {item.status === 'served' && (
-                                                <span>Đã phục vụ</span>
+                                                <span>{t('staffKitchen.status.served')}</span>
                                             )}
                                         </Badge>
                                     </div>
@@ -644,14 +655,14 @@ export default function KitchenPage() {
                                     <div className="flex items-start gap-3 sm:gap-3.5 pt-0.5">
                                         <DishImage
                                             src={item.image?.[0]}
-                                            alt={item.name}
+                                            alt={dishName}
                                         />
                                         <div className="flex-1 min-w-0 space-y-1.5 sm:space-y-2">
                                             <h4
                                                 className="font-bold sm:font-extrabold text-[15px] sm:text-lg text-foreground leading-snug line-clamp-2"
-                                                title={item.name}
+                                                title={dishName}
                                             >
-                                                {item.name}
+                                                {dishName}
                                             </h4>
 
                                             <div className="flex items-center gap-2 flex-wrap">
@@ -663,7 +674,7 @@ export default function KitchenPage() {
                                                     }`}
                                                 >
                                                     <span className="text-[11px] sm:text-xs font-bold uppercase opacity-90">
-                                                        SL:
+                                                        {t('staffKitchen.qtyLabel')}
                                                     </span>
                                                     <span>
                                                         × {item.quantity}
@@ -700,7 +711,7 @@ export default function KitchenPage() {
                                                 <div className="flex items-start gap-2 text-xs sm:text-sm text-amber-800 dark:text-amber-300 font-semibold bg-amber-500/15 px-3 py-2 rounded-xl border border-amber-500/30 break-words">
                                                     <MessageSquareWarning className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                                                     <span>
-                                                        Ghi chú: {item.notes}
+                                                        {t('staffKitchen.noteLabel', { note: item.notes })}
                                                     </span>
                                                 </div>
                                             )}
@@ -712,7 +723,7 @@ export default function KitchenPage() {
                                         <div className="flex items-center gap-1.5 whitespace-nowrap">
                                             <Clock className="hidden sm:block size-3.5 shrink-0" />
                                             <span>
-                                                Gọi lúc:{' '}
+                                                {t('staffKitchen.orderedAtLabel')}{' '}
                                                 <strong className="text-foreground font-semibold">
                                                     {formatAddedTime(
                                                         item.addedAt
@@ -747,7 +758,7 @@ export default function KitchenPage() {
                                                     item.orderId,
                                                     item.itemId,
                                                     'cooking',
-                                                    item.name,
+                                                    dishName,
                                                     item.tableNumber
                                                 )
                                             }
@@ -755,8 +766,8 @@ export default function KitchenPage() {
                                             <Flame className="size-4 sm:size-5" />
                                             <span>
                                                 {isUpdating
-                                                    ? 'Đang cập nhật...'
-                                                    : 'Bắt đầu chế biến'}
+                                                    ? t('staffKitchen.actions.updating')
+                                                    : t('staffKitchen.actions.startCooking')}
                                             </span>
                                         </Button>
                                     )}
@@ -772,15 +783,15 @@ export default function KitchenPage() {
                                                         item.orderId,
                                                         item.itemId,
                                                         'pending',
-                                                        item.name,
+                                                        dishName,
                                                         item.tableNumber
                                                     )
                                                 }
-                                                title="Chuyển lại về trạng thái Chờ chế biến"
+                                                title={t('staffKitchen.actions.revertPendingTitle')}
                                                 className="h-11 sm:h-[52px] px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 rounded-xl font-bold text-xs sm:text-sm cursor-pointer shrink-0"
                                             >
                                                 <RotateCcw className="size-4 sm:size-[18px]" />
-                                                <span>Chờ lại</span>
+                                                <span>{t('staffKitchen.actions.backToPending')}</span>
                                             </Button>
 
                                             <Button
@@ -792,7 +803,7 @@ export default function KitchenPage() {
                                                         item.orderId,
                                                         item.itemId,
                                                         'done',
-                                                        item.name,
+                                                        dishName,
                                                         item.tableNumber
                                                     )
                                                 }
@@ -800,8 +811,8 @@ export default function KitchenPage() {
                                                 <CheckCircle2 className="size-4 sm:size-5" />
                                                 <span>
                                                     {isUpdating
-                                                        ? 'Đang lưu...'
-                                                        : 'Hoàn tất món'}
+                                                        ? t('staffKitchen.actions.saving')
+                                                        : t('staffKitchen.actions.markDone')}
                                                 </span>
                                             </Button>
                                         </div>
@@ -812,7 +823,7 @@ export default function KitchenPage() {
                                             <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-emerald-700 dark:text-emerald-400 font-bold min-w-0">
                                                 <CheckCircle2 className="size-4 sm:size-5 shrink-0" />
                                                 <span className="leading-snug truncate">
-                                                    Đã báo phục vụ
+                                                    {t('staffKitchen.actions.notifiedWaiter')}
                                                 </span>
                                             </div>
                                             <Button
@@ -824,15 +835,15 @@ export default function KitchenPage() {
                                                         item.orderId,
                                                         item.itemId,
                                                         'cooking',
-                                                        item.name,
+                                                        dishName,
                                                         item.tableNumber
                                                     )
                                                 }
-                                                title="Chuyển ngược về Đang chế biến nếu bấm nhầm"
+                                                title={t('staffKitchen.actions.revertCookingTitle')}
                                                 className="h-8 sm:h-9 px-2.5 sm:px-3 has-[>svg]:px-2.5 rounded-lg text-xs font-bold cursor-pointer shrink-0 bg-card hover:bg-muted"
                                             >
                                                 <RotateCcw className="size-3.5" />
-                                                <span>Nấu lại</span>
+                                                <span>{t('staffKitchen.actions.cookAgain')}</span>
                                             </Button>
                                         </div>
                                     )}

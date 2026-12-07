@@ -810,7 +810,7 @@ const CheckoutPage = () => {
                 error.response?.data?.message ||
                 t('checkoutExt.sendToKitchenErr');
             toast.error(errMsg);
-            if (error.response?.status === 409 || /bảo trì|ngừng/i.test(errMsg)) {
+            if (error.response?.status === 409 || /bảo trì|ngừng|maintenance|unavailable/i.test(errMsg)) {
                 setTableNumber('');
                 Axios({ ...SummaryApi.get_available_tables })
                     .then((res) => {

@@ -5,8 +5,11 @@ import { Card } from '@/components/ui/card';
 import OrdersTab from '../components/OrdersTab';
 import BookingsTab from '../components/BookingsTab';
 import CustomersTab from '../components/CustomersTab';
+import { useLanguage } from '../context/LanguageContext';
 
 const ReportPage = () => {
+    const { t } = useLanguage();
+
     return (
         <section className="w-full flex flex-col gap-3 sm:gap-4 z-10 pb-4 min-w-0">
             {/* Header Card */}
@@ -17,10 +20,10 @@ const ReportPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-[17px] sm:text-2xl font-extrabold sm:font-bold tracking-tight text-foreground leading-tight">
-                            Báo cáo & Thống kê
+                            {t('adminReports.pageTitle')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            Theo dõi doanh thu đơn hàng, hiệu suất đặt bàn và tăng trưởng khách hàng.
+                            {t('adminReports.pageSubtitle')}
                         </p>
                     </div>
                 </div>
@@ -34,21 +37,21 @@ const ReportPage = () => {
                             className="gap-1.5 sm:gap-2 px-1.5 sm:px-3.5 py-2 sm:py-1.5 font-semibold cursor-pointer text-xs sm:text-sm whitespace-nowrap justify-center rounded-lg"
                         >
                             <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                            <span>Đơn hàng</span>
+                            <span>{t('adminReports.tabOrders')}</span>
                         </TabsTrigger>
                         <TabsTrigger
                             value="bookings"
                             className="gap-1.5 sm:gap-2 px-1.5 sm:px-3.5 py-2 sm:py-1.5 font-semibold cursor-pointer text-xs sm:text-sm whitespace-nowrap justify-center rounded-lg"
                         >
                             <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                            <span>Đặt bàn</span>
+                            <span>{t('adminReports.tabBookings')}</span>
                         </TabsTrigger>
                         <TabsTrigger
                             value="customers"
                             className="gap-1.5 sm:gap-2 px-1.5 sm:px-3.5 py-2 sm:py-1.5 font-semibold cursor-pointer text-xs sm:text-sm whitespace-nowrap justify-center rounded-lg"
                         >
                             <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                            <span>Khách hàng</span>
+                            <span>{t('adminReports.tabCustomers')}</span>
                         </TabsTrigger>
                     </TabsList>
                 </div>

@@ -5,8 +5,10 @@ import { QrCode, CheckCircle2, Copy, DollarSign, Wallet, ArrowRight, ShieldCheck
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
+import { useLanguage } from '@/context/LanguageContext';
 
 export default function TableOrderPaymentModal({ open, onClose, orderData, onPaymentConfirmed }) {
+    const { t } = useLanguage();
     const [confirming, setConfirming] = useState(false);
     const [copied, setCopied] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState('qr'); // 'qr' or 'cash'
@@ -38,13 +40,13 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
             });
 
             if (res.data.success) {
-                toast.success(`Đã xác nhận thanh toán thành công cho Bàn ${tableNumber}!`);
+                toast.success(t('staffPos.paymentModal.toasts.confirmSuccess', { table: tableNumber }));
                 onPaymentConfirmed && onPaymentConfirmed();
                 onClose();
             }
         } catch (error) {
             console.error('Error confirming payment:', error);
-            toast.error(error.response?.data?.message || 'Không thể xác nhận thanh toán');
+            toast.error(error.response?.data?.message || t('staffPos.paymentModal.toasts.confirmError'));
         } finally {
             confirmInFlightRef.current = false;
             setConfirming(false);
@@ -55,7 +57,7 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
         if (paymentCode) {
             navigator.clipboard.writeText(paymentCode);
             setCopied(true);
-            toast.success('Đã sao chép mã thanh toán!');
+            toast.success(t('staffPos.paymentModal.toasts.copiedCode'));
             setTimeout(() => setCopied(false), 2000);
         }
     };
@@ -72,17 +74,17 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                         <span className="p-1.5 rounded-lg bg-orange-500/10 text-orange-600">
                             <QrCode className="h-5 w-5" />
                         </span>
-                        Thanh Toán Bàn {tableNumber}
+                        {t('staffPos.paymentModal.title', { table: tableNumber })}
                     </DialogTitle>
                     <DialogDescription className="text-xs">
-                        Xác nhận thanh toán đơn gọi món tại bàn sau khi khách hoàn tất dùng bữa
+                        {t('staffPos.paymentModal.description')}
                     </DialogDescription>
                 </DialogHeader>
 
                 {/* Amount Highlight */}
                 <div className="text-center bg-gradient-to-br from-orange-500/10 via-amber-500/5 to-transparent border border-orange-500/20 w-full py-3.5 rounded-2xl">
                     <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                        Tổng tiền cần thanh toán
+                        {t('staffPos.paymentModal.totalLabel')}
                     </span>
                     <div className="text-3xl font-black text-orange-600 tracking-tight mt-0.5">
                         {total.toLocaleString('vi-VN')} đ
@@ -100,7 +102,7 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        <QrCode size={14} className="shrink-0" /> Chuyển khoản VietQR
+                        <QrCode size={14} className="shrink-0" /> {t('staffPos.paymentModal.tabQr')}
                     </button>
                     <button
                         type="button"
@@ -111,7 +113,7 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                                 : 'text-muted-foreground hover:text-foreground'
                         }`}
                     >
-                        <DollarSign size={14} className="shrink-0" /> Tiền mặt tại bàn
+                        <DollarSign size={14} className="shrink-0" /> {t('staffPos.paymentModal.tabCash')}
                     </button>
                 </div>
 
@@ -128,7 +130,7 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                                 />
                             ) : (
                                 <div className="w-44 h-44 sm:w-56 sm:h-56 bg-gray-50 flex items-center justify-center text-xs text-gray-400 rounded-lg border border-dashed">
-                                    Đang khởi tạo mã VietQR...
+                                    {t('staffPos.paymentModal.generatingQr')}
                                 </div>
                             )}
                         </div>
@@ -137,20 +139,20 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                         {paymentCode && (
                             <div className="flex items-center justify-between w-full bg-muted/50 px-3.5 py-2 rounded-xl text-xs border border-border">
                                 <span className="text-muted-foreground">
-                                    Nội dung CK: <strong className="text-foreground">{paymentCode}</strong>
+                                    {t('staffPos.paymentModal.transferMemo')} <strong className="text-foreground">{paymentCode}</strong>
                                 </span>
                                 <button
                                     onClick={copyCode}
                                     className="text-orange-600 hover:underline flex items-center gap-1 font-bold text-[11px]"
                                 >
-                                    <Copy size={12} /> {copied ? 'Đã sao chép' : 'Sao chép'}
+                                    <Copy size={12} /> {copied ? t('staffPos.paymentModal.copied') : t('staffPos.paymentModal.copy')}
                                 </button>
                             </div>
                         )}
 
                         <div className="flex items-center gap-1 text-[11px] text-muted-foreground text-center">
                             <ShieldCheck size={14} className="text-green-600 shrink-0" />
-                            <span>Quét được bằng mọi App Ngân hàng (MB, VCB, ACB, Techcom, MoMo...)</span>
+                            <span>{t('staffPos.paymentModal.bankAppsHint')}</span>
                         </div>
                     </div>
                 ) : (
@@ -158,13 +160,15 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                     <div className="space-y-3.5 py-2">
                         <div>
                             <label className="block text-xs font-bold text-foreground mb-1">
-                                Số tiền khách đưa (VNĐ):
+                                {t('staffPos.paymentModal.cashReceivedLabel')}
                             </label>
                             <input
                                 type="number"
                                 value={cashReceived}
                                 onChange={(e) => setCashReceived(e.target.value)}
-                                placeholder={`Nhập số tiền (VD: ${total.toLocaleString('vi-VN')})`}
+                                placeholder={t('staffPos.paymentModal.cashReceivedPlaceholder', {
+                                    amount: total.toLocaleString('vi-VN'),
+                                })}
                                 className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-sm font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-orange-500"
                             />
                         </div>
@@ -188,7 +192,7 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                         {/* Calculated Change */}
                         <div className="p-3 bg-muted/30 rounded-xl border border-border flex items-center justify-between">
                             <span className="text-xs font-semibold text-muted-foreground">
-                                Tiền thừa thối lại:
+                                {t('staffPos.paymentModal.changeLabel')}
                             </span>
                             <span className="text-base font-black text-green-600">
                                 {cashNum >= total
@@ -207,7 +211,7 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                         disabled={confirming}
                         className="w-full text-xs h-10 font-semibold cursor-pointer"
                     >
-                        Đóng lại
+                        {t('staffPos.paymentModal.closeBtn')}
                     </Button>
                     <Button
                         onClick={() => handleConfirmPayment(paymentMethod)}
@@ -215,7 +219,11 @@ export default function TableOrderPaymentModal({ open, onClose, orderData, onPay
                         className="w-full text-xs h-10 bg-green-600 hover:bg-green-700 text-white font-bold flex items-center justify-center gap-1.5 shadow-md shadow-green-600/20 cursor-pointer"
                     >
                         <CheckCircle2 size={16} className="shrink-0" />
-                        <span>{confirming ? 'Đang xác nhận…' : 'Xác nhận đã thanh toán'}</span>
+                        <span>
+                            {confirming
+                                ? t('staffPos.paymentModal.confirmingBtn')
+                                : t('staffPos.paymentModal.confirmBtn')}
+                        </span>
                     </Button>
                 </div>
             </DialogContent>

@@ -12,8 +12,10 @@ import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Edit3, Trash2 } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 
 const ProductManagementCart = ({ data, fetchProduct }) => {
+    const { t, localize } = useLanguage();
     const [openEdit, setOpenEdit] = useState(false);
     const [openConfirmBoxDelete, setOpenConfirmBoxDelete] = useState(false);
     const [imageURL, setImageURL] = useState('');
@@ -46,6 +48,8 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
         ? pricewithDiscount(data?.price, data?.discount)
         : Number(data?.price) || 0;
     const hasSubCategory = (data?.subCategory || []).filter(Boolean).length > 0;
+    const displayName = localize(data, 'name');
+    const displayUnit = localize(data, 'unit');
 
     return (
         <Card
@@ -55,7 +59,7 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
             <div className="relative w-full aspect-[4/3] sm:aspect-auto sm:h-44 overflow-hidden cursor-pointer bg-muted/30">
                 <img
                     src={data?.image?.[0]}
-                    alt={data?.name}
+                    alt={displayName}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     onError={(e) => {
                         e.target.onerror = null;
@@ -66,7 +70,7 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                 {!data.stock && (
                     <div className="absolute inset-0 bg-background/70 backdrop-blur-xs flex items-center justify-center">
                         <span className="bg-destructive text-destructive-foreground px-3 py-1 rounded-full text-xs font-semibold shadow-xs">
-                            Hết hàng
+                            {t('adminCatalog.product.outOfStock')}
                         </span>
                     </div>
                 )}
@@ -80,10 +84,10 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
             <CardContent className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 sm:gap-2.5">
                 <div className="space-y-1 sm:space-y-1.5">
                     <h3
-                        title={data?.name}
+                        title={displayName}
                         className="text-foreground font-semibold text-[13px] sm:text-base leading-snug line-clamp-1 sm:line-clamp-2 sm:min-h-[3rem]"
                     >
-                        {data?.name}
+                        {displayName}
                     </h3>
 
                     <div className="flex sm:hidden flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
@@ -101,9 +105,11 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                         <Badge
                             variant="outline"
                             className="sm:hidden w-fit bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40 text-[10px] py-0 px-1.5"
-                            title="Sản phẩm chưa thuộc loại sản phẩm nào nên đang ẩn khỏi thực đơn khách hàng"
+                            title={t(
+                                'adminCatalog.product.noSubCategoryTooltip'
+                            )}
                         >
-                            Chưa có loại (ẩn)
+                            {t('adminCatalog.product.noSubCategoryShort')}
                         </Badge>
                     )}
 
@@ -114,7 +120,7 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                                 variant="outline"
                                 className="bg-muted text-foreground/80 border-border/60 text-[11px] py-0 px-2"
                             >
-                                {cate.name}
+                                {localize(cate, 'name')}
                             </Badge>
                         ))}
                         {hasSubCategory ? (
@@ -124,16 +130,18 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                                     variant="outline"
                                     className="bg-primary/10 text-primary border-primary/30 text-[11px] py-0 px-2"
                                 >
-                                    {sub.name}
+                                    {localize(sub, 'name')}
                                 </Badge>
                             ))
                         ) : (
                             <Badge
                                 variant="outline"
                                 className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40 text-[11px] py-0 px-2"
-                                title="Sản phẩm chưa thuộc loại sản phẩm nào nên đang ẩn khỏi thực đơn khách hàng"
+                                title={t(
+                                    'adminCatalog.product.noSubCategoryTooltip'
+                                )}
                             >
-                                Chưa có loại (đang ẩn)
+                                {t('adminCatalog.product.noSubCategoryLong')}
                             </Badge>
                         )}
                     </div>
@@ -142,10 +150,10 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                 <div className="space-y-2">
                     <div className="hidden sm:flex py-1 gap-2 text-sm justify-between items-baseline pt-2 border-t border-border/50">
                         <p
-                            title={data?.unit}
+                            title={displayUnit}
                             className="text-muted-foreground text-xs line-clamp-1"
                         >
-                            {data?.unit}
+                            {displayUnit}
                         </p>
                         <div className="flex flex-wrap items-baseline justify-end gap-x-1.5">
                             {hasDiscount && (
@@ -169,7 +177,7 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                             className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
                         >
                             <Edit3 className="hidden sm:block h-3.5 w-3.5 shrink-0" />
-                            <span>Sửa</span>
+                            <span>{t('adminCatalog.common.edit')}</span>
                         </Button>
                         <Button
                             size="sm"
@@ -180,7 +188,7 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                             className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                         >
                             <Trash2 className="hidden sm:block h-3.5 w-3.5 shrink-0" />
-                            <span>Xóa</span>
+                            <span>{t('adminCatalog.common.delete')}</span>
                         </Button>
                     </div>
                 </div>
@@ -199,10 +207,10 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                     close={() => setOpenConfirmBoxDelete(false)}
                     cancel={() => setOpenConfirmBoxDelete(false)}
                     confirm={handleDeleteProduct}
-                    title="Xác nhận xóa sản phẩm"
-                    message="Bạn có chắc chắn muốn xóa sản phẩm này?"
-                    cancelText="Hủy"
-                    confirmText="Xóa"
+                    title={t('adminCatalog.product.deleteConfirmTitle')}
+                    message={t('adminCatalog.product.deleteConfirmMessage')}
+                    cancelText={t('adminCatalog.common.cancel')}
+                    confirmText={t('adminCatalog.common.delete')}
                 />
             )}
 

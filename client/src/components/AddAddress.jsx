@@ -21,8 +21,10 @@ import {
 import { Button } from './ui/button';
 import Divider from './Divider';
 import GlareHover from './GlareHover';
+import { useLanguage } from '../context/LanguageContext';
 
 const AddAddress = ({ close }) => {
+    const { t } = useLanguage();
     const { register, handleSubmit, reset, setValue, watch } = useForm({
         defaultValues: {
             isDefault: true, // Set default value to true
@@ -51,10 +53,10 @@ const AddAddress = ({ close }) => {
             case 'mobile':
                 mobileRegex = /^(0[1-9]|0[1-9][0-9]{8})$/;
                 if (!value) {
-                    newErrors.mobile = 'Vui lòng nhập số điện thoại';
+                    newErrors.mobile = t('legacyCommon.errPhoneRequired');
                     isValid = false;
                 } else if (!mobileRegex.test(value)) {
-                    newErrors.mobile = 'Số điện thoại không hợp lệ';
+                    newErrors.mobile = t('legacyCommon.errPhoneInvalid');
                     isValid = false;
                 } else {
                     newErrors.mobile = '';
@@ -66,35 +68,37 @@ const AddAddress = ({ close }) => {
 
                 // Rỗng
                 if (!trimmed) {
-                    newErrors.addressline = 'Vui lòng nhập địa chỉ';
+                    newErrors.addressline = t('legacyCommon.errAddressRequired');
                     isValid = false;
                     break;
                 }
 
                 // Rest of your validation logic remains the same
                 if (trimmed.length < 5) {
-                    newErrors.addressline = 'Địa chỉ quá ngắn';
+                    newErrors.addressline = t('legacyCommon.errAddressTooShort');
                     isValid = false;
                     break;
                 }
 
                 // Không được chỉ chứa số
                 if (/^\d+$/.test(trimmed)) {
-                    newErrors.addressline = 'Địa chỉ không thể chỉ chứa số';
+                    newErrors.addressline = t(
+                        'legacyCommon.errAddressDigitsOnly'
+                    );
                     isValid = false;
                     break;
                 }
 
                 // Không được chỉ chứa chữ (abcxyz)
                 if (/^[a-zA-Z]+$/.test(trimmed)) {
-                    newErrors.addressline = 'Địa chỉ không hợp lệ';
+                    newErrors.addressline = t('legacyCommon.errAddressInvalid');
                     isValid = false;
                     break;
                 }
 
                 // Loại các chuỗi vô nghĩa kiểu aaaa, ...., ----
                 if (/^(.)\1+$/.test(trimmed)) {
-                    newErrors.addressline = 'Địa chỉ không hợp lệ';
+                    newErrors.addressline = t('legacyCommon.errAddressInvalid');
                     isValid = false;
                     break;
                 }
@@ -102,8 +106,9 @@ const AddAddress = ({ close }) => {
                 // Không cho ký tự đặc biệt quá mức
                 // Update the regex to handle empty string case
                 if (trimmed && /[^\p{L}0-9\s.,/ -]/u.test(trimmed)) {
-                    newErrors.addressline =
-                        'Địa chỉ chứa ký tự không hợp lệ (chỉ cho phép . , / -)';
+                    newErrors.addressline = t(
+                        'legacyCommon.errAddressSpecialChars'
+                    );
                     isValid = false;
                     break;
                 }
@@ -114,7 +119,7 @@ const AddAddress = ({ close }) => {
             }
             case 'city':
                 if (!value) {
-                    newErrors.city = 'Vui lòng chọn Tỉnh/Thành phố';
+                    newErrors.city = t('legacyCommon.errCityRequired');
                     isValid = false;
                 } else {
                     newErrors.city = '';
@@ -122,7 +127,7 @@ const AddAddress = ({ close }) => {
                 break;
             case 'district':
                 if (!value) {
-                    newErrors.district = 'Vui lòng chọn Quận/Huyện';
+                    newErrors.district = t('legacyCommon.errDistrictRequired');
                     isValid = false;
                 } else {
                     newErrors.district = '';
@@ -130,7 +135,7 @@ const AddAddress = ({ close }) => {
                 break;
             case 'ward':
                 if (!value) {
-                    newErrors.ward = 'Vui lòng chọn Phường/Xã';
+                    newErrors.ward = t('legacyCommon.errWardRequired');
                     isValid = false;
                 } else {
                     newErrors.ward = '';
@@ -349,8 +354,8 @@ const AddAddress = ({ close }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('legacyCommon.closeTitle')}
+                    aria-label={t('legacyCommon.closeAria')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer"
@@ -362,7 +367,7 @@ const AddAddress = ({ close }) => {
                     <CardHeader className="p-5 sm:p-6 border-b border-border/60">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-base sm:text-lg text-highlight font-display font-bold uppercase tracking-wide">
-                                Thêm địa chỉ
+                                {t('legacyCommon.addAddressTitle')}
                             </CardTitle>
                         </div>
                     </CardHeader>
@@ -370,12 +375,13 @@ const AddAddress = ({ close }) => {
                     <CardContent className="py-4 space-y-5 text-sm">
                         <div className="space-y-2">
                             <Label htmlFor="addressline">
-                                Địa chỉ <span className="text-rose-400">*</span>
+                                {t('legacyCommon.addressLabel')}{' '}
+                                <span className="text-rose-400">*</span>
                             </Label>
                             <Input
                                 type="text"
                                 id="addressline"
-                                placeholder="Nhập địa chỉ"
+                                placeholder={t('legacyCommon.addressPlaceholder')}
                                 autoFocus
                                 className={`w-full h-11 p-2 border-2 rounded outline-none ${
                                     formErrors.addressline
@@ -401,7 +407,7 @@ const AddAddress = ({ close }) => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="city">
-                                Tỉnh/Thành phố{' '}
+                                {t('legacyCommon.cityLabel')}{' '}
                                 <span className="text-rose-400">*</span>
                             </Label>
                             <Select
@@ -420,7 +426,7 @@ const AddAddress = ({ close }) => {
                                     )
                                 }
                                 filterOption={customFilter}
-                                placeholder="Nhập Tỉnh/Thành phố"
+                                placeholder={t('legacyCommon.cityPlaceholder')}
                                 isSearchable
                                 isClearable
                                 className={`${
@@ -481,7 +487,7 @@ const AddAddress = ({ close }) => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="district">
-                                Quận/Huyện{' '}
+                                {t('legacyCommon.districtLabel')}{' '}
                                 <span className="text-rose-400">*</span>
                             </Label>
                             <Select
@@ -500,7 +506,9 @@ const AddAddress = ({ close }) => {
                                     )
                                 }
                                 filterOption={customFilter}
-                                placeholder="Nhập Quận/Huyện"
+                                placeholder={t(
+                                    'legacyCommon.districtPlaceholder'
+                                )}
                                 isSearchable
                                 isClearable
                                 isDisabled={!selectedProvince}
@@ -566,7 +574,7 @@ const AddAddress = ({ close }) => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="ward">
-                                Phường/Xã{' '}
+                                {t('legacyCommon.wardLabel')}{' '}
                                 <span className="text-rose-400">*</span>
                             </Label>
                             <Select
@@ -590,7 +598,7 @@ const AddAddress = ({ close }) => {
                                     validateField('ward', watch('ward') || '')
                                 }
                                 filterOption={customFilter}
-                                placeholder="Nhập Phường/Xã"
+                                placeholder={t('legacyCommon.wardPlaceholder')}
                                 isSearchable
                                 isClearable
                                 isDisabled={!selectedDistrict}
@@ -656,23 +664,27 @@ const AddAddress = ({ close }) => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="mobile">
-                                Số điện thoại{' '}
+                                {t('legacyCommon.phoneLabel')}{' '}
                                 <span className="text-rose-400">*</span>
                             </Label>
                             <Input
                                 type="tel"
                                 id="mobile"
-                                placeholder="Nhập số điện thoại"
+                                placeholder={t('legacyCommon.phonePlaceholder')}
                                 className={`w-full h-11 p-2 border-2 rounded outline-none ${
                                     formErrors.mobile
                                         ? 'border-rose-400'
                                         : 'focus-within:border-secondary-100'
                                 }`}
                                 {...register('mobile', {
-                                    required: 'Vui lòng nhập số điện thoại',
+                                    required: t(
+                                        'legacyCommon.errPhoneRequired'
+                                    ),
                                     pattern: {
                                         value: /^(0[1-9]|0[1-9][0-9]{8})$/,
-                                        message: 'Số điện thoại không hợp lệ',
+                                        message: t(
+                                            'legacyCommon.errPhoneInvalid'
+                                        ),
                                     },
                                     onChange: (e) => {
                                         const value = e.target.value;
@@ -703,7 +715,7 @@ const AddAddress = ({ close }) => {
                                 htmlFor="isDefault"
                                 className="font-medium text-foreground cursor-pointer text-sm"
                             >
-                                Đặt làm địa chỉ mặc định
+                                {t('legacyCommon.setDefaultAddress')}
                             </label>
                         </div>
 
@@ -714,7 +726,7 @@ const AddAddress = ({ close }) => {
                                 type="submit"
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 py-2 rounded-xl shadow-xs transition-all hover:scale-[1.01] active:scale-[0.99]"
                             >
-                                Thêm địa chỉ
+                                {t('legacyCommon.addAddressBtn')}
                             </Button>
                         </CardFooter>
                     </CardContent>

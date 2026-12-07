@@ -26,8 +26,10 @@ import {
     X,
     ArchiveRestore,
 } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 
 const CategoryPage = () => {
+    const { t, localize } = useLanguage();
     const dispatch = useDispatch();
     const [openUploadCaregory, setOpenUploadCaregory] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -171,12 +173,16 @@ const CategoryPage = () => {
         if (!searchTerm.trim()) return dataToFilter;
 
         const lowerTerm = searchTerm.trim().toLowerCase();
-        return dataToFilter.filter((cat) =>
-            cat.name.toLowerCase().includes(lowerTerm)
-        );
-    }, [data, deletedData, searchTerm, activeTab]);
+        return dataToFilter.filter((cat) => {
+            const baseName = (cat.name || '').toLowerCase();
+            const locName = localize(cat, 'name').toLowerCase();
+            return baseName.includes(lowerTerm) || locName.includes(lowerTerm);
+        });
+    }, [data, deletedData, searchTerm, activeTab, localize]);
 
-    const renderCategoryCard = (category, index, isDeleted = false) => (
+    const renderCategoryCard = (category, index, isDeleted = false) => {
+        const displayName = localize(category, 'name');
+        return (
         <Card
             key={category._id || index}
             className="group rounded-2xl border border-border/80 bg-card hover:border-primary/50 shadow-xs hover:shadow-md transition-all duration-300 overflow-hidden relative flex flex-col p-0 gap-0"
@@ -184,7 +190,7 @@ const CategoryPage = () => {
             <div className="relative w-full aspect-[4/3] sm:aspect-auto sm:h-44 overflow-hidden bg-muted/30">
                 <img
                     src={category.image}
-                    alt={category.name}
+                    alt={displayName}
                     className="w-full h-full object-cover transition-transform duration-500 cursor-pointer group-hover:scale-105"
                     onError={(e) => {
                         e.target.onerror = null;
@@ -196,10 +202,10 @@ const CategoryPage = () => {
 
             <CardContent className="p-2.5 sm:p-3.5 flex flex-col justify-between gap-2 sm:gap-3 flex-1">
                 <h3
-                    title={category.name}
+                    title={displayName}
                     className="text-center font-semibold text-foreground text-[13px] sm:text-base leading-snug line-clamp-2 min-h-[2.25rem] sm:min-h-[2.5rem] flex items-center justify-center"
                 >
-                    {category.name}
+                    {displayName}
                 </h3>
 
                 <div
@@ -222,7 +228,7 @@ const CategoryPage = () => {
                                 className="w-full h-8 sm:h-9 px-1.5 has-[>svg]:px-1.5 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-full sm:rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
                             >
                                 <Edit3 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                                <span>Sửa</span>
+                                <span>{t('adminCatalog.common.edit')}</span>
                             </Button>
                             <Button
                                 size="sm"
@@ -235,7 +241,7 @@ const CategoryPage = () => {
                                 className="w-full h-8 sm:h-9 px-1.5 has-[>svg]:px-1.5 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-full sm:rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                             >
                                 <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                                <span>Xóa</span>
+                                <span>{t('adminCatalog.common.delete')}</span>
                             </Button>
                         </>
                     ) : (
@@ -248,10 +254,10 @@ const CategoryPage = () => {
                                     handleRestore(category);
                                 }}
                                 className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-full sm:rounded-xl text-xs font-medium border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
-                                title="Khôi phục"
+                                title={t('adminCatalog.common.restore')}
                             >
                                 <RotateCcw className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                                <span>Khôi phục</span>
+                                <span>{t('adminCatalog.common.restore')}</span>
                             </Button>
                             <Button
                                 size="sm"
@@ -262,17 +268,18 @@ const CategoryPage = () => {
                                     setDeleteCategory(category);
                                 }}
                                 className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-full sm:rounded-xl text-xs font-medium shadow-xs cursor-pointer"
-                                title="Xóa vĩnh viễn"
+                                title={t('adminCatalog.common.hardDeleteTitle')}
                             >
                                 <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                                <span>Xóa hẳn</span>
+                                <span>{t('adminCatalog.common.hardDelete')}</span>
                             </Button>
                         </>
                     )}
                 </div>
             </CardContent>
         </Card>
-    );
+        );
+    };
 
     return (
         <section className="w-full space-y-3.5 sm:space-y-4 z-10 pb-4 min-w-0">
@@ -284,10 +291,10 @@ const CategoryPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            Quản lý danh mục
+                            {t('adminCatalog.category.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                            Quản lý nhóm thực đơn đang hiển thị và khôi phục danh mục đã xóa.
+                            {t('adminCatalog.category.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -304,14 +311,14 @@ const CategoryPage = () => {
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
-                        Làm mới
+                        {t('adminCatalog.common.refresh')}
                     </Button>
                     <Button
                         onClick={() => setOpenUploadCaregory(true)}
                         className="w-full sm:w-auto h-10 px-2 has-[>svg]:px-2 sm:px-4 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
                         <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                        Thêm danh mục
+                        {t('adminCatalog.category.addButton')}
                     </Button>
                 </div>
             </Card>
@@ -329,14 +336,18 @@ const CategoryPage = () => {
                             className="w-full sm:w-auto px-2 sm:px-4 text-xs sm:text-sm"
                         >
                             <FolderKanban className="hidden sm:block w-4 h-4" />
-                            Đang hoạt động ({data.length})
+                            {t('adminCatalog.category.tabActive', {
+                                count: data.length,
+                            })}
                         </TabsTrigger>
                         <TabsTrigger
                             value="deleted"
                             className="w-full sm:w-auto px-2 sm:px-4 text-xs sm:text-sm"
                         >
                             <ArchiveRestore className="hidden sm:block w-4 h-4" />
-                            Đã xóa ({deletedData.length})
+                            {t('adminCatalog.category.tabDeleted', {
+                                count: deletedData.length,
+                            })}
                         </TabsTrigger>
                     </TabsList>
 
@@ -344,7 +355,7 @@ const CategoryPage = () => {
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                             type="text"
-                            placeholder="Tìm kiếm danh mục..."
+                            placeholder={t('adminCatalog.category.searchPlaceholder')}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="pl-10 pr-8 h-10 rounded-xl bg-card sm:bg-background border-border/80 text-xs sm:text-sm shadow-xs sm:shadow-none"
@@ -352,7 +363,7 @@ const CategoryPage = () => {
                         {searchTerm && (
                             <button
                                 type="button"
-                                aria-label="Xóa từ khóa tìm kiếm"
+                                aria-label={t('adminCatalog.common.clearSearch')}
                                 onClick={() => setSearchTerm('')}
                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                             >
@@ -371,8 +382,8 @@ const CategoryPage = () => {
                         <NoData
                             message={
                                 searchTerm.trim()
-                                    ? 'Không tìm thấy danh mục phù hợp'
-                                    : 'Chưa có danh mục nào'
+                                    ? t('adminCatalog.category.emptySearchActive')
+                                    : t('adminCatalog.category.emptyActive')
                             }
                         />
                     ) : (
@@ -389,8 +400,8 @@ const CategoryPage = () => {
                         <NoData
                             message={
                                 searchTerm.trim()
-                                    ? 'Không tìm thấy danh mục đã xóa phù hợp'
-                                    : 'Không có danh mục đã xóa'
+                                    ? t('adminCatalog.category.emptySearchDeleted')
+                                    : t('adminCatalog.category.emptyDeleted')
                             }
                         />
                     ) : (
@@ -423,10 +434,10 @@ const CategoryPage = () => {
                     confirm={handleSoftDelete}
                     cancel={() => setOpenConfirmBoxDelete(false)}
                     close={() => setOpenConfirmBoxDelete(false)}
-                    title="Xóa danh mục"
-                    message="Bạn có chắc chắn muốn chuyển danh mục này vào mục Đã xóa? Bạn có thể khôi phục lại bất cứ lúc nào."
-                    confirmText="Xóa tạm"
-                    cancelText="Hủy bỏ"
+                    title={t('adminCatalog.category.softDeleteTitle')}
+                    message={t('adminCatalog.category.softDeleteMessage')}
+                    confirmText={t('adminCatalog.category.softDeleteConfirm')}
+                    cancelText={t('adminCatalog.common.cancelAction')}
                 />
             )}
 
@@ -435,10 +446,10 @@ const CategoryPage = () => {
                     confirm={handleHardDelete}
                     cancel={() => setOpenConfirmBoxHardDelete(false)}
                     close={() => setOpenConfirmBoxHardDelete(false)}
-                    title="Xóa vĩnh viễn danh mục"
-                    message="Bạn có chắc chắn muốn xóa vĩnh viễn danh mục này? Hành động này không thể hoàn tác!"
-                    confirmText="Xóa vĩnh viễn"
-                    cancelText="Hủy bỏ"
+                    title={t('adminCatalog.category.hardDeleteTitle')}
+                    message={t('adminCatalog.category.hardDeleteMessage')}
+                    confirmText={t('adminCatalog.category.hardDeleteConfirm')}
+                    cancelText={t('adminCatalog.common.cancelAction')}
                 />
             )}
 

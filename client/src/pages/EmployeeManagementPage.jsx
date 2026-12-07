@@ -46,12 +46,30 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { format } from 'date-fns';
 import defaultAvatar from '@/assets/defaultAvatar.png';
+import { useLanguage } from '../context/LanguageContext';
+
+const POSITION_KEY_MAP = {
+    'Tổ trưởng phục vụ': 'adminEmployees.posServiceLead',
+    'Phục vụ bàn': 'adminEmployees.posTableWaiter',
+    'Lễ tân đón khách': 'adminEmployees.posHost',
+    'Nhân viên chạy bàn': 'adminEmployees.posRunner',
+    'Bếp trưởng': 'adminEmployees.posHeadChef',
+    'Bếp phó': 'adminEmployees.posSousChef',
+    'Đầu bếp chính': 'adminEmployees.posLineChef',
+    'Phụ bếp': 'adminEmployees.posKitchenAssist',
+    'Nhân viên sơ chế': 'adminEmployees.posPrepCook',
+    'Thu ngân chính': 'adminEmployees.posHeadCashier',
+    'Thu ngân': 'adminEmployees.posCashier',
+    'Thu ngân ca sáng': 'adminEmployees.posMorningCashier',
+    'Thu ngân ca tối': 'adminEmployees.posEveningCashier',
+    'Nhân viên': 'adminEmployees.staffFallback',
+};
 
 const STAFF_ROLES = [
     {
         value: 'WAITER',
-        label: 'Nhân viên phục vụ',
-        shortLabel: 'Phục vụ',
+        labelKey: 'adminEmployees.roleWaiterFull',
+        shortLabelKey: 'adminEmployees.roleWaiterShort',
         defaultPosition: 'Phục vụ bàn',
         positions: [
             'Tổ trưởng phục vụ',
@@ -65,8 +83,8 @@ const STAFF_ROLES = [
     },
     {
         value: 'CHEF',
-        label: 'Đầu bếp',
-        shortLabel: 'Đầu bếp',
+        labelKey: 'adminEmployees.roleChefFull',
+        shortLabelKey: 'adminEmployees.roleChefShort',
         defaultPosition: 'Đầu bếp chính',
         positions: [
             'Bếp trưởng',
@@ -81,8 +99,8 @@ const STAFF_ROLES = [
     },
     {
         value: 'CASHIER',
-        label: 'Thu ngân',
-        shortLabel: 'Thu ngân',
+        labelKey: 'adminEmployees.roleCashierFull',
+        shortLabelKey: 'adminEmployees.roleCashierShort',
         defaultPosition: 'Thu ngân',
         positions: [
             'Thu ngân chính',
@@ -122,7 +140,17 @@ const INITIAL_FORM = {
 };
 
 const EmployeeManagementPage = () => {
+    const { t, language } = useLanguage();
     const user = useSelector((state) => state.user);
+
+    const getPositionLabel = useCallback(
+        (pos) => {
+            if (!pos) return '';
+            const key = POSITION_KEY_MAP[String(pos).trim()];
+            return key ? t(key) : pos;
+        },
+        [t]
+    );
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -149,7 +177,7 @@ const EmployeeManagementPage = () => {
 
     const getInitials = (name = '') => {
         const parts = String(name).trim().split(/\s+/).filter(Boolean);
-        if (parts.length === 0) return 'NV';
+        if (parts.length === 0) return language === 'en' ? 'ST' : 'NV';
         if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
         return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
     };
@@ -240,21 +268,19 @@ const EmployeeManagementPage = () => {
         e.preventDefault();
 
         if (!formData.name.trim()) {
-            toast.error('Vui lòng nhập họ và tên nhân viên');
+            toast.error(t('adminEmployees.errNameRequired'));
             return;
         }
         if (!validateEmail(formData.email)) {
-            toast.error('Định dạng Email không hợp lệ');
+            toast.error(t('adminEmployees.errInvalidEmail'));
             return;
         }
         if (!validateMobile(formData.mobile)) {
-            toast.error(
-                'Số điện thoại không hợp lệ (gồm 10 chữ số, bắt đầu bằng số 0)'
-            );
+            toast.error(t('adminEmployees.errInvalidPhone'));
             return;
         }
         if (formData.password && formData.password.trim().length < 6) {
-            toast.error('Mật khẩu khởi tạo phải có ít nhất 6 ký tự');
+            toast.error(t('adminEmployees.errPasswordMin'));
             return;
         }
 
@@ -335,17 +361,15 @@ const EmployeeManagementPage = () => {
         if (!selectedEmployee) return;
 
         if (!formData.name.trim()) {
-            toast.error('Họ tên nhân viên không được để trống');
+            toast.error(t('adminEmployees.errNameEmpty'));
             return;
         }
         if (!validateEmail(formData.email)) {
-            toast.error('Định dạng Email không hợp lệ');
+            toast.error(t('adminEmployees.errInvalidEmail'));
             return;
         }
         if (!validateMobile(formData.mobile)) {
-            toast.error(
-                'Vui lòng nhập số điện thoại hợp lệ (10 chữ số, bắt đầu bằng 0)'
-            );
+            toast.error(t('adminEmployees.errInvalidPhone'));
             return;
         }
 
@@ -411,8 +435,12 @@ const EmployeeManagementPage = () => {
             if (response.data.success) {
                 toast.success(
                     isInactiveOrSuspended
-                        ? `Đã kích hoạt lại hồ sơ nhân viên ${statusToggleTarget.name}`
-                        : `Đã chuyển nhân viên ${statusToggleTarget.name} sang trạng thái tạm ngưng`
+                        ? t('adminEmployees.toastReactivated', {
+                              name: statusToggleTarget.name,
+                          })
+                        : t('adminEmployees.toastSuspended', {
+                              name: statusToggleTarget.name,
+                          })
                 );
                 setStatusToggleTarget(null);
                 fetchEmployees();
@@ -469,19 +497,20 @@ const EmployeeManagementPage = () => {
                     emp.email?.toLowerCase().includes(q) ||
                     emp.mobile?.toLowerCase().includes(q) ||
                     emp.employeeId?.toLowerCase().includes(q) ||
-                    emp.position?.toLowerCase().includes(q)
+                    emp.position?.toLowerCase().includes(q) ||
+                    getPositionLabel(emp.position).toLowerCase().includes(q)
             );
         }
 
         return list;
-    }, [employees, activeTab, filterRole, filterStatus, searchTerm]);
+    }, [employees, activeTab, filterRole, filterStatus, searchTerm, getPositionLabel]);
 
     const getRoleBadge = (role) => {
         const found = STAFF_ROLES.find((r) => r.value === role);
         if (!found) {
             return (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                    🛡️ Quản lý
+                    🛡️ {t('adminEmployees.roleManager')}
                 </span>
             );
         }
@@ -489,7 +518,7 @@ const EmployeeManagementPage = () => {
             <span
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${found.badgeClass}`}
             >
-                {found.icon} {found.shortLabel}
+                {found.icon} {t(found.shortLabelKey)}
             </span>
         );
     };
@@ -499,26 +528,26 @@ const EmployeeManagementPage = () => {
             case 'suspended':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                        <PauseCircle size={12} /> Tạm ngưng
+                        <PauseCircle size={12} /> {t('adminEmployees.statusSuspended')}
                     </span>
                 );
             case 'on_leave':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                        <Clock size={12} /> Nghỉ phép
+                        <Clock size={12} /> {t('adminEmployees.statusOnLeave')}
                     </span>
                 );
             case 'inactive':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                        <UserMinus size={12} /> Nghỉ việc
+                        <UserMinus size={12} /> {t('adminEmployees.statusInactive')}
                     </span>
                 );
             case 'active':
             default:
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        <CheckCircle size={12} /> Đang làm việc
+                        <CheckCircle size={12} /> {t('adminEmployees.statusActive')}
                     </span>
                 );
         }
@@ -529,25 +558,25 @@ const EmployeeManagementPage = () => {
             case 'WAITER':
                 return (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary">
-                        Phục vụ
+                        {t('adminEmployees.roleWaiterShort')}
                     </span>
                 );
             case 'CHEF':
                 return (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                        Đầu bếp
+                        {t('adminEmployees.roleChefShort')}
                     </span>
                 );
             case 'CASHIER':
                 return (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-500/15 text-orange-700 dark:text-orange-300">
-                        Thu ngân
+                        {t('adminEmployees.roleCashierShort')}
                     </span>
                 );
             default:
                 return (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300">
-                        Quản lý
+                        {t('adminEmployees.roleManager')}
                     </span>
                 );
         }
@@ -558,26 +587,26 @@ const EmployeeManagementPage = () => {
             case 'suspended':
                 return (
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300">
-                        Tạm nghỉ
+                        {t('adminEmployees.statusSuspendedShort')}
                     </span>
                 );
             case 'on_leave':
                 return (
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/15 text-blue-700 dark:text-blue-300">
-                        Nghỉ phép
+                        {t('adminEmployees.statusOnLeave')}
                     </span>
                 );
             case 'inactive':
                 return (
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300">
-                        Nghỉ việc
+                        {t('adminEmployees.statusInactive')}
                     </span>
                 );
             case 'active':
             default:
                 return (
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                        Đang làm
+                        {t('adminEmployees.statusActiveShort')}
                     </span>
                 );
         }
@@ -595,8 +624,7 @@ const EmployeeManagementPage = () => {
                 <Card>
                     <CardContent className="py-8 text-center">
                         <p className="text-destructive font-semibold">
-                            Bạn không có quyền truy cập trang Quản lý hồ sơ nhân
-                            viên
+                            {t('adminEmployees.noPermission')}
                         </p>
                     </CardContent>
                 </Card>
@@ -619,10 +647,10 @@ const EmployeeManagementPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            Quản lý nhân viên
+                            {t('adminEmployees.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            Quản lý hồ sơ nhân sự, phân quyền phục vụ, đầu bếp, thu ngân và trạng thái làm việc.
+                            {t('adminEmployees.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -639,14 +667,14 @@ const EmployeeManagementPage = () => {
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
-                        Làm mới
+                        {t('adminEmployees.refresh')}
                     </Button>
                     <Button
                         onClick={openAddModal}
                         className="w-full sm:w-auto h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer"
                     >
                         <UserPlus className="w-4 h-4" />
-                        <span>Thêm nhân viên</span>
+                        <span>{t('adminEmployees.addEmployee')}</span>
                     </Button>
                 </div>
             </Card>
@@ -662,7 +690,7 @@ const EmployeeManagementPage = () => {
                             {stats.total}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Tổng hồ sơ nhân viên
+                            {t('adminEmployees.statTotal')}
                         </div>
                     </div>
                 </div>
@@ -676,7 +704,7 @@ const EmployeeManagementPage = () => {
                             {stats.active}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Đang làm việc
+                            {t('adminEmployees.statActive')}
                         </div>
                     </div>
                 </div>
@@ -690,7 +718,7 @@ const EmployeeManagementPage = () => {
                             {stats.paused}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Tạm ngưng / Nghỉ phép
+                            {t('adminEmployees.statPaused')}
                         </div>
                     </div>
                 </div>
@@ -704,7 +732,7 @@ const EmployeeManagementPage = () => {
                             {stats.resigned}
                         </div>
                         <div className="text-[11px] sm:text-xs text-muted-foreground leading-snug mt-0.5">
-                            Đã nghỉ việc
+                            {t('adminEmployees.statResigned')}
                         </div>
                     </div>
                 </div>
@@ -724,19 +752,21 @@ const EmployeeManagementPage = () => {
                         value="all"
                         className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-nowrap justify-center"
                     >
-                        Tất cả ({stats.total})
+                        {t('adminEmployees.tabAll', { count: stats.total })}
                     </TabsTrigger>
                     <TabsTrigger
                         value="working"
                         className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-normal sm:whitespace-nowrap leading-tight justify-center text-center"
                     >
-                        Đang làm việc ({stats.active})
+                        {t('adminEmployees.tabWorking', { count: stats.active })}
                     </TabsTrigger>
                     <TabsTrigger
                         value="inactive_group"
                         className="px-1.5 sm:px-3 py-2 sm:py-1.5 h-auto rounded-xl sm:rounded-lg text-[11px] sm:text-sm data-[state=active]:text-primary dark:data-[state=active]:text-foreground cursor-pointer whitespace-normal sm:whitespace-nowrap leading-tight justify-center text-center"
                     >
-                        Nghỉ / Tạm ngưng ({stats.resigned + stats.paused})
+                        {t('adminEmployees.tabInactiveGroup', {
+                            count: stats.resigned + stats.paused,
+                        })}
                     </TabsTrigger>
                 </TabsList>
             </Tabs>
@@ -748,7 +778,7 @@ const EmployeeManagementPage = () => {
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                         <Input
                             type="text"
-                            placeholder="Tìm tên, SĐT, chức vụ..."
+                            placeholder={t('adminEmployees.searchPlaceholder')}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="pl-9 sm:pl-10 h-10 text-xs sm:text-sm bg-card md:bg-background border-border/80 rounded-xl shadow-xs md:shadow-none"
@@ -761,18 +791,20 @@ const EmployeeManagementPage = () => {
                             onValueChange={setFilterRole}
                         >
                             <SelectTrigger
-                                aria-label="Lọc theo vai trò"
+                                aria-label={t('adminEmployees.filterRoleAria')}
                                 className="w-full data-[size=default]:h-10 px-2.5 sm:px-3 gap-1 sm:gap-2 text-xs sm:text-sm rounded-xl bg-card md:bg-background border-border/80 shadow-xs md:shadow-none"
                             >
-                                <SelectValue placeholder="Tất cả vai trò" />
+                                <SelectValue
+                                    placeholder={t('adminEmployees.allRoles')}
+                                />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="ALL">
-                                    Tất cả vai trò
+                                    {t('adminEmployees.allRoles')}
                                 </SelectItem>
                                 {STAFF_ROLES.map((r) => (
                                     <SelectItem key={r.value} value={r.value}>
-                                        {r.shortLabel}
+                                        {t(r.shortLabelKey)}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -787,23 +819,27 @@ const EmployeeManagementPage = () => {
                             onValueChange={setFilterStatus}
                         >
                             <SelectTrigger className="w-full data-[size=default]:h-10 text-xs sm:text-sm rounded-xl bg-background">
-                                <SelectValue placeholder="Trạng thái làm việc" />
+                                <SelectValue
+                                    placeholder={t(
+                                        'adminEmployees.filterStatusPlaceholder'
+                                    )}
+                                />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="ALL">
-                                    Tất cả trạng thái
+                                    {t('adminEmployees.allStatuses')}
                                 </SelectItem>
                                 <SelectItem value="active">
-                                    Đang làm việc
+                                    {t('adminEmployees.statusActive')}
                                 </SelectItem>
                                 <SelectItem value="suspended">
-                                    Tạm ngưng
+                                    {t('adminEmployees.statusSuspended')}
                                 </SelectItem>
                                 <SelectItem value="on_leave">
-                                    Nghỉ phép
+                                    {t('adminEmployees.statusOnLeave')}
                                 </SelectItem>
                                 <SelectItem value="inactive">
-                                    Nghỉ việc
+                                    {t('adminEmployees.statusInactive')}
                                 </SelectItem>
                             </SelectContent>
                         </Select>
@@ -818,7 +854,7 @@ const EmployeeManagementPage = () => {
                             onClick={resetFilters}
                             className="h-10 px-3.5 text-xs rounded-xl shrink-0 cursor-pointer"
                         >
-                            Đặt lại lọc
+                            {t('adminEmployees.resetFilters')}
                         </Button>
                     )}
                 </div>
@@ -832,7 +868,7 @@ const EmployeeManagementPage = () => {
                         onClick={resetFilters}
                         className="md:hidden h-9 px-3 text-xs rounded-xl self-end cursor-pointer"
                     >
-                        Đặt lại lọc
+                        {t('adminEmployees.resetFilters')}
                     </Button>
                 )}
             </div>
@@ -843,18 +879,17 @@ const EmployeeManagementPage = () => {
                     <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-10 text-center text-muted-foreground">
                         <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
                         <span className="text-xs">
-                            Đang tải danh sách hồ sơ nhân viên...
+                            {t('adminEmployees.loadingList')}
                         </span>
                     </div>
                 ) : filteredEmployees.length === 0 ? (
                     <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-10 text-center text-muted-foreground">
                         <Users className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
                         <p className="text-sm font-semibold text-foreground">
-                            Không tìm thấy hồ sơ nhân viên nào
+                            {t('adminEmployees.emptyTitle')}
                         </p>
                         <p className="text-xs mt-1">
-                            Thử thay đổi bộ lọc hoặc bấm &ldquo;Thêm&rdquo; để
-                            tạo hồ sơ mới
+                            {t('adminEmployees.emptyMobileHint')}
                         </p>
                     </div>
                 ) : (
@@ -905,9 +940,9 @@ const EmployeeManagementPage = () => {
                                                 {getMobileRolePill(emp.role)}
                                             </div>
                                             <div className="text-xs text-muted-foreground truncate mt-0.5">
-                                                {emp.position ||
+                                                {getPositionLabel(emp.position) ||
                                                     emp.employeeId ||
-                                                    'Nhân viên'}
+                                                    t('adminEmployees.staffFallback')}
                                             </div>
                                         </div>
                                     </div>
@@ -930,7 +965,8 @@ const EmployeeManagementPage = () => {
                                                     : 'italic text-amber-600 dark:text-amber-400'
                                             }`}
                                         >
-                                            {emp.mobile || 'Chưa có SĐT'}
+                                            {emp.mobile ||
+                                                t('adminEmployees.noPhoneShort')}
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-1.5 min-w-0">
@@ -963,7 +999,7 @@ const EmployeeManagementPage = () => {
                                             className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                                         >
                                             <Edit3 className="w-3.5 h-3.5" />
-                                            <span>Sửa</span>
+                                            <span>{t('adminEmployees.editBtn')}</span>
                                         </Button>
 
                                         <Button
@@ -975,15 +1011,19 @@ const EmployeeManagementPage = () => {
                                             }
                                             aria-label={
                                                 isInactiveOrSuspended
-                                                    ? `Kích hoạt lại nhân viên ${emp.name}`
-                                                    : `Tạm ngưng nhân viên ${emp.name}`
+                                                    ? t('adminEmployees.reactivateAria', {
+                                                          name: emp.name,
+                                                      })
+                                                    : t('adminEmployees.suspendAria', {
+                                                          name: emp.name,
+                                                      })
                                             }
                                             title={
                                                 isSelf
-                                                    ? 'Không thể tự thay đổi trạng thái của chính mình'
+                                                    ? t('adminEmployees.cannotChangeSelfTitle')
                                                     : isInactiveOrSuspended
-                                                    ? 'Kích hoạt lại'
-                                                    : 'Tạm ngưng'
+                                                    ? t('adminEmployees.reactivateBtn')
+                                                    : t('adminEmployees.suspendBtn')
                                             }
                                             className={`w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl flex items-center justify-center shrink-0 cursor-pointer ${
                                                 isInactiveOrSuspended
@@ -1012,25 +1052,25 @@ const EmployeeManagementPage = () => {
                         <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[11px] font-bold">
                             <tr>
                                 <th className="px-3 py-3">
-                                    Hồ sơ nhân viên
+                                    {t('adminEmployees.colProfile')}
                                 </th>
                                 <th className="px-3 py-3">
-                                    Email
+                                    {t('adminEmployees.colEmail')}
                                 </th>
                                 <th className="px-3 py-3 whitespace-nowrap">
-                                    Số điện thoại
+                                    {t('adminEmployees.colPhone')}
                                 </th>
                                 <th className="px-3 py-3 whitespace-nowrap">
-                                    Vai trò
+                                    {t('adminEmployees.colRole')}
                                 </th>
                                 <th className="px-3 py-3">
-                                    Vị trí & Ngày vào
+                                    {t('adminEmployees.colPositionHire')}
                                 </th>
                                 <th className="px-3 py-3 whitespace-nowrap">
-                                    Trạng thái
+                                    {t('adminEmployees.colStatus')}
                                 </th>
                                 <th className="px-3 py-3 text-right whitespace-nowrap">
-                                    Thao tác
+                                    {t('adminEmployees.colActions')}
                                 </th>
                             </tr>
                         </thead>
@@ -1043,8 +1083,7 @@ const EmployeeManagementPage = () => {
                                     >
                                         <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
                                         <span>
-                                            Đang tải danh sách hồ sơ nhân
-                                            viên...
+                                            {t('adminEmployees.loadingList')}
                                         </span>
                                     </td>
                                 </tr>
@@ -1056,12 +1095,10 @@ const EmployeeManagementPage = () => {
                                     >
                                         <Users className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
                                         <p className="font-semibold text-foreground">
-                                            Không tìm thấy hồ sơ nhân viên nào
+                                            {t('adminEmployees.emptyTitle')}
                                         </p>
                                         <p className="text-xs mt-1">
-                                            Thử thay đổi bộ lọc hoặc bấm
-                                            &ldquo;Thêm nhân viên mới&rdquo; để
-                                            tạo hồ sơ
+                                            {t('adminEmployees.emptyDesktopHint')}
                                         </p>
                                     </td>
                                 </tr>
@@ -1095,7 +1132,7 @@ const EmployeeManagementPage = () => {
                                                     </div>
                                                     <div className="text-xs font-mono text-primary/90 whitespace-nowrap">
                                                         {emp.employeeId ||
-                                                            'Chưa cấp mã'}
+                                                            t('adminEmployees.noCodeYet')}
                                                     </div>
                                                 </div>
                                             </div>
@@ -1130,7 +1167,7 @@ const EmployeeManagementPage = () => {
                                                     </span>
                                                 ) : (
                                                     <span className="italic text-amber-600 dark:text-amber-400">
-                                                        Cần bổ sung SĐT
+                                                        {t('adminEmployees.needPhone')}
                                                     </span>
                                                 )}
                                             </div>
@@ -1145,9 +1182,13 @@ const EmployeeManagementPage = () => {
                                         <td className="px-3 py-3 max-w-[150px]">
                                             <div
                                                 className="text-xs sm:text-sm font-medium text-foreground truncate"
-                                                title={emp.position || '—'}
+                                                title={
+                                                    getPositionLabel(emp.position) ||
+                                                    '—'
+                                                }
                                             >
-                                                {emp.position || '—'}
+                                                {getPositionLabel(emp.position) ||
+                                                    '—'}
                                             </div>
                                             <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5 whitespace-nowrap">
                                                 <Calendar size={11} />
@@ -1181,7 +1222,7 @@ const EmployeeManagementPage = () => {
                                                     className="h-8 px-2.5 text-xs font-medium rounded-lg flex items-center gap-1.5 cursor-pointer"
                                                 >
                                                     <Edit3 size={13} />
-                                                    <span>Sửa</span>
+                                                    <span>{t('adminEmployees.editBtn')}</span>
                                                 </Button>
                                             </div>
                                         </td>
@@ -1198,12 +1239,10 @@ const EmployeeManagementPage = () => {
                 <DialogContent className="w-full sm:max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg sm:text-xl font-bold text-foreground">
-                            Thêm hồ sơ nhân viên mới
+                            {t('adminEmployees.addModalTitle')}
                         </DialogTitle>
                         <DialogDescription>
-                            Hệ thống sẽ tự động khởi tạo tài khoản truy cập theo
-                            vai trò và gửi thông tin đăng nhập ban đầu tới Email
-                            của nhân viên.
+                            {t('adminEmployees.addModalDesc')}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -1214,13 +1253,15 @@ const EmployeeManagementPage = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 text-sm">
                             <div className="space-y-2">
                                 <Label htmlFor="add-name">
-                                    Họ và tên{' '}
+                                    {t('adminEmployees.labelFullName')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Input
                                     id="add-name"
                                     name="name"
-                                    placeholder="Nguyễn Văn A"
+                                    placeholder={t(
+                                        'adminEmployees.placeholderFullName'
+                                    )}
                                     value={formData.name}
                                     onChange={handleChange}
                                     className="h-11 rounded-xl"
@@ -1230,7 +1271,7 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="add-role">
-                                    Vai trò công việc{' '}
+                                    {t('adminEmployees.labelRole')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Select
@@ -1249,7 +1290,7 @@ const EmployeeManagementPage = () => {
                                                 key={r.value}
                                                 value={r.value}
                                             >
-                                                {r.icon} {r.label}
+                                                {r.icon} {t(r.labelKey)}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -1258,14 +1299,16 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="add-email">
-                                    Email nhân viên (duy nhất){' '}
+                                    {t('adminEmployees.labelUniqueEmail')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Input
                                     type="email"
                                     id="add-email"
                                     name="email"
-                                    placeholder="nhanvien@restaurant.com"
+                                    placeholder={t(
+                                        'adminEmployees.placeholderEmail'
+                                    )}
                                     value={formData.email}
                                     onChange={handleChange}
                                     className="h-11 rounded-xl"
@@ -1275,7 +1318,7 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="add-mobile">
-                                    Số điện thoại (duy nhất){' '}
+                                    {t('adminEmployees.labelUniquePhone')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Input
@@ -1293,7 +1336,7 @@ const EmployeeManagementPage = () => {
                             {/* Position / Job Title Dropdown */}
                             <div className="space-y-2">
                                 <Label htmlFor="add-position">
-                                    Vị trí / Chức danh{' '}
+                                    {t('adminEmployees.labelPosition')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Select
@@ -1309,12 +1352,16 @@ const EmployeeManagementPage = () => {
                                         id="add-position"
                                         className="w-full data-[size=default]:h-11 rounded-xl"
                                     >
-                                        <SelectValue placeholder="Chọn vị trí / chức danh" />
+                                        <SelectValue
+                                            placeholder={t(
+                                                'adminEmployees.placeholderPosition'
+                                            )}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {availablePositions.map((pos) => (
                                             <SelectItem key={pos} value={pos}>
-                                                {pos}
+                                                {getPositionLabel(pos)}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -1323,7 +1370,7 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="add-hireDate">
-                                    Ngày vào làm
+                                    {t('adminEmployees.labelHireDate')}
                                 </Label>
                                 <Input
                                     type="date"
@@ -1338,22 +1385,24 @@ const EmployeeManagementPage = () => {
                             <div className="space-y-2 sm:col-span-2">
                                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                                     <Label htmlFor="add-password" className="whitespace-nowrap">
-                                        Mật khẩu ban đầu (tùy chọn)
+                                        {t('adminEmployees.labelInitPassword')}
                                     </Label>
                                     <button
                                         type="button"
                                         onClick={generateRandomPassword}
                                         className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap"
                                     >
-                                        <Sparkles size={12} className="shrink-0" /> Tạo mật khẩu ngẫu
-                                        nhiên
+                                        <Sparkles size={12} className="shrink-0" />{' '}
+                                        {t('adminEmployees.generatePassword')}
                                     </button>
                                 </div>
                                 <Input
                                     type="text"
                                     id="add-password"
                                     name="password"
-                                    placeholder="Để trống để hệ thống tự động sinh mật khẩu & gửi qua Email"
+                                    placeholder={t(
+                                        'adminEmployees.placeholderPassword'
+                                    )}
                                     value={formData.password}
                                     onChange={handleChange}
                                     className="h-11 rounded-xl"
@@ -1362,12 +1411,14 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2 sm:col-span-2">
                                 <Label htmlFor="add-address">
-                                    Địa chỉ liên hệ
+                                    {t('adminEmployees.labelAddress')}
                                 </Label>
                                 <Input
                                     id="add-address"
                                     name="address"
-                                    placeholder="Nhập địa chỉ nơi ở (không bắt buộc)"
+                                    placeholder={t(
+                                        'adminEmployees.placeholderAddressOptional'
+                                    )}
                                     value={formData.address}
                                     onChange={handleChange}
                                     className="h-11 rounded-xl"
@@ -1378,13 +1429,11 @@ const EmployeeManagementPage = () => {
                         <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 text-xs text-muted-foreground flex items-start gap-2.5 leading-relaxed">
                             <KeyRound className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                             <span>
-                                Sau khi lưu, hệ thống sẽ tự động cấp{' '}
+                                {t('adminEmployees.addInfoPrefix')}{' '}
                                 <strong className="text-foreground">
-                                    Mã nhân viên
+                                    {t('adminEmployees.addInfoHighlight')}
                                 </strong>
-                                , kích hoạt tài khoản đúng phân quyền vai trò và
-                                gửi email chứa thông tin đăng nhập ban đầu cho
-                                nhân viên.
+                                {t('adminEmployees.addInfoSuffix')}
                             </span>
                         </div>
 
@@ -1396,7 +1445,7 @@ const EmployeeManagementPage = () => {
                                 disabled={submitting}
                                 className="h-10 px-5 w-full sm:w-auto rounded-xl cursor-pointer"
                             >
-                                Hủy bỏ
+                                {t('adminEmployees.cancel')}
                             </Button>
                             <Button
                                 type="submit"
@@ -1404,8 +1453,8 @@ const EmployeeManagementPage = () => {
                                 className="h-10 px-5 w-full sm:w-auto rounded-xl bg-primary text-primary-foreground font-semibold cursor-pointer"
                             >
                                 {submitting
-                                    ? 'Đang khởi tạo...'
-                                    : 'Tạo hồ sơ & Gửi tài khoản'}
+                                    ? t('adminEmployees.creating')
+                                    : t('adminEmployees.createSubmit')}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -1417,15 +1466,17 @@ const EmployeeManagementPage = () => {
                 <DialogContent className="w-full sm:max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg sm:text-xl font-bold text-foreground">
-                            Chỉnh sửa hồ sơ nhân viên
+                            {t('adminEmployees.editModalTitle')}
                         </DialogTitle>
                         <DialogDescription>
-                            Cập nhật thông tin hồ sơ cá nhân, vai trò công việc,
-                            chức danh và trạng thái làm việc của{' '}
+                            {t('adminEmployees.editModalDescPrefix')}{' '}
                             <span className="font-semibold text-foreground">
                                 {selectedEmployee?.name}
                             </span>{' '}
-                            ({selectedEmployee?.employeeId || 'Nhân sự'}).
+                            (
+                            {selectedEmployee?.employeeId ||
+                                t('adminEmployees.personnelFallback')}
+                            ).
                         </DialogDescription>
                     </DialogHeader>
 
@@ -1436,7 +1487,7 @@ const EmployeeManagementPage = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 text-sm">
                             <div className="space-y-2">
                                 <Label htmlFor="edit-name">
-                                    Họ và tên{' '}
+                                    {t('adminEmployees.labelFullName')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Input
@@ -1451,7 +1502,7 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="edit-role">
-                                    Vai trò công việc{' '}
+                                    {t('adminEmployees.labelRole')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Select
@@ -1470,7 +1521,7 @@ const EmployeeManagementPage = () => {
                                                 key={r.value}
                                                 value={r.value}
                                             >
-                                                {r.icon} {r.label}
+                                                {r.icon} {t(r.labelKey)}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -1479,7 +1530,7 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="edit-email">
-                                    Email (duy nhất){' '}
+                                    {t('adminEmployees.labelEditUniqueEmail')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Input
@@ -1495,7 +1546,7 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="edit-mobile">
-                                    Số điện thoại (duy nhất){' '}
+                                    {t('adminEmployees.labelUniquePhone')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Input
@@ -1513,7 +1564,7 @@ const EmployeeManagementPage = () => {
                             {/* Position / Job Title Dropdown */}
                             <div className="space-y-2">
                                 <Label htmlFor="edit-position">
-                                    Vị trí / Chức danh{' '}
+                                    {t('adminEmployees.labelPosition')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Select
@@ -1529,12 +1580,16 @@ const EmployeeManagementPage = () => {
                                         id="edit-position"
                                         className="w-full data-[size=default]:h-11 rounded-xl"
                                     >
-                                        <SelectValue placeholder="Chọn vị trí / chức danh" />
+                                        <SelectValue
+                                            placeholder={t(
+                                                'adminEmployees.placeholderPosition'
+                                            )}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {availablePositions.map((pos) => (
                                             <SelectItem key={pos} value={pos}>
-                                                {pos}
+                                                {getPositionLabel(pos)}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -1543,7 +1598,7 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="edit-hireDate">
-                                    Ngày vào làm
+                                    {t('adminEmployees.labelHireDate')}
                                 </Label>
                                 <Input
                                     type="date"
@@ -1557,7 +1612,7 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="edit-status">
-                                    Trạng thái làm việc{' '}
+                                    {t('adminEmployees.labelWorkStatus')}{' '}
                                     <span className="text-red-500">*</span>
                                 </Label>
                                 <Select
@@ -1577,16 +1632,16 @@ const EmployeeManagementPage = () => {
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="active">
-                                            Đang làm việc
+                                            {t('adminEmployees.statusActive')}
                                         </SelectItem>
                                         <SelectItem value="on_leave">
-                                            Nghỉ phép
+                                            {t('adminEmployees.statusOnLeave')}
                                         </SelectItem>
                                         <SelectItem value="suspended">
-                                            Tạm ngưng
+                                            {t('adminEmployees.statusSuspended')}
                                         </SelectItem>
                                         <SelectItem value="inactive">
-                                            Nghỉ việc
+                                            {t('adminEmployees.statusInactive')}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -1594,12 +1649,14 @@ const EmployeeManagementPage = () => {
 
                             <div className="space-y-2">
                                 <Label htmlFor="edit-address">
-                                    Địa chỉ liên hệ
+                                    {t('adminEmployees.labelAddress')}
                                 </Label>
                                 <Input
                                     id="edit-address"
                                     name="address"
-                                    placeholder="Nhập địa chỉ liên hệ"
+                                    placeholder={t(
+                                        'adminEmployees.placeholderAddress'
+                                    )}
                                     value={formData.address}
                                     onChange={handleChange}
                                     className="h-11 rounded-xl"
@@ -1612,20 +1669,17 @@ const EmployeeManagementPage = () => {
                         ) && (
                             <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-700 dark:text-amber-300 space-y-1 leading-relaxed">
                                 <p className="font-bold flex items-center gap-1.5">
-                                    <ShieldCheck size={14} /> Lưu ý bảo toàn dữ
-                                    liệu & thu hồi phiên:
+                                    <ShieldCheck size={14} />{' '}
+                                    {t('adminEmployees.preserveNoticeTitle')}
                                 </p>
                                 <p>
-                                    Khi chuyển sang{' '}
+                                    {t('adminEmployees.preserveNoticePrefix')}{' '}
                                     <strong>
                                         {formData.employeeStatus === 'suspended'
-                                            ? 'Tạm ngưng'
-                                            : 'Nghỉ việc'}
+                                            ? t('adminEmployees.statusSuspended')
+                                            : t('adminEmployees.statusInactive')}
                                     </strong>
-                                    , hệ thống vẫn bảo toàn toàn bộ lịch sử hóa
-                                    đơn và hoạt động của nhân sự (không xóa
-                                    cứng), đồng thời lập tức thu hồi phiên đăng
-                                    nhập hiện tại của nhân viên.
+                                    {t('adminEmployees.preserveNoticeSuffix')}
                                 </p>
                             </div>
                         )}
@@ -1638,7 +1692,7 @@ const EmployeeManagementPage = () => {
                                 disabled={submitting}
                                 className="h-10 px-5 w-full sm:w-auto rounded-xl cursor-pointer"
                             >
-                                Hủy bỏ
+                                {t('adminEmployees.cancel')}
                             </Button>
                             <Button
                                 type="submit"
@@ -1646,8 +1700,8 @@ const EmployeeManagementPage = () => {
                                 className="h-10 px-5 w-full sm:w-auto rounded-xl bg-primary text-primary-foreground font-semibold cursor-pointer"
                             >
                                 {submitting
-                                    ? 'Đang lưu...'
-                                    : 'Lưu thay đổi hồ sơ'}
+                                    ? t('adminEmployees.saving')
+                                    : t('adminEmployees.saveChanges')}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -1672,17 +1726,27 @@ const EmployeeManagementPage = () => {
                                 <DialogHeader>
                                     <DialogTitle>
                                         {isInactiveOrSuspended
-                                            ? 'Kích hoạt lại hồ sơ nhân viên'
-                                            : 'Tạm ngưng hồ sơ nhân viên'}
+                                            ? t(
+                                                  'adminEmployees.toggleTitleReactivate'
+                                              )
+                                            : t(
+                                                  'adminEmployees.toggleTitleSuspend'
+                                              )}
                                     </DialogTitle>
                                     <DialogDescription>
                                         {isInactiveOrSuspended ? (
                                             <>
-                                                Khôi phục trạng thái{' '}
+                                                {t(
+                                                    'adminEmployees.toggleDescReactivatePrefix'
+                                                )}{' '}
                                                 <span className="font-semibold text-foreground">
-                                                    Đang làm việc
+                                                    {t(
+                                                        'adminEmployees.statusActive'
+                                                    )}
                                                 </span>{' '}
-                                                cho nhân viên{' '}
+                                                {t(
+                                                    'adminEmployees.toggleDescReactivateMid'
+                                                )}{' '}
                                                 <span className="font-bold text-foreground">
                                                     {statusToggleTarget?.name}
                                                 </span>{' '}
@@ -1690,22 +1754,26 @@ const EmployeeManagementPage = () => {
                                             </>
                                         ) : (
                                             <>
-                                                Chuyển nhân viên{' '}
+                                                {t(
+                                                    'adminEmployees.toggleDescSuspendPrefix'
+                                                )}{' '}
                                                 <span className="font-bold text-foreground">
                                                     {statusToggleTarget?.name}
                                                 </span>{' '}
-                                                ({statusToggleTarget?.email})
-                                                sang trạng thái{' '}
+                                                ({statusToggleTarget?.email}){' '}
+                                                {t(
+                                                    'adminEmployees.toggleDescSuspendMid'
+                                                )}{' '}
                                                 <span className="font-semibold text-foreground">
-                                                    Tạm ngưng
+                                                    {t(
+                                                        'adminEmployees.statusSuspended'
+                                                    )}
                                                 </span>
                                                 ?
                                                 <span className="block mt-2 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium">
-                                                    Hệ thống vẫn bảo toàn toàn
-                                                    bộ lịch sử hóa đơn và hoạt
-                                                    động, đồng thời thu hồi
-                                                    phiên đăng nhập hiện tại của
-                                                    nhân viên.
+                                                    {t(
+                                                        'adminEmployees.toggleSuspendWarning'
+                                                    )}
                                                 </span>
                                             </>
                                         )}
@@ -1722,7 +1790,7 @@ const EmployeeManagementPage = () => {
                                         disabled={togglingStatus}
                                         className="h-10 px-5 w-full sm:w-auto rounded-xl cursor-pointer"
                                     >
-                                        Hủy bỏ
+                                        {t('adminEmployees.cancel')}
                                     </Button>
                                     <Button
                                         type="button"
@@ -1740,10 +1808,10 @@ const EmployeeManagementPage = () => {
                                         }
                                     >
                                         {togglingStatus
-                                            ? 'Đang xử lý...'
+                                            ? t('adminEmployees.processing')
                                             : isInactiveOrSuspended
-                                            ? 'Kích hoạt lại'
-                                            : 'Xác nhận tạm ngưng'}
+                                            ? t('adminEmployees.reactivateBtn')
+                                            : t('adminEmployees.confirmSuspend')}
                                     </Button>
                                 </DialogFooter>
                             </>
@@ -1763,12 +1831,12 @@ const EmployeeManagementPage = () => {
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                             <CheckCircle className="w-5 h-5" />
-                            Khởi tạo tài khoản nhân viên thành công
+                            {t('adminEmployees.credTitle')}
                         </DialogTitle>
                         <DialogDescription>
                             {createdCredentials?.emailSent
-                                ? 'Thông tin đăng nhập ban đầu đã được gửi an toàn tới hộp thư Email của nhân viên. Mật khẩu tạm thời đã được ẩn để bảo mật.'
-                                : 'Tài khoản đã được khởi tạo nhưng không thể gửi Email tự động. Vui lòng sao chép và gửi mật khẩu tạm thời dưới đây cho nhân viên (chỉ hiển thị một lần).'}
+                                ? t('adminEmployees.credDescEmailed')
+                                : t('adminEmployees.credDescFallback')}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -1776,7 +1844,7 @@ const EmployeeManagementPage = () => {
                         <div className="p-4 rounded-xl bg-muted/60 border border-border space-y-2.5 text-xs sm:text-sm">
                             <div className="flex justify-between gap-2">
                                 <span className="text-muted-foreground">
-                                    Mã nhân viên:
+                                    {t('adminEmployees.credEmpId')}
                                 </span>
                                 <span className="font-mono font-bold text-primary">
                                     {createdCredentials.employeeId}
@@ -1784,7 +1852,7 @@ const EmployeeManagementPage = () => {
                             </div>
                             <div className="flex justify-between gap-2">
                                 <span className="text-muted-foreground">
-                                    Họ và tên:
+                                    {t('adminEmployees.credFullName')}
                                 </span>
                                 <span className="font-semibold text-foreground">
                                     {createdCredentials.name}
@@ -1792,7 +1860,7 @@ const EmployeeManagementPage = () => {
                             </div>
                             <div className="flex items-center justify-between gap-2">
                                 <span className="text-muted-foreground">
-                                    Email đăng nhập:
+                                    {t('adminEmployees.credLoginEmail')}
                                 </span>
                                 <div className="flex items-center gap-1.5">
                                     <span className="font-semibold text-foreground">
@@ -1804,13 +1872,17 @@ const EmployeeManagementPage = () => {
                                             variant="ghost"
                                             size="sm"
                                             className="h-7 px-2 cursor-pointer"
-                                            title="Sao chép email"
+                                            title={t(
+                                                'adminEmployees.copyEmailTitle'
+                                            )}
                                             onClick={() => {
                                                 navigator.clipboard?.writeText(
                                                     createdCredentials.email
                                                 );
                                                 toast.success(
-                                                    'Đã sao chép email đăng nhập'
+                                                    t(
+                                                        'adminEmployees.copiedEmailToast'
+                                                    )
                                                 );
                                             }}
                                         >
@@ -1822,18 +1894,23 @@ const EmployeeManagementPage = () => {
                             {createdCredentials.emailSent ? (
                                 <div className="pt-2 border-t border-border/70">
                                     <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-                                        ✓ Mật khẩu tạm thời đã được gửi qua Email tới{' '}
-                                        <strong>{createdCredentials.email}</strong> và đã bị ẩn khỏi giao diện. Nhân viên nên đổi mật khẩu sau lần đăng nhập đầu tiên.
+                                        {t(
+                                            'adminEmployees.credEmailedNoticePrefix'
+                                        )}{' '}
+                                        <strong>{createdCredentials.email}</strong>{' '}
+                                        {t(
+                                            'adminEmployees.credEmailedNoticeSuffix'
+                                        )}
                                     </div>
                                 </div>
                             ) : createdCredentials.initialPassword ? (
                                 <div className="pt-2 border-t border-border/70 space-y-2">
                                     <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-700 dark:text-amber-300 font-medium">
-                                        ⚠ Gửi email thất bại. Hãy lưu lại mật khẩu tạm thời này ngay trước khi đóng hộp thoại — hệ thống sẽ không hiển thị lại.
+                                        {t('adminEmployees.credFallbackWarn')}
                                     </div>
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-muted-foreground">
-                                            Mật khẩu tạm thời:
+                                            {t('adminEmployees.credTempPassword')}
                                         </span>
                                         <div className="flex items-center gap-1.5">
                                             <code className="px-2 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-amber-400 font-bold">
@@ -1844,13 +1921,19 @@ const EmployeeManagementPage = () => {
                                                 variant="ghost"
                                                 size="sm"
                                                 className="h-7 px-2 cursor-pointer"
-                                                title="Sao chép thông tin đăng nhập"
+                                                title={t(
+                                                    'adminEmployees.copyCredsTitle'
+                                                )}
                                                 onClick={() => {
                                                     navigator.clipboard?.writeText(
-                                                        `Email: ${createdCredentials.email}\nMật khẩu: ${createdCredentials.initialPassword}`
+                                                        `Email: ${createdCredentials.email}\n${t(
+                                                            'adminEmployees.clipboardPasswordLabel'
+                                                        )}: ${createdCredentials.initialPassword}`
                                                     );
                                                     toast.success(
-                                                        'Đã sao chép thông tin đăng nhập'
+                                                        t(
+                                                            'adminEmployees.copiedCredsToast'
+                                                        )
                                                     );
                                                 }}
                                             >
@@ -1862,7 +1945,7 @@ const EmployeeManagementPage = () => {
                             ) : (
                                 <div className="pt-2 border-t border-border/70">
                                     <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-700 dark:text-amber-300 font-medium">
-                                        ⚠ Gửi email thất bại và không có mật khẩu tạm trả về. Vui lòng sử dụng chức năng đặt lại mật khẩu cho nhân viên.
+                                        {t('adminEmployees.credNoPasswordWarn')}
                                     </div>
                                 </div>
                             )}
@@ -1874,7 +1957,7 @@ const EmployeeManagementPage = () => {
                             onClick={() => setCreatedCredentials(null)}
                             className="h-10 px-5 rounded-xl bg-primary text-primary-foreground font-semibold cursor-pointer"
                         >
-                            Hoàn tất
+                            {t('adminEmployees.doneBtn')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

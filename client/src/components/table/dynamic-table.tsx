@@ -50,6 +50,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { useLanguage } from '@/context/LanguageContext';
 
 // Tipos de datos que la tabla puede detectar
 type DataType =
@@ -98,11 +99,13 @@ export default function DynamicTable({
     columns,
     pageSize = 10,
     searchable = true,
-    searchPlaceholder = 'Tìm kiếm trong bảng...',
+    searchPlaceholder,
     sortable = true,
     filterable = true,
     groupable = true,
 }: DynamicTableProps) {
+    const { t, language } = useLanguage();
+    const resolvedSearchPlaceholder = searchPlaceholder || t('dynamicTable.searchPlaceholder');
     // Estado para la tabla
     const [currentPage, setCurrentPage] = useState(1);
     const [searchQuery, setSearchQuery] = useState('');
@@ -244,9 +247,9 @@ export default function DynamicTable({
                 return [
                     { value: '=', label: '=' },
                     { value: '!=', label: '!=' },
-                    { value: 'contains', label: 'Chứa' },
-                    { value: 'startsWith', label: 'Bắt đầu bằng' },
-                    { value: 'endsWith', label: 'Kết thúc bằng' },
+                    { value: 'contains', label: t('dynamicTable.opContains') },
+                    { value: 'startsWith', label: t('dynamicTable.opStartsWith') },
+                    { value: 'endsWith', label: t('dynamicTable.opEndsWith') },
                 ];
             case 'boolean':
                 return [
@@ -329,7 +332,7 @@ export default function DynamicTable({
                 const date = value instanceof Date ? value : new Date(value);
                 return isNaN(date.getTime())
                     ? String(value)
-                    : date.toLocaleDateString();
+                    : date.toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN');
             case 'array':
                 return Array.isArray(value) ? value.join(', ') : String(value);
             case 'object':
@@ -438,7 +441,7 @@ export default function DynamicTable({
                 const groupValue = item[groupByField];
                 const groupKey =
                     groupValue === null || groupValue === undefined
-                        ? 'Không có giá trị'
+                        ? t('dynamicTable.noValue')
                         : String(groupValue);
                 if (!groups[groupKey]) {
                     groups[groupKey] = [];
@@ -495,7 +498,7 @@ export default function DynamicTable({
         if (row.__isGroupRow && columnKey === row.__groupField) {
             return (
                 <div className="font-medium">
-                    Nhóm: {row.__groupKey} ({row.__itemCount} mục)
+                    {t('dynamicTable.groupRowLabel', { key: row.__groupKey, count: row.__itemCount })}
                 </div>
             );
         }
@@ -512,7 +515,7 @@ export default function DynamicTable({
             case 'boolean':
                 return (
                     <Badge variant={value ? 'default' : 'outline'}>
-                        {value ? 'Có' : 'Không'}
+                        {value ? t('dynamicTable.boolYes') : t('dynamicTable.boolNo')}
                     </Badge>
                 );
             case 'array':
@@ -539,7 +542,7 @@ export default function DynamicTable({
                 const date = value instanceof Date ? value : new Date(value);
                 return isNaN(date.getTime())
                     ? String(value)
-                    : date.toLocaleDateString();
+                    : date.toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN');
             default:
                 return formatValue(value, type);
         }
@@ -566,7 +569,7 @@ export default function DynamicTable({
                             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-primary pointer-events-none" />
                             <Input
                                 type="text"
-                                placeholder={searchPlaceholder}
+                                placeholder={resolvedSearchPlaceholder}
                                 className="pl-10 pr-9 h-10 w-full rounded-xl bg-card border-border/80 hover:border-border focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/60 shadow-xs transition-all"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -576,7 +579,7 @@ export default function DynamicTable({
                                     type="button"
                                     onClick={() => setSearchQuery('')}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                                    title="Xóa tìm kiếm"
+                                    title={t('dynamicTable.clearSearch')}
                                 >
                                     <X className="h-3.5 w-3.5" />
                                 </button>
@@ -592,12 +595,12 @@ export default function DynamicTable({
                         <DialogTrigger asChild>
                             <Button variant="outline" size="sm">
                                 <Filter className="h-4 w-4 mr-2" />
-                                Bộ lọc
+                                {t('dynamicTable.filterBtn')}
                             </Button>
                         </DialogTrigger>
                         <DialogContent className="sm:max-w-[600px]">
                             <DialogHeader>
-                                <DialogTitle>Bộ lọc nâng cao</DialogTitle>
+                                <DialogTitle>{t('dynamicTable.advancedFilterTitle')}</DialogTitle>
                             </DialogHeader>
 
                             <div className="py-4 space-y-4">
@@ -617,7 +620,7 @@ export default function DynamicTable({
                                             })
                                         }
                                     >
-                                        VÀ (AND)
+                                        {t('dynamicTable.andOperator')}
                                     </Button>
                                     <Button
                                         variant={
@@ -633,7 +636,7 @@ export default function DynamicTable({
                                             })
                                         }
                                     >
-                                        HOẶC (OR)
+                                        {t('dynamicTable.orOperator')}
                                     </Button>
 
                                     <div className="ml-auto">
@@ -643,7 +646,7 @@ export default function DynamicTable({
                                             onClick={addFilterRule}
                                         >
                                             <Plus className="h-4 w-4 mr-1" />{' '}
-                                            Thêm điều kiện
+                                            {t('dynamicTable.addCondition')}
                                         </Button>
                                     </div>
                                 </div>
@@ -676,7 +679,7 @@ export default function DynamicTable({
                                                     }
                                                 >
                                                     <SelectTrigger className="w-full sm:w-[180px]">
-                                                        <SelectValue placeholder="Seleccionar campo" />
+                                                        <SelectValue placeholder={t('dynamicTable.selectField')} />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {autoDetectedColumns.map(
@@ -710,7 +713,7 @@ export default function DynamicTable({
                                                     }
                                                 >
                                                     <SelectTrigger className="w-[130px] sm:w-[150px] shrink-0">
-                                                        <SelectValue placeholder="Operador" />
+                                                        <SelectValue placeholder={t('dynamicTable.operatorPlaceholder')} />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {operators.map((op) => (
@@ -735,7 +738,7 @@ export default function DynamicTable({
                                                         )
                                                     }
                                                     className="flex-1 min-w-[110px]"
-                                                    placeholder="Valor"
+                                                    placeholder={t('dynamicTable.valuePlaceholder')}
                                                 />
 
                                                 {/* Botón para eliminar regla */}
@@ -765,7 +768,7 @@ export default function DynamicTable({
 
                                     {filterState.rules.length === 0 && (
                                         <div className="text-center text-muted-foreground py-4">
-                                            Chưa có điều kiện lọc. Nhấn "Thêm điều kiện" để bắt đầu.
+                                            {t('dynamicTable.noConditions')}
                                         </div>
                                     )}
                                 </div>
@@ -786,9 +789,9 @@ export default function DynamicTable({
                                         setAppliedTags([]);
                                     }}
                                 >
-                                    Xóa lọc
+                                    {t('dynamicTable.clearFilter')}
                                 </Button>
-                                <Button onClick={applyFilter}>Áp dụng</Button>
+                                <Button onClick={applyFilter}>{t('dynamicTable.applyFilter')}</Button>
                             </DialogFooter>
                         </DialogContent>
                     </Dialog>
@@ -799,7 +802,7 @@ export default function DynamicTable({
                         <PopoverTrigger asChild>
                             <Button variant="outline" size="sm">
                                 <Group className="h-4 w-4 mr-2" />
-                                Nhóm theo
+                                {t('dynamicTable.groupByBtn')}
                             </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-[200px] p-0" align="start">
@@ -836,7 +839,7 @@ export default function DynamicTable({
                                                 setGroupByField(null)
                                             }
                                         >
-                                            Xóa nhóm
+                                            {t('dynamicTable.clearGroup')}
                                         </Button>
                                     )}
                                 </div>
@@ -873,7 +876,7 @@ export default function DynamicTable({
                         >
                             <Group className="h-3 w-3" />
                             <span>
-                                Nhóm theo:{' '}
+                                {t('dynamicTable.groupByPrefix')}{' '}
                                 {autoDetectedColumns.find((c) => c.key === groupByField)?.label || groupByField}
                             </span>
                             <X
@@ -919,7 +922,7 @@ export default function DynamicTable({
                                                 variant="outline"
                                                 className="ml-2 h-5 px-1.5"
                                             >
-                                                Nhóm
+                                                {t('dynamicTable.groupBadge')}
                                             </Badge>
                                         )}
                                     </div>
@@ -934,7 +937,7 @@ export default function DynamicTable({
                                     colSpan={Math.max(autoDetectedColumns.length, 1)}
                                     className="h-24 text-center text-muted-foreground text-sm"
                                 >
-                                    Không tìm thấy dữ liệu phù hợp
+                                    {t('dynamicTable.noMatchingData')}
                                 </TableCell>
                             </TableRow>
                         ) : paginatedData.map((row, rowIndex) =>
@@ -976,9 +979,11 @@ export default function DynamicTable({
                                                     }`}
                                                 />
                                                 <span className="font-medium">
-                                                    {row.__groupField}:{' '}
-                                                    {row.__groupKey} (
-                                                    {row.__itemCount} items)
+                                                    {t('dynamicTable.groupItemsLabel', {
+                                                        field: row.__groupField,
+                                                        key: row.__groupKey,
+                                                        count: row.__itemCount,
+                                                    })}
                                                 </span>
                                             </CollapsibleTrigger>
                                             <CollapsibleContent>
@@ -1071,7 +1076,7 @@ export default function DynamicTable({
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3 liquid-glass p-3 rounded-xl border border-border/60">
                     <div className="flex flex-wrap items-center justify-between w-full sm:w-auto gap-2 text-xs sm:text-sm">
                         <div className="flex items-center space-x-2">
-                            <span className="text-muted-foreground">Hiển thị</span>
+                            <span className="text-muted-foreground">{t('dynamicTable.showPrefix')}</span>
                             <Select
                                 value={currentPageSize.toString()}
                                 onValueChange={(value) => {
@@ -1094,7 +1099,7 @@ export default function DynamicTable({
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <span className="text-muted-foreground">mỗi trang</span>
+                            <span className="text-muted-foreground">{t('dynamicTable.perPage')}</span>
                         </div>
                         <div className="text-xs text-muted-foreground ml-auto sm:ml-2">
                             {(currentPage - 1) * currentPageSize + 1} -{' '}
@@ -1102,7 +1107,7 @@ export default function DynamicTable({
                                 currentPage * currentPageSize,
                                 sortedAndGroupedData.length
                             )}{' '}
-                            / {sortedAndGroupedData.length} kết quả
+                            / {sortedAndGroupedData.length} {t('dynamicTable.resultsSuffix')}
                         </div>
                     </div>
                     <div className="flex items-center justify-center space-x-1.5 w-full sm:w-auto">
@@ -1112,7 +1117,7 @@ export default function DynamicTable({
                             className="h-8 w-8"
                             onClick={() => handlePageChange(1)}
                             disabled={currentPage === 1}
-                            title="Trang đầu"
+                            title={t('dynamicTable.firstPage')}
                         >
                             <ChevronsLeft className="h-4 w-4" />
                         </Button>
@@ -1122,7 +1127,7 @@ export default function DynamicTable({
                             className="h-8 w-8"
                             onClick={() => handlePageChange(currentPage - 1)}
                             disabled={currentPage === 1}
-                            title="Trang trước"
+                            title={t('dynamicTable.prevPage')}
                         >
                             <ChevronLeft className="h-4 w-4" />
                         </Button>
@@ -1160,7 +1165,7 @@ export default function DynamicTable({
                             className="h-8 w-8"
                             onClick={() => handlePageChange(currentPage + 1)}
                             disabled={currentPage === totalPages}
-                            title="Trang sau"
+                            title={t('dynamicTable.nextPage')}
                         >
                             <ChevronRight className="h-4 w-4" />
                         </Button>
@@ -1170,7 +1175,7 @@ export default function DynamicTable({
                             className="h-8 w-8"
                             onClick={() => handlePageChange(totalPages)}
                             disabled={currentPage === totalPages}
-                            title="Trang cuối"
+                            title={t('dynamicTable.lastPage')}
                         >
                             <ChevronsRight className="h-4 w-4" />
                         </Button>

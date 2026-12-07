@@ -19,6 +19,7 @@ import { getSocket } from '../utils/socket';
 import toast from 'react-hot-toast';
 import { formatTime } from '../utils/formatTime';
 import { useLanguage } from '../context/LanguageContext';
+import { localizeNotificationText } from '../i18n/serverMessages';
 
 // Simple synthesized beep / chime using Web Audio API
 function playNotificationSound() {
@@ -45,7 +46,7 @@ function playNotificationSound() {
 }
 
 export default function NotificationBell({ enableRealtime = true }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const navigate = useNavigate();
     const user = useSelector((state) => state.user);
     const [notifications, setNotifications] = useState([]);
@@ -153,10 +154,10 @@ export default function NotificationBell({ enableRealtime = true }) {
                                         : 'text-amber-700 dark:text-amber-400'
                                 }`}
                             >
-                                {notification.title}
+                                {localizeNotificationText(notification.title, language)}
                             </h4>
                             <p className="mt-1 text-xs text-stone-700 dark:text-stone-300 leading-relaxed font-medium">
-                                {notification.message}
+                                {localizeNotificationText(notification.message, language)}
                             </p>
                         </div>
                         <button
@@ -486,14 +487,14 @@ export default function NotificationBell({ enableRealtime = true }) {
                                         <div className="flex-1 min-w-0 space-y-0.5">
                                             <div className="flex items-center justify-between gap-1">
                                                 <span className="font-bold text-[11px] text-foreground truncate">
-                                                    {item.title}
+                                                    {localizeNotificationText(item.title, language)}
                                                 </span>
                                                 <span className="text-[10px] text-muted-foreground shrink-0">
-                                                    {formatTime(item.createdAt)}
+                                                    {formatTime(item.createdAt, language)}
                                                 </span>
                                             </div>
                                             <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
-                                                {item.message}
+                                                {localizeNotificationText(item.message, language)}
                                             </p>
                                         </div>
 

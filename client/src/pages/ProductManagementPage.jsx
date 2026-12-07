@@ -28,8 +28,10 @@ import {
     ChevronRight,
     X,
 } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 
 const ProductManagementPage = () => {
+    const { t, localize } = useLanguage();
     const [productData, setProductData] = useState([]);
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(false);
@@ -216,10 +218,10 @@ const ProductManagementPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            Quản lý sản phẩm
+                            {t('adminCatalog.product.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                            Quản lý danh sách món ăn, đồ uống, giá bán, khuyến mãi và tình trạng phục vụ.
+                            {t('adminCatalog.product.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -236,14 +238,14 @@ const ProductManagementPage = () => {
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
-                        Làm mới
+                        {t('adminCatalog.common.refresh')}
                     </Button>
                     <Button
                         onClick={() => setOpenUploadProduct(true)}
                         className="w-full sm:w-auto h-10 px-2 has-[>svg]:px-2 sm:px-4 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
                         <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                        Thêm sản phẩm
+                        {t('adminCatalog.product.addButton')}
                     </Button>
                 </div>
             </Card>
@@ -255,7 +257,7 @@ const ProductManagementPage = () => {
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                             type="text"
-                            placeholder="Tìm món ăn, đồ uống..."
+                            placeholder={t('adminCatalog.product.searchPlaceholder')}
                             value={search}
                             onChange={handleOnChange}
                             spellCheck={false}
@@ -264,7 +266,7 @@ const ProductManagementPage = () => {
                         {search && (
                             <button
                                 type="button"
-                                aria-label="Xóa từ khóa tìm kiếm"
+                                aria-label={t('adminCatalog.common.clearSearch')}
                                 onClick={() => {
                                     debouncedSearch.cancel();
                                     setSearch('');
@@ -288,18 +290,22 @@ const ProductManagementPage = () => {
                             }
                         >
                             <SelectTrigger className="w-full sm:w-48 h-10 px-2.5 sm:px-3 rounded-xl bg-background text-xs sm:text-sm">
-                                <SelectValue placeholder="Tất cả danh mục" />
+                                <SelectValue
+                                    placeholder={t(
+                                        'adminCatalog.product.allCategories'
+                                    )}
+                                />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">
-                                    Tất cả danh mục
+                                    {t('adminCatalog.product.allCategories')}
                                 </SelectItem>
                                 {categories.map((category) => (
                                     <SelectItem
                                         key={category._id}
                                         value={category._id}
                                     >
-                                        {category.name}
+                                        {localize(category, 'name')}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -314,18 +320,24 @@ const ProductManagementPage = () => {
                             }
                         >
                             <SelectTrigger className="w-full sm:w-44 h-10 px-2.5 sm:px-3 rounded-xl bg-background text-xs sm:text-sm">
-                                <SelectValue placeholder="Sắp xếp" />
+                                <SelectValue
+                                    placeholder={t(
+                                        'adminCatalog.product.sortPlaceholder'
+                                    )}
+                                />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="newest">Mới nhất</SelectItem>
+                                <SelectItem value="newest">
+                                    {t('adminCatalog.product.sortNewest')}
+                                </SelectItem>
                                 <SelectItem value="price_asc">
-                                    Giá tăng dần
+                                    {t('adminCatalog.product.sortPriceAsc')}
                                 </SelectItem>
                                 <SelectItem value="price_desc">
-                                    Giá giảm dần
+                                    {t('adminCatalog.product.sortPriceDesc')}
                                 </SelectItem>
                                 <SelectItem value="name_asc">
-                                    Tên A - Z
+                                    {t('adminCatalog.product.sortNameAsc')}
                                 </SelectItem>
                             </SelectContent>
                         </Select>
@@ -337,7 +349,7 @@ const ProductManagementPage = () => {
                             className="h-10 px-3 has-[>svg]:px-2.5 sm:px-3.5 sm:has-[>svg]:px-3.5 gap-1.5 sm:gap-2 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0 w-full sm:w-auto justify-center"
                         >
                             <SlidersHorizontal className="h-4 w-4 shrink-0" />
-                            Khoảng giá
+                            {t('adminCatalog.product.priceRange')}
                         </Button>
 
                         <Button
@@ -350,7 +362,7 @@ const ProductManagementPage = () => {
                             }`}
                         >
                             <FilterX className="h-4 w-4 shrink-0" />
-                            Đặt lại
+                            {t('adminCatalog.common.reset')}
                         </Button>
                     </div>
                 </div>
@@ -358,7 +370,7 @@ const ProductManagementPage = () => {
                 {showPriceFilter && (
                     <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-2.5 text-xs sm:text-sm">
                         <span className="font-semibold text-muted-foreground">
-                            Lọc theo đơn giá (VNĐ):
+                            {t('adminCatalog.product.priceFilterLabel')}
                         </span>
                         <div className="flex items-center gap-2 w-full sm:w-auto">
                             <Input
@@ -367,7 +379,9 @@ const ProductManagementPage = () => {
                                 name="minPrice"
                                 value={filters.minPrice}
                                 onChange={handleFilterChange}
-                                placeholder="Giá thấp nhất"
+                                placeholder={t(
+                                    'adminCatalog.product.minPricePlaceholder'
+                                )}
                                 className="flex-1 sm:flex-initial sm:w-36 h-9 rounded-xl bg-background text-xs sm:text-sm"
                             />
                             <span className="text-muted-foreground shrink-0">
@@ -379,7 +393,9 @@ const ProductManagementPage = () => {
                                 name="maxPrice"
                                 value={filters.maxPrice}
                                 onChange={handleFilterChange}
-                                placeholder="Giá cao nhất"
+                                placeholder={t(
+                                    'adminCatalog.product.maxPricePlaceholder'
+                                )}
                                 className="flex-1 sm:flex-initial sm:w-36 h-9 rounded-xl bg-background text-xs sm:text-sm"
                             />
                         </div>
@@ -392,7 +408,7 @@ const ProductManagementPage = () => {
                     <Loading />
                 </div>
             ) : !productData[0] ? (
-                <NoData message="Không tìm thấy sản phẩm nào phù hợp" />
+                <NoData message={t('adminCatalog.product.emptyList')} />
             ) : (
                 <div className="space-y-4">
                     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4">
@@ -417,15 +433,14 @@ const ProductManagementPage = () => {
                                 className="h-9 px-2.5 has-[>svg]:px-2.5 sm:px-3 sm:has-[>svg]:px-3 flex items-center gap-1.5 rounded-xl cursor-pointer"
                             >
                                 <ChevronLeft size={16} />
-                                <span>Trước</span>
+                                <span>{t('adminCatalog.common.prev')}</span>
                             </Button>
 
                             <div className="text-xs sm:text-sm font-medium text-muted-foreground">
-                                Trang{' '}
-                                <span className="font-bold text-foreground">
-                                    {page}
-                                </span>{' '}
-                                / {totalPageCount}
+                                {t('adminCatalog.common.pageOf', {
+                                    page,
+                                    total: totalPageCount,
+                                })}
                             </div>
 
                             <Button
@@ -438,7 +453,7 @@ const ProductManagementPage = () => {
                                 disabled={page === totalPageCount}
                                 className="h-9 px-2.5 has-[>svg]:px-2.5 sm:px-3 sm:has-[>svg]:px-3 flex items-center gap-1.5 rounded-xl cursor-pointer"
                             >
-                                <span>Tiếp</span>
+                                <span>{t('adminCatalog.common.next')}</span>
                                 <ChevronRight size={16} />
                             </Button>
                         </div>

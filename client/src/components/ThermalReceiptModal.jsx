@@ -3,21 +3,33 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Printer, QrCode, CheckCircle2, Clock, Sparkles } from 'lucide-react';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
-import { numberToVietnameseWords } from '../utils/numberToVietnameseWords';
+import { numberToCurrencyWords } from '../utils/numberToVietnameseWords';
 import { format } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { vi, enUS } from 'date-fns/locale';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import { getSocket } from '../utils/socket';
 import toast from 'react-hot-toast';
 import PaymentQrImage from './PaymentQrImage';
+import { useLanguage } from '@/context/LanguageContext';
 import {
     usePaymentConfig,
     formatBankDisplayName,
     buildVietQRUrl,
 } from '../utils/paymentConfig';
 
-export default function ThermalReceiptModal({ open, onClose, order, cashierName = 'Thu ngân', onPaymentSuccess }) {
+export default function ThermalReceiptModal({ open, onClose, order, cashierName, onPaymentSuccess }) {
+    const { t, language, localize } = useLanguage();
+    const tRef = useRef(t);
+    tRef.current = t;
+    const dateLocale = language === 'en' ? enUS : vi;
+    const displayCashierName = cashierName || t('staffPos.receipt.defaultCashier');
+    const getItemName = (it) =>
+        localize(it, 'name') ||
+        localize(it?.product_details, 'name') ||
+        it?.name ||
+        it?.product_details?.name ||
+        t('staffPos.receipt.defaultDish');
     // Tính toán các khoản tiền (đồng bộ 0% VAT mặc định, trừ đủ Voucher & Cọc đặt bàn)
     const subTotal = order?.subTotal || order?.items?.reduce((s, it) => s + (it.subTotalAmt || (it.price * it.quantity) || it.totalAmt || 0), 0) || 0;
     const discount = order?.discountAmt ?? order?.voucherDiscount ?? 0;
@@ -234,7 +246,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
             abortPendingStatusRequest();
             setIsPaid(true);
             setAutoPaidSuccess(true);
-            toast.success(`🎉 Ting ting! Đơn ${displayOrderId} đã tự động xác nhận thanh toán thành công qua SePay!`, {
+            toast.success(`🎉 ${tRef.current('staffPos.receipt.autoPaidToast', { orderId: displayOrderId })}`, {
                 duration: 6000,
                 icon: '💰'
             });
@@ -396,11 +408,11 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
             }
             setIsPaid(true);
             setAutoPaidSuccess(true);
-            toast.success(`Đã xác nhận thu tiền mặt thành công cho ${displayOrderId}!`);
+            toast.success(t('staffPos.receipt.cashConfirmedToast', { orderId: displayOrderId }));
             onPaymentSuccessRef.current && onPaymentSuccessRef.current();
         } catch (err) {
             console.error('Error confirming cash payment:', err);
-            toast.error(err.response?.data?.message || 'Lỗi khi xác nhận thanh toán tiền mặt');
+            toast.error(err.response?.data?.message || t('staffPos.receipt.cashConfirmError'));
             if (err.response?.status === 409) {
                 onPaymentSuccessRef.current && onPaymentSuccessRef.current();
             }
@@ -417,7 +429,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
         || order.items?.[0]?.addedAt
         || order.items?.[0]?.createdAt;
     const timeInDate = timeInRaw ? new Date(timeInRaw) : new Date();
-    const formattedTimeIn = format(timeInDate, 'dd/MM/yyyy HH:mm:ss', { locale: vi });
+    const formattedTimeIn = format(timeInDate, 'dd/MM/yyyy HH:mm:ss', { locale: dateLocale });
 
     // Thời gian ra: lấy thời gian khi khách hàng yêu cầu thanh toán và nhân viên bấm in bill trên hệ thống
     const timeOutRaw = order.timeOut
@@ -425,11 +437,16 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
         || ((order.paidAt && (order.payment_status === 'Đã thanh toán' || order.status === 'paid')) ? order.paidAt : null)
         || modalOpenTime;
     const timeOutDate = new Date(timeOutRaw);
-    const formattedTimeOut = format(timeOutDate, 'dd/MM/yyyy HH:mm:ss', { locale: vi });
+    const formattedTimeOut = format(timeOutDate, 'dd/MM/yyyy HH:mm:ss', { locale: dateLocale });
 
     // Tên khách hàng & SĐT
-    const customerName = order.customer?.name || order.userId?.name || order.customerContact?.name || 'Khách vãng lai';
+    const rawCustomerName = order.customer?.name || order.userId?.name || order.customerContact?.name || '';
+    const customerName =
+        !rawCustomerName || rawCustomerName === 'Khách vãng lai'
+            ? t('staffPos.receipt.defaultGuest')
+            : rawCustomerName;
     const customerPhone = order.customer?.mobile || order.userId?.mobile || order.customerContact?.phone || '';
+    const amountInWords = numberToCurrencyWords(totalWithVAT, language);
 
     // Hàm gọi in bill nhiệt K80
     const handlePrintThermal = () => {
@@ -442,7 +459,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
 
         const printWindow = window.open('', '_blank', 'width=450,height=700');
         if (!printWindow) {
-            alert('Trình duyệt đã chặn popup. Vui lòng cho phép popup để in hóa đơn.');
+            alert(t('staffPos.receipt.popupBlockedAlert'));
             return;
         }
 
@@ -450,7 +467,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
             <tr>
                 <td style="padding: 4px 0; vertical-align: top;">${idx + 1}.</td>
                 <td style="padding: 4px 4px; vertical-align: top;">
-                    <strong>${it.name || it.product_details?.name || 'Món ăn'}</strong>
+                    <strong>${escHtml(getItemName(it))}</strong>
                 </td>
                 <td style="padding: 4px 0; text-align: center; vertical-align: top;">${it.quantity}</td>
                 <td style="padding: 4px 0; text-align: right; vertical-align: top;">${(it.price || Math.round((it.totalAmt || 0) / it.quantity)).toLocaleString('vi-VN')}</td>
@@ -463,7 +480,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
             <html>
             <head>
                 <meta charset="utf-8">
-                <title>Hóa đơn K80 - ${displayOrderId}</title>
+                <title>${escHtml(t('staffPos.receipt.printDocTitle', { orderId: displayOrderId }))}</title>
                 <style>
                     @page {
                         size: 80mm auto;
@@ -503,42 +520,42 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
             <body>
                 <div class="text-center">
                     <div style="font-size: 18px;">🍽️</div>
-                    <div class="restaurant-name">RESTOHUB RESTAURANT</div>
-                    <div>HỆ THỐNG NHÀ HÀNG & ẨM THỰC</div>
-                    <div style="font-size: 11px;">254 Nguyễn Văn Linh, Q. Thanh Khê, Đà Nẵng</div>
-                    <div style="font-size: 11px;">Hotline: 0905.123.456 - Wifi: RestoHub</div>
+                    <div class="restaurant-name">${escHtml(t('staffPos.receipt.restaurantBrand'))}</div>
+                    <div>${escHtml(t('staffPos.receipt.restaurantTagline'))}</div>
+                    <div style="font-size: 11px;">${escHtml(t('staffPos.receipt.restaurantAddress'))}</div>
+                    <div style="font-size: 11px;">${escHtml(t('staffPos.receipt.restaurantContactPrint'))}</div>
                     
                     <div class="divider-dash"></div>
-                    <div class="bill-title">PHIẾU THANH TOÁN</div>
-                    <div style="font-size: 11px;">(HÓA ĐƠN BÁN LẺ K80)</div>
+                    <div class="bill-title">${escHtml(t('staffPos.receipt.billTitle'))}</div>
+                    <div style="font-size: 11px;">${escHtml(t('staffPos.receipt.billSubtitle'))}</div>
                 </div>
 
                 <div class="divider-dash"></div>
 
                 <div class="info-row">
-                    <span>Số HĐ:</span>
-                    <strong>${displayOrderId}</strong>
+                    <span>${escHtml(t('staffPos.receipt.orderNumberLabel'))}</span>
+                    <strong>${escHtml(displayOrderId)}</strong>
                 </div>
                 ${order.tableNumber ? `
                 <div class="info-row">
-                    <span>Bàn phục vụ:</span>
-                    <strong style="font-size: 13px;">BÀN ${order.tableNumber}</strong>
+                    <span>${escHtml(t('staffPos.receipt.tableLabel'))}</span>
+                    <strong style="font-size: 13px;">${escHtml(t('staffPos.receipt.tableValue', { table: order.tableNumber }))}</strong>
                 </div>` : ''}
                 <div class="info-row">
-                    <span>Thời gian vào:</span>
-                    <span>${formattedTimeIn}</span>
+                    <span>${escHtml(t('staffPos.receipt.timeInLabel'))}</span>
+                    <span>${escHtml(formattedTimeIn)}</span>
                 </div>
                 <div class="info-row">
-                    <span>Thời gian ra:</span>
-                    <strong>${formattedTimeOut}</strong>
+                    <span>${escHtml(t('staffPos.receipt.timeOutLabel'))}</span>
+                    <strong>${escHtml(formattedTimeOut)}</strong>
                 </div>
                 <div class="info-row">
-                    <span>Thu ngân:</span>
-                    <span>${cashierName}</span>
+                    <span>${escHtml(t('staffPos.receipt.cashierLabel'))}</span>
+                    <span>${escHtml(displayCashierName)}</span>
                 </div>
                 <div class="info-row">
-                    <span>Khách hàng:</span>
-                    <span>${customerName}${customerPhone ? ` - ${customerPhone}` : ''}</span>
+                    <span>${escHtml(t('staffPos.receipt.customerLabel'))}</span>
+                    <span>${escHtml(customerName)}${customerPhone ? ` - ${escHtml(customerPhone)}` : ''}</span>
                 </div>
 
                 <div class="divider-dash"></div>
@@ -546,11 +563,11 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                 <table>
                     <thead>
                         <tr>
-                            <th style="width: 20px; text-align: left;">STT</th>
-                            <th style="text-align: left;">Tên món</th>
-                            <th style="width: 25px; text-align: center;">SL</th>
-                            <th style="width: 55px; text-align: right;">Đ.Giá</th>
-                            <th style="width: 65px; text-align: right;">T.Tiền</th>
+                            <th style="width: 20px; text-align: left;">${escHtml(t('staffPos.receipt.colIndex'))}</th>
+                            <th style="text-align: left;">${escHtml(t('staffPos.receipt.colName'))}</th>
+                            <th style="width: 25px; text-align: center;">${escHtml(t('staffPos.receipt.colQty'))}</th>
+                            <th style="width: 55px; text-align: right;">${escHtml(t('staffPos.receipt.colPrice'))}</th>
+                            <th style="width: 65px; text-align: right;">${escHtml(t('staffPos.receipt.colAmount'))}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -561,77 +578,77 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                 <div class="divider-dash"></div>
 
                 <div class="info-row">
-                    <span>Tổng tiền món (${order.items?.length || 0} món):</span>
+                    <span>${escHtml(t('staffPos.receipt.subtotalPrint', { count: order.items?.length || 0 }))}</span>
                     <span>${subTotal.toLocaleString('vi-VN')} đ</span>
                 </div>
                 ${discount > 0 ? `
                 <div class="info-row">
-                    <span>Giảm giá (Voucher):</span>
+                    <span>${escHtml(t('staffPos.receipt.discountPrint'))}</span>
                     <span>-${discount.toLocaleString('vi-VN')} đ</span>
                 </div>` : ''}
                 ${depositAmt > 0 ? `
                 <div class="info-row">
-                    <span>Trừ cọc đặt bàn:</span>
+                    <span>${escHtml(t('staffPos.receipt.depositLabel'))}</span>
                     <span>-${depositAmt.toLocaleString('vi-VN')} đ</span>
                 </div>` : ''}
                 ${vatAmt > 0 ? `
                 <div class="info-row">
-                    <span>Thuế VAT (10%):</span>
+                    <span>${escHtml(t('staffPos.receipt.vatLabel'))}</span>
                     <span>+${vatAmt.toLocaleString('vi-VN')} đ</span>
                 </div>` : ''}
 
                 <div class="divider-double"></div>
 
                 <div class="info-row total-box">
-                    <span>TỔNG CỘNG:</span>
+                    <span>${escHtml(t('staffPos.receipt.totalPrint'))}</span>
                     <span style="font-size: 16px;">${totalWithVAT.toLocaleString('vi-VN')} đ</span>
                 </div>
-                <div class="words">(${numberToVietnameseWords(totalWithVAT)})</div>
+                <div class="words">(${escHtml(amountInWords)})</div>
 
                 <div class="divider-dash"></div>
 
                 <div class="info-row" style="font-size: 11.5px;">
-                    <span>Trạng thái:</span>
-                    <strong>${isPaid ? '✓ ĐÃ THANH TOÁN (TỰ ĐỘNG)' : '⏳ CHỜ THANH TOÁN'}</strong>
+                    <span>${escHtml(t('staffPos.receipt.statusLabel'))}</span>
+                    <strong>${isPaid ? `✓ ${escHtml(t('staffPos.receipt.statusPaid'))}` : `⏳ ${escHtml(t('staffPos.receipt.statusPendingPrint'))}`}</strong>
                 </div>
                 <div class="info-row" style="font-size: 11.5px;">
-                    <span>Phương thức:</span>
-                    <span>${isPaid ? 'Chuyển khoản SePay' : 'Quét VietQR SePay bên dưới'}</span>
+                    <span>${escHtml(t('staffPos.receipt.methodLabel'))}</span>
+                    <span>${escHtml(isPaid ? t('staffPos.receipt.methodPaid') : t('staffPos.receipt.methodPending'))}</span>
                 </div>
 
                 ${!isPaid ? (qrUrl && paymentConfig ? `
                 <div class="qr-section">
                     <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px;">
-                        QUÉT MÃ VIETQR ĐỂ THANH TOÁN
+                        ${escHtml(t('staffPos.receipt.qrTitlePrint'))}
                     </div>
                     <img class="qr-img" src="${qrUrl}" alt="VietQR SePay" />
                     <div style="font-size: 10px; color: #333;">
-                        STK: <strong>${escHtml(accountNumber)}</strong> (${escHtml(displayBankName)})<br>
-                        CTK: <strong>${escHtml(accountName)}</strong><br>
-                        Nội dung: <strong>${escHtml(memo)}</strong>${vatAmt > 0 ? '<br>(Đã tự động tính gồm 10% VAT)' : ''}
+                        ${escHtml(t('staffPos.receipt.accountNoShort'))} <strong>${escHtml(accountNumber)}</strong> (${escHtml(displayBankName)})<br>
+                        ${escHtml(t('staffPos.receipt.accountHolderShort'))} <strong>${escHtml(accountName)}</strong><br>
+                        ${escHtml(t('staffPos.receipt.transferContentPrint'))} <strong>${escHtml(memo)}</strong>${vatAmt > 0 ? `<br>${escHtml(t('staffPos.receipt.vatIncludedNote'))}` : ''}
                     </div>
                 </div>
                 ` : `
                 <div class="qr-section">
                     <div style="font-size: 10.5px; font-weight: bold; color: #b45309;">
-                        Chưa cấu hình tài khoản VietQR. Vui lòng thanh toán trực tiếp tại quầy.
+                        ${escHtml(t('staffPos.receipt.qrNotConfigured'))}
                     </div>
                     <div style="font-size: 10px; color: #333; margin-top: 3px;">
-                        Mã đơn: <strong>${escHtml(memo)}</strong>
+                        ${escHtml(t('staffPos.receipt.orderCodeLabel'))} <strong>${escHtml(memo)}</strong>
                     </div>
                 </div>
                 `) : `
                 <div style="margin-top: 10px; padding: 6px; border: 1px solid #22c55e; border-radius: 4px; text-align: center; color: #15803d; font-weight: bold;">
-                    ✓ ĐÃ NHẬN ĐỦ TIỀN QUA SEPAY<br>
-                    <span style="font-size: 10px; font-weight: normal;">Đơn hàng đã tự động kết thúc thành công</span>
+                    ✓ ${escHtml(t('staffPos.receipt.paidBoxTitlePrint'))}<br>
+                    <span style="font-size: 10px; font-weight: normal;">${escHtml(t('staffPos.receipt.paidBoxSubPrint'))}</span>
                 </div>
                 `}
 
                 <div class="divider-dash"></div>
 
                 <div class="text-center footer-note">
-                    <strong>CẢM ƠN QUÝ KHÁCH VÀ HẸN GẶP LẠI!</strong><br>
-                    <span style="font-size: 10px;">Powered by RestoHub AI System</span>
+                    <strong>${escHtml(t('staffPos.receipt.thankYou'))}</strong><br>
+                    <span style="font-size: 10px;">${escHtml(t('staffPos.receipt.poweredBy'))}</span>
                 </div>
             </body>
             </html>
@@ -654,10 +671,10 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                             <span className="p-1.5 rounded-lg bg-orange-500/10 text-orange-600">
                                 <Printer className="h-5 w-5" />
                             </span>
-                            Xem Trước Hóa Đơn K80
+                            {t('staffPos.receipt.modalTitle')}
                         </DialogTitle>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                            Tự động xác nhận & kết thúc đơn khi khách quét QR SePay
+                            {t('staffPos.receipt.modalSubtitle')}
                         </p>
                     </div>
                 </DialogHeader>
@@ -666,7 +683,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                 {autoPaidSuccess && (
                     <div className="bg-green-500/15 border border-green-500/30 text-green-700 dark:text-green-400 p-2.5 rounded-xl text-xs font-bold flex items-center gap-2 animate-bounce my-1">
                         <Sparkles className="h-4 w-4 shrink-0 text-green-600" />
-                        <span>Tự động xác nhận thành công! Khách đã thanh toán qua SePay.</span>
+                        <span>{t('staffPos.receipt.autoPaidBanner')}</span>
                     </div>
                 )}
 
@@ -682,57 +699,57 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                         <div className="text-center space-y-0.5">
                             <div className="text-2xl">🍽️</div>
                             <div className="font-black text-sm tracking-wide text-zinc-950">
-                                RESTOHUB RESTAURANT
+                                {t('staffPos.receipt.restaurantBrand')}
                             </div>
                             <div className="text-[11px] font-semibold text-zinc-700">
-                                HỆ THỐNG NHÀ HÀNG & ẨM THỰC
+                                {t('staffPos.receipt.restaurantTagline')}
                             </div>
                             <div className="text-[10px] text-zinc-500">
-                                254 Nguyễn Văn Linh, Q. Thanh Khê, Đà Nẵng
+                                {t('staffPos.receipt.restaurantAddress')}
                             </div>
                             <div className="text-[10px] text-zinc-500">
-                                Hotline: 0905.123.456 • Wifi: RestoHub (Pass: restohub88)
+                                {t('staffPos.receipt.restaurantContactPreview')}
                             </div>
                         </div>
 
                         {/* Tiêu đề hóa đơn */}
                         <div className="border-t border-dashed border-zinc-400 my-3 pt-2 text-center">
                             <div className="font-black text-xs sm:text-sm uppercase tracking-wider text-zinc-950">
-                                PHIẾU THANH TOÁN
+                                {t('staffPos.receipt.billTitle')}
                             </div>
                             <div className="text-[10px] text-zinc-500">
-                                (HÓA ĐƠN BÁN LẺ K80)
+                                {t('staffPos.receipt.billSubtitle')}
                             </div>
                         </div>
 
                         {/* Thông tin hóa đơn */}
                         <div className="space-y-1 text-[11px] border-b border-dashed border-zinc-400 pb-2.5 mb-2.5">
                             <div className="flex justify-between">
-                                <span className="text-zinc-600">Số HĐ:</span>
+                                <span className="text-zinc-600">{t('staffPos.receipt.orderNumberLabel')}</span>
                                 <span className="font-bold text-zinc-950">{displayOrderId}</span>
                             </div>
                             {order.tableNumber && (
                                 <div className="flex justify-between items-center">
-                                    <span className="text-zinc-600">Bàn phục vụ:</span>
+                                    <span className="text-zinc-600">{t('staffPos.receipt.tableLabel')}</span>
                                     <span className="font-extrabold bg-orange-100 text-orange-700 px-2 py-0.5 rounded text-xs">
-                                        BÀN {order.tableNumber}
+                                        {t('staffPos.receipt.tableValue', { table: order.tableNumber })}
                                     </span>
                                 </div>
                             )}
                             <div className="flex justify-between">
-                                <span className="text-zinc-600">Thời gian vào:</span>
+                                <span className="text-zinc-600">{t('staffPos.receipt.timeInLabel')}</span>
                                 <span className="font-medium text-zinc-800">{formattedTimeIn}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-zinc-600 font-semibold text-zinc-800">Thời gian ra:</span>
+                                <span className="text-zinc-600 font-semibold text-zinc-800">{t('staffPos.receipt.timeOutLabel')}</span>
                                 <span className="font-bold text-zinc-950">{formattedTimeOut}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-zinc-600">Thu ngân:</span>
-                                <span>{cashierName}</span>
+                                <span className="text-zinc-600">{t('staffPos.receipt.cashierLabel')}</span>
+                                <span>{displayCashierName}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-zinc-600">Khách hàng:</span>
+                                <span className="text-zinc-600">{t('staffPos.receipt.customerLabel')}</span>
                                 <span className="font-medium text-zinc-900">
                                     {customerName} {customerPhone ? `(${customerPhone})` : ''}
                                 </span>
@@ -743,17 +760,17 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                         <div className="mb-3">
                             <div className="grid grid-cols-12 font-bold text-[11px] pb-1.5 border-b border-dashed border-zinc-400 text-zinc-700">
                                 <div className="col-span-1">#</div>
-                                <div className="col-span-5">Tên món</div>
-                                <div className="col-span-2 text-center">SL</div>
-                                <div className="col-span-2 text-right">Đ.Giá</div>
-                                <div className="col-span-2 text-right">T.Tiền</div>
+                                <div className="col-span-5">{t('staffPos.receipt.colName')}</div>
+                                <div className="col-span-2 text-center">{t('staffPos.receipt.colQty')}</div>
+                                <div className="col-span-2 text-right">{t('staffPos.receipt.colPrice')}</div>
+                                <div className="col-span-2 text-right">{t('staffPos.receipt.colAmount')}</div>
                             </div>
                             <div className="divide-y divide-zinc-200">
                                 {(order.items || []).map((it, idx) => (
                                     <div key={idx} className="grid grid-cols-12 py-1.5 text-[11px] items-center">
                                         <div className="col-span-1 text-zinc-500">{idx + 1}</div>
                                         <div className="col-span-5 font-semibold text-zinc-900 pr-1 leading-snug">
-                                            {it.name}
+                                            {getItemName(it)}
                                         </div>
                                         <div className="col-span-2 text-center font-bold text-zinc-800">
                                             {it.quantity}
@@ -772,38 +789,38 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                         {/* Tổng kết tiền & VAT */}
                         <div className="border-t border-dashed border-zinc-400 pt-2 space-y-1 text-[11px]">
                             <div className="flex justify-between text-zinc-700">
-                                <span>Tiền món ({order.items?.length || 0} món):</span>
+                                <span>{t('staffPos.receipt.subtotalPreview', { count: order.items?.length || 0 })}</span>
                                 <span className="font-medium">{DisplayPriceInVND(subTotal)}</span>
                             </div>
                             {discount > 0 && (
                                 <div className="flex justify-between text-rose-600">
-                                    <span>Voucher giảm giá:</span>
+                                    <span>{t('staffPos.receipt.discountPreview')}</span>
                                     <span>-{DisplayPriceInVND(discount)}</span>
                                 </div>
                             )}
                             {depositAmt > 0 && (
                                 <div className="flex justify-between text-emerald-700 font-medium">
-                                    <span>Trừ cọc đặt bàn:</span>
+                                    <span>{t('staffPos.receipt.depositLabel')}</span>
                                     <span>-{DisplayPriceInVND(depositAmt)}</span>
                                 </div>
                             )}
                             {vatAmt > 0 && (
                                 <div className="flex justify-between text-amber-700 font-medium">
-                                    <span>Thuế VAT (10%):</span>
+                                    <span>{t('staffPos.receipt.vatLabel')}</span>
                                     <span>+{DisplayPriceInVND(vatAmt)}</span>
                                 </div>
                             )}
 
                             <div className="border-t-2 border-zinc-900 my-1.5 pt-1.5 flex justify-between items-baseline">
                                 <span className="font-extrabold text-xs sm:text-sm text-zinc-950">
-                                    TỔNG THANH TOÁN:
+                                    {t('staffPos.receipt.totalPreview')}
                                 </span>
                                 <span className="font-black text-sm sm:text-base text-orange-600">
                                     {DisplayPriceInVND(totalWithVAT)}
                                 </span>
                             </div>
                             <div className="text-[10px] text-zinc-500 italic text-right">
-                                ({numberToVietnameseWords(totalWithVAT)})
+                                ({amountInWords})
                             </div>
                         </div>
 
@@ -813,19 +830,19 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                                 ? 'bg-green-100 text-green-800 border border-green-300' 
                                 : 'bg-zinc-100 text-zinc-700 border border-zinc-200'
                         }`}>
-                            <span className="font-semibold">Trạng thái đơn:</span>
+                            <span className="font-semibold">{t('staffPos.receipt.statusOrderLabel')}</span>
                             <span className={`font-black inline-flex items-center gap-1.5 ${
                                 isPaid ? 'text-green-700' : 'text-amber-700'
                             }`}>
                                 {isPaid ? (
                                     <>
                                         <CheckCircle2 size={15} className="text-green-600 animate-pulse" />
-                                        <span>✓ ĐÃ THANH TOÁN (TỰ ĐỘNG)</span>
+                                        <span>✓ {t('staffPos.receipt.statusPaid')}</span>
                                     </>
                                 ) : (
                                     <>
                                         <Clock size={14} className="animate-spin text-amber-600" />
-                                        <span>Đang chờ khách quét mã QR...</span>
+                                        <span>{t('staffPos.receipt.statusWaitingQr')}</span>
                                     </>
                                 )}
                             </span>
@@ -835,7 +852,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                         {!isPaid ? (
                             <div className="mt-3 p-3 bg-zinc-50 border border-zinc-200 rounded-xl text-center flex flex-col items-center">
                                 <div className="text-[11px] font-bold text-zinc-800 flex items-center justify-center gap-1.5 mb-1">
-                                    <QrCode className="text-orange-600" /> QUÉT MÃ VIETQR SEPAY
+                                    <QrCode className="text-orange-600" /> {t('staffPos.receipt.qrTitlePreview')}
                                 </div>
                                 <div className="p-1.5 bg-white border border-zinc-300 rounded-lg shadow-xs my-1">
                                     <PaymentQrImage
@@ -848,31 +865,31 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                                         onRetryConfig={reloadPaymentConfig}
                                         emptyMessage={
                                             totalWithVAT <= 0
-                                                ? 'Đơn hàng 0đ không cần quét mã chuyển khoản.'
-                                                : 'Không thể tạo mã QR thanh toán lúc này.'
+                                                ? t('staffPos.receipt.zeroAmountNoQr')
+                                                : t('staffPos.receipt.cannotGenerateQr')
                                         }
                                     />
                                 </div>
                                 <div className="text-[10px] text-zinc-600 space-y-0.5 mt-1 leading-tight">
                                     {paymentConfig && (
                                         <>
-                                            <div>STK: <strong className="text-zinc-900">{accountNumber}</strong> ({displayBankName})</div>
-                                            <div>Chủ TK: <strong className="text-zinc-900">{accountName}</strong></div>
+                                            <div>{t('staffPos.receipt.accountNoShort')} <strong className="text-zinc-900">{accountNumber}</strong> ({displayBankName})</div>
+                                            <div>{t('staffPos.receipt.accountHolderLabel')} <strong className="text-zinc-900">{accountName}</strong></div>
                                         </>
                                     )}
-                                    <div>Nội dung CK: <strong className="text-orange-600 font-bold">{memo}</strong></div>
+                                    <div>{t('staffPos.receipt.transferContentPreview')} <strong className="text-orange-600 font-bold">{memo}</strong></div>
                                     <div className="text-[9.5px] text-zinc-500 mt-1 font-sans">
-                                        ⚡ Tự động xác nhận & kết thúc đơn ngay khi nhận tiền
+                                        ⚡ {t('staffPos.receipt.autoConfirmHint')}
                                     </div>
                                 </div>
                             </div>
                         ) : (
                             <div className="mt-3 p-3.5 bg-green-50 border border-green-200 rounded-xl text-center text-green-800">
                                 <div className="font-black text-xs flex items-center justify-center gap-1.5 text-green-700">
-                                    <CheckCircle2 size={16} /> GIAO DỊCH HOÀN TẤT
+                                    <CheckCircle2 size={16} /> {t('staffPos.receipt.paidBoxTitlePreview')}
                                 </div>
                                 <p className="text-[10px] text-green-700 mt-1">
-                                    Hệ thống SePay đã ghi nhận nhận đủ tiền. Đơn hàng đã được kết thúc thành công!
+                                    {t('staffPos.receipt.paidBoxSubPreview')}
                                 </p>
                             </div>
                         )}
@@ -880,9 +897,9 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                         {/* Footer cảm ơn */}
                         <div className="text-center pt-3 text-[10px] text-zinc-500 space-y-0.5">
                             <div className="font-bold text-zinc-800">
-                                CẢM ƠN QUÝ KHÁCH VÀ HẸN GẶP LẠI!
+                                {t('staffPos.receipt.thankYou')}
                             </div>
-                            <div>Powered by RestoHub AI System</div>
+                            <div>{t('staffPos.receipt.poweredBy')}</div>
                         </div>
 
                         {/* Viền răng cưa đáy phiếu */}
@@ -896,7 +913,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                 <div className="pt-3 border-t border-border flex flex-col gap-2">
                     <div className="text-[11px] text-muted-foreground flex items-center justify-between">
                         <span className="whitespace-nowrap">
-                            Khổ giấy in: <strong>K80 (80mm)</strong>{vatAmt > 0 ? ' • Đã tính 10% VAT' : ' • 0% VAT'}
+                            {t('staffPos.receipt.paperSizePrefix')} <strong>{t('staffPos.receipt.paperSizeValue')}</strong>{vatAmt > 0 ? t('staffPos.receipt.vatIncludedShort') : t('staffPos.receipt.vatZeroShort')}
                         </span>
                     </div>
                     <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full justify-end">
@@ -905,7 +922,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                             onClick={onClose}
                             className="text-xs h-9 font-semibold flex-1 sm:flex-initial"
                         >
-                            Đóng lại
+                            {t('staffPos.receipt.closeBtn')}
                         </Button>
                         {!isPaid && (
                             <Button
@@ -913,10 +930,10 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                                 onClick={handleConfirmCashPayment}
                                 disabled={confirmingCash}
                                 className="text-xs h-9 border-green-600/50 text-green-700 dark:text-green-400 hover:bg-green-500/10 font-bold flex items-center justify-center gap-1.5 flex-1 sm:flex-initial whitespace-nowrap"
-                                title="Nhân viên thu tiền mặt trực tiếp"
+                                title={t('staffPos.receipt.collectCashTitle')}
                             >
                                 <CheckCircle2 size={15} className="text-green-600" />
-                                {confirmingCash ? 'Đang lưu…' : 'Thu tiền mặt'}
+                                {confirmingCash ? t('staffPos.receipt.savingBtn') : t('staffPos.receipt.collectCashBtn')}
                             </Button>
                         )}
                         <Button
@@ -924,7 +941,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName 
                             className="text-xs h-9 bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center justify-center gap-1.5 shadow-md shadow-orange-600/20 w-full sm:w-auto whitespace-nowrap"
                         >
                             <Printer size={15} />
-                            In Hóa Đơn (K80)
+                            {t('staffPos.receipt.printReceiptBtn')}
                         </Button>
                     </div>
                 </div>

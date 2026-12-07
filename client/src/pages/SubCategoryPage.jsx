@@ -33,8 +33,10 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/context/LanguageContext';
 
 const SubCategoryPage = () => {
+    const { t, localize } = useLanguage();
     const dispatch = useDispatch();
     const [openAddSubCategory, setOpenAddSubCategory] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -98,15 +100,20 @@ const SubCategoryPage = () => {
                     id: index + 1,
                     _id: item._id,
                     name: item.name,
+                    i18n: item.i18n,
                     date: format(new Date(item.createdAt), 'dd/MM/yyyy HH:mm'),
                     image: item.image || '',
                     category:
                         Array.isArray(item.category) && item.category.length > 0
                             ? item.category
                                   .filter(Boolean)
-                                  .map((cat) => cat.name || cat)
+                                  .map((cat) =>
+                                      typeof cat === 'object'
+                                          ? cat.name || ''
+                                          : cat
+                                  )
                                   .join(', ')
-                            : 'Chưa có danh mục',
+                            : '',
                     categoryData: item.category,
                 }));
                 setData(formattedData);
@@ -147,9 +154,13 @@ const SubCategoryPage = () => {
 
         if (searchTerm.trim()) {
             const lowerTerm = searchTerm.trim().toLowerCase();
-            filtered = filtered.filter((item) =>
-                item.name.toLowerCase().includes(lowerTerm)
-            );
+            filtered = filtered.filter((item) => {
+                const baseName = (item.name || '').toLowerCase();
+                const locName = localize(item, 'name').toLowerCase();
+                return (
+                    baseName.includes(lowerTerm) || locName.includes(lowerTerm)
+                );
+            });
         }
 
         if (selectedCategory !== 'all') {
@@ -167,16 +178,21 @@ const SubCategoryPage = () => {
         }
 
         return filtered;
-    }, [data, searchTerm, selectedCategory]);
+    }, [data, searchTerm, selectedCategory, localize]);
 
     const hasActiveFilters =
         Boolean(searchTerm.trim()) || selectedCategory !== 'all';
 
     const columns = [
-        { key: 'id', label: 'STT', type: 'number', sortable: true },
+        {
+            key: 'id',
+            label: t('adminCatalog.common.index'),
+            type: 'number',
+            sortable: true,
+        },
         {
             key: 'image',
-            label: 'Hình ảnh',
+            label: t('adminCatalog.common.image'),
             type: 'string',
             sortable: false,
             format: (value, row) => {
@@ -184,26 +200,30 @@ const SubCategoryPage = () => {
                 return row.image ? (
                     <img
                         src={row.image}
-                        alt={row.name || 'Image'}
+                        alt={
+                            localize(row, 'name') ||
+                            t('adminCatalog.common.image')
+                        }
                         className="w-12 h-12 object-cover rounded-xl hover:scale-105 transition-transform cursor-pointer border border-border shadow-xs"
                         onClick={() => setImageURL(row.image)}
                     />
                 ) : (
                     <span className="text-xs text-muted-foreground">
-                        Không có
+                        {t('adminCatalog.common.none')}
                     </span>
                 );
             },
         },
         {
             key: 'name',
-            label: 'Tên loại sản phẩm',
+            label: t('adminCatalog.subCategory.colName'),
             type: 'string',
             sortable: true,
+            format: (value, row) => (row ? localize(row, 'name') : value),
         },
         {
             key: 'category',
-            label: 'Danh mục cha',
+            label: t('adminCatalog.subCategory.colParentCategory'),
             type: 'string',
             sortable: false,
             format: (value, row) => {
@@ -215,7 +235,7 @@ const SubCategoryPage = () => {
                 ) {
                     return (
                         <span className="text-muted-foreground text-xs">
-                            Chưa gắn danh mục
+                            {t('adminCatalog.subCategory.noParentCategory')}
                         </span>
                     );
                 }
@@ -226,7 +246,9 @@ const SubCategoryPage = () => {
                                 key={cat._id || index}
                                 className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20 whitespace-nowrap"
                             >
-                                {cat.name}
+                                {typeof cat === 'object'
+                                    ? localize(cat, 'name')
+                                    : cat}
                             </span>
                         ))}
                     </div>
@@ -235,13 +257,13 @@ const SubCategoryPage = () => {
         },
         {
             key: 'date',
-            label: 'Ngày tạo',
+            label: t('adminCatalog.common.createdAt'),
             type: 'string',
             sortable: true,
         },
         {
             key: 'action',
-            label: 'Thao tác',
+            label: t('adminCatalog.common.actions'),
             type: 'string',
             sortable: false,
             format: (value, row) =>
@@ -259,14 +281,14 @@ const SubCategoryPage = () => {
                             }}
                         >
                             <Edit3 size={13} />
-                            Sửa
+                            {t('adminCatalog.common.edit')}
                         </Button>
                         <Button
                             type="button"
                             size="sm"
                             variant="outline"
-                            aria-label="Xóa loại sản phẩm"
-                            title="Xóa loại sản phẩm"
+                            aria-label={t('adminCatalog.subCategory.deleteTitle')}
+                            title={t('adminCatalog.subCategory.deleteTitle')}
                             className="h-8 w-8 p-0 has-[>svg]:px-0 rounded-lg border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
                             onClick={(e) => {
                                 e.stopPropagation();
@@ -291,10 +313,10 @@ const SubCategoryPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            Quản lý loại sản phẩm
+                            {t('adminCatalog.subCategory.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                            Phân nhóm chi tiết các loại món ăn, đồ uống theo từng danh mục thực đơn.
+                            {t('adminCatalog.subCategory.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -314,14 +336,14 @@ const SubCategoryPage = () => {
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
-                        Làm mới
+                        {t('adminCatalog.common.refresh')}
                     </Button>
                     <Button
                         onClick={() => setOpenAddSubCategory(true)}
                         className="w-full sm:w-auto h-10 px-2 has-[>svg]:px-2 sm:px-4 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
                         <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                        Thêm loại sản phẩm
+                        {t('adminCatalog.subCategory.addButton')}
                     </Button>
                 </div>
             </Card>
@@ -332,7 +354,7 @@ const SubCategoryPage = () => {
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                     <Input
                         type="text"
-                        placeholder="Tìm theo tên loại sản phẩm..."
+                        placeholder={t('adminCatalog.subCategory.searchPlaceholder')}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="pl-10 pr-8 h-10 rounded-xl bg-background text-xs sm:text-sm"
@@ -340,7 +362,7 @@ const SubCategoryPage = () => {
                     {searchTerm && (
                         <button
                             type="button"
-                            aria-label="Xóa từ khóa tìm kiếm"
+                            aria-label={t('adminCatalog.common.clearSearch')}
                             onClick={() => setSearchTerm('')}
                             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                         >
@@ -355,15 +377,19 @@ const SubCategoryPage = () => {
                         onValueChange={setSelectedCategory}
                     >
                         <SelectTrigger className="w-full sm:w-56 h-10 rounded-xl bg-background text-xs sm:text-sm">
-                            <SelectValue placeholder="Tất cả danh mục cha" />
+                            <SelectValue
+                                placeholder={t(
+                                    'adminCatalog.subCategory.allParentCategories'
+                                )}
+                            />
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">
-                                Tất cả danh mục cha
+                                {t('adminCatalog.subCategory.allParentCategories')}
                             </SelectItem>
                             {categories.map((cat) => (
                                 <SelectItem key={cat._id} value={cat._id}>
-                                    {cat.name}
+                                    {localize(cat, 'name')}
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -380,10 +406,10 @@ const SubCategoryPage = () => {
                         className={`h-10 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium w-full sm:w-auto cursor-pointer ${
                             hasActiveFilters ? '' : 'hidden sm:inline-flex'
                         }`}
-                        title="Đặt lại bộ lọc"
+                        title={t('adminCatalog.common.resetFilters')}
                     >
                         <FilterX className="h-4 w-4" />
-                        Đặt lại
+                        {t('adminCatalog.common.reset')}
                     </Button>
                 </div>
             </div>
@@ -398,8 +424,8 @@ const SubCategoryPage = () => {
                     <NoData
                         message={
                             hasActiveFilters
-                                ? 'Không tìm thấy loại sản phẩm phù hợp'
-                                : 'Chưa có loại sản phẩm nào'
+                                ? t('adminCatalog.subCategory.emptySearch')
+                                : t('adminCatalog.subCategory.emptyList')
                         }
                     />
                 ) : (
@@ -410,6 +436,7 @@ const SubCategoryPage = () => {
                             )
                                 ? item.categoryData.filter(Boolean)
                                 : [];
+                            const itemDisplayName = localize(item, 'name');
 
                             return (
                                 <Card
@@ -422,12 +449,15 @@ const SubCategoryPage = () => {
                                             onClick={() =>
                                                 setImageURL(item.image)
                                             }
-                                            aria-label={`Xem hình ảnh ${item.name}`}
+                                            aria-label={t(
+                                                'adminCatalog.subCategory.viewImageAria',
+                                                { name: itemDisplayName }
+                                            )}
                                             className="w-14 h-14 rounded-xl overflow-hidden border border-border/60 bg-muted/40 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                         >
                                             <img
                                                 src={item.image}
-                                                alt={item.name}
+                                                alt={itemDisplayName}
                                                 className="w-full h-full object-cover"
                                             />
                                         </button>
@@ -439,10 +469,10 @@ const SubCategoryPage = () => {
 
                                     <div className="min-w-0 flex-1 space-y-1">
                                         <h3
-                                            title={item.name}
+                                            title={itemDisplayName}
                                             className="font-semibold text-sm text-foreground leading-snug line-clamp-1"
                                         >
-                                            {item.name}
+                                            {itemDisplayName}
                                         </h3>
 
                                         {parentCategories.length > 0 ? (
@@ -453,14 +483,22 @@ const SubCategoryPage = () => {
                                                             key={cat._id || idx}
                                                             className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-semibold max-w-full truncate"
                                                         >
-                                                            {cat.name || cat}
+                                                            {typeof cat ===
+                                                            'object'
+                                                                ? localize(
+                                                                      cat,
+                                                                      'name'
+                                                                  )
+                                                                : cat}
                                                         </span>
                                                     )
                                                 )}
                                             </div>
                                         ) : (
                                             <p className="text-[11px] text-muted-foreground">
-                                                Chưa gắn danh mục
+                                                {t(
+                                                    'adminCatalog.subCategory.noParentCategory'
+                                                )}
                                             </p>
                                         )}
 
@@ -476,8 +514,13 @@ const SubCategoryPage = () => {
                                             type="button"
                                             size="sm"
                                             variant="outline"
-                                            aria-label={`Sửa ${item.name}`}
-                                            title="Sửa loại sản phẩm"
+                                            aria-label={t(
+                                                'adminCatalog.subCategory.editAria',
+                                                { name: itemDisplayName }
+                                            )}
+                                            title={t(
+                                                'adminCatalog.subCategory.editTitle'
+                                            )}
                                             onClick={() => {
                                                 setOpenEdit(true);
                                                 setEditData(item);
@@ -490,8 +533,13 @@ const SubCategoryPage = () => {
                                             type="button"
                                             size="sm"
                                             variant="outline"
-                                            aria-label={`Xóa ${item.name}`}
-                                            title="Xóa loại sản phẩm"
+                                            aria-label={t(
+                                                'adminCatalog.subCategory.deleteAria',
+                                                { name: itemDisplayName }
+                                            )}
+                                            title={t(
+                                                'adminCatalog.subCategory.deleteTitle'
+                                            )}
                                             onClick={() => {
                                                 setOpenConfirmBoxDelete(true);
                                                 setDeleteSubCategory(item);
@@ -553,10 +601,10 @@ const SubCategoryPage = () => {
                     close={() => setOpenConfirmBoxDelete(false)}
                     cancel={() => setOpenConfirmBoxDelete(false)}
                     confirm={handleDeleteSubCategory}
-                    title="Xóa loại sản phẩm"
-                    message="Bạn có chắc chắn muốn xóa loại sản phẩm này không?"
-                    confirmText="Xóa"
-                    cancelText="Hủy bỏ"
+                    title={t('adminCatalog.subCategory.deleteConfirmTitle')}
+                    message={t('adminCatalog.subCategory.deleteConfirmMessage')}
+                    confirmText={t('adminCatalog.common.delete')}
+                    cancelText={t('adminCatalog.common.cancelAction')}
                 />
             )}
         </section>

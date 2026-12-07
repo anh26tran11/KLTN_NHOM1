@@ -30,18 +30,23 @@ import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
 import { formatTime } from '../utils/formatTime';
+import { useLanguage } from '../context/LanguageContext';
 
-const formatReviewDate = (value) =>
+const formatReviewDate = (value, language = 'vi') =>
     value
-        ? new Date(value).toLocaleDateString('vi-VN', {
-              timeZone: 'Asia/Ho_Chi_Minh',
-              day: '2-digit',
-              month: '2-digit',
-              year: 'numeric',
-          })
+        ? new Date(value).toLocaleDateString(
+              language === 'en' ? 'en-US' : 'vi-VN',
+              {
+                  timeZone: 'Asia/Ho_Chi_Minh',
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+              }
+          )
         : '—';
 
 export default function ReviewManagementPage() {
+    const { t, language, localize } = useLanguage();
     const [reviews, setReviews] = useState([]);
     const [summary, setSummary] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -55,9 +60,9 @@ export default function ReviewManagementPage() {
     const [confirmToggleReview, setConfirmToggleReview] = useState(null);
 
     const replyTemplates = [
-        'Cảm ơn quý khách đã tin tưởng và ủng hộ nhà hàng! Rất mong được đón tiếp bạn trong những lần tiếp theo ❤️',
-        'Nhà hàng rất vui vì bạn hài lòng với hương vị món ăn! Chúc bạn và gia đình có những trải nghiệm ẩm thực tuyệt vời.',
-        'Nhà hàng chân thành cảm ơn ý kiến đóng góp quý báu của bạn và sẽ nhanh chóng hoàn thiện để phục vụ tốt hơn nữa!',
+        t('adminReviews.quickReply1'),
+        t('adminReviews.quickReply2'),
+        t('adminReviews.quickReply3'),
     ];
 
     const fetchAllReviews = useCallback(async () => {
@@ -82,11 +87,11 @@ export default function ReviewManagementPage() {
             }
         } catch (error) {
             console.error('Error fetching all reviews:', error);
-            toast.error('Không thể tải danh sách đánh giá');
+            toast.error(t('adminReviews.errFetchReviews'));
         } finally {
             setLoading(false);
         }
-    }, [starFilter, repliedFilter, hiddenFilter, searchTerm]);
+    }, [starFilter, repliedFilter, hiddenFilter, searchTerm, t]);
 
     useEffect(() => {
         fetchAllReviews();
@@ -104,21 +109,23 @@ export default function ReviewManagementPage() {
             });
 
             if (res.data.success) {
-                toast.success(res.data.message || 'Thao tác thành công');
+                toast.success(
+                    res.data.message || t('adminReviews.toastToggleSuccess')
+                );
                 setConfirmToggleReview(null);
                 fetchAllReviews();
             }
         } catch (error) {
             console.error('Error toggling hide review:', error);
             toast.error(
-                error.response?.data?.message || 'Không thể thực hiện thao tác'
+                error.response?.data?.message || t('adminReviews.errToggle')
             );
         }
     };
 
     const handleSendReply = async (reviewId) => {
         if (!replyComment.trim()) {
-            toast.error('Vui lòng nhập nội dung phản hồi');
+            toast.error(t('adminReviews.errEmptyReply'));
             return;
         }
 
@@ -131,9 +138,7 @@ export default function ReviewManagementPage() {
             });
 
             if (res.data.success) {
-                toast.success(
-                    'Đã gửi câu trả lời phản hồi khách hàng thành công!'
-                );
+                toast.success(t('adminReviews.toastReplySuccess'));
                 setReplyingId(null);
                 setReplyComment('');
                 fetchAllReviews();
@@ -141,7 +146,7 @@ export default function ReviewManagementPage() {
         } catch (error) {
             console.error('Error replying to review:', error);
             toast.error(
-                error.response?.data?.message || 'Lỗi khi gửi phản hồi'
+                error.response?.data?.message || t('adminReviews.errSendReply')
             );
         } finally {
             setSubmittingReply(false);
@@ -177,7 +182,9 @@ export default function ReviewManagementPage() {
 
     const copyOrderCode = (orderCode) => {
         navigator.clipboard?.writeText(orderCode);
-        toast.success(`Đã sao chép mã đơn ${orderCode}`);
+        toast.success(
+            t('adminReviews.copiedOrderCodeToast', { code: orderCode })
+        );
     };
 
     return (
@@ -190,10 +197,10 @@ export default function ReviewManagementPage() {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground truncate">
-                            Quản lý đánh giá
+                            {t('adminReviews.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            Theo dõi đánh giá thực khách, kiểm soát hiển thị và phản hồi công khai.
+                            {t('adminReviews.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -202,7 +209,7 @@ export default function ReviewManagementPage() {
                     variant="outline"
                     onClick={fetchAllReviews}
                     disabled={loading}
-                    aria-label="Làm mới danh sách đánh giá"
+                    aria-label={t('adminReviews.refreshAria')}
                     className="h-10 w-10 sm:w-auto p-0 sm:px-3.5 has-[>svg]:px-0 sm:has-[>svg]:px-3.5 text-xs sm:text-sm font-medium flex items-center gap-2 rounded-xl border-border/80 cursor-pointer justify-center shrink-0"
                 >
                     <RefreshCw
@@ -210,7 +217,9 @@ export default function ReviewManagementPage() {
                             loading ? 'animate-spin text-primary' : ''
                         }`}
                     />
-                    <span className="hidden sm:inline">Làm mới</span>
+                    <span className="hidden sm:inline">
+                        {t('adminReviews.refresh')}
+                    </span>
                 </Button>
             </Card>
 
@@ -225,7 +234,7 @@ export default function ReviewManagementPage() {
                             {totalReviews}
                         </div>
                         <div className="text-[11px] sm:text-xs font-medium sm:font-normal text-muted-foreground truncate">
-                            Tổng đánh giá
+                            {t('adminReviews.statTotal')}
                         </div>
                     </div>
                 </div>
@@ -243,7 +252,7 @@ export default function ReviewManagementPage() {
                             />
                         </div>
                         <div className="text-[11px] sm:text-xs font-medium sm:font-normal text-muted-foreground truncate">
-                            Điểm trung bình
+                            {t('adminReviews.statAvgRating')}
                         </div>
                     </div>
                 </div>
@@ -257,7 +266,7 @@ export default function ReviewManagementPage() {
                             {pendingReplies}
                         </div>
                         <div className="text-[11px] sm:text-xs font-medium sm:font-normal text-muted-foreground truncate">
-                            Chờ phản hồi
+                            {t('adminReviews.statPending')}
                         </div>
                     </div>
                 </div>
@@ -272,14 +281,14 @@ export default function ReviewManagementPage() {
                         <Input
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Tìm mã đơn, tên món, khách..."
+                            placeholder={t('adminReviews.searchPlaceholder')}
                             className="pl-10 pr-8 h-10 text-xs sm:text-sm w-full rounded-xl bg-background"
                         />
                         {searchTerm && (
                             <button
                                 type="button"
                                 onClick={() => setSearchTerm('')}
-                                aria-label="Xóa từ khóa tìm kiếm"
+                                aria-label={t('adminReviews.clearSearchAria')}
                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                             >
                                 <X size={14} />
@@ -295,17 +304,21 @@ export default function ReviewManagementPage() {
                             }
                         >
                             <SelectTrigger className="w-full xl:w-64 h-10 rounded-xl bg-background text-xs sm:text-sm">
-                                <SelectValue placeholder="Tất cả phản hồi" />
+                                <SelectValue
+                                    placeholder={t('adminReviews.allReplies')}
+                                />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="ALL">
-                                    Tất cả phản hồi
+                                    {t('adminReviews.allReplies')}
                                 </SelectItem>
                                 <SelectItem value="false">
-                                    Chờ phản hồi ({pendingReplies})
+                                    {t('adminReviews.pendingRepliesOption', {
+                                        count: pendingReplies,
+                                    })}
                                 </SelectItem>
                                 <SelectItem value="true">
-                                    Đã phản hồi
+                                    {t('adminReviews.repliedOption')}
                                 </SelectItem>
                             </SelectContent>
                         </Select>
@@ -317,17 +330,19 @@ export default function ReviewManagementPage() {
                             }
                         >
                             <SelectTrigger className="w-full xl:w-56 h-10 rounded-xl bg-background text-xs sm:text-sm">
-                                <SelectValue placeholder="Hiển thị / Ẩn" />
+                                <SelectValue
+                                    placeholder={t('adminReviews.visibilityAll')}
+                                />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="ALL">
-                                    Hiển thị / Ẩn
+                                    {t('adminReviews.visibilityAll')}
                                 </SelectItem>
                                 <SelectItem value="false">
-                                    Đang hiển thị công khai
+                                    {t('adminReviews.visibilityPublic')}
                                 </SelectItem>
                                 <SelectItem value="true">
-                                    Đã bị ẩn (Vi phạm)
+                                    {t('adminReviews.visibilityHidden')}
                                 </SelectItem>
                             </SelectContent>
                         </Select>
@@ -340,7 +355,7 @@ export default function ReviewManagementPage() {
                             className="hidden sm:inline-flex h-10 px-3.5 has-[>svg]:px-3.5 text-xs sm:text-sm font-medium rounded-xl cursor-pointer shrink-0 w-auto"
                         >
                             <FilterX className="w-4 h-4" />
-                            Đặt lại
+                            {t('adminReviews.resetBtn')}
                         </Button>
                     </div>
                 </div>
@@ -349,7 +364,7 @@ export default function ReviewManagementPage() {
                 <div className="sm:pt-2.5 sm:border-t sm:border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-2.5">
                     <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5 min-w-0">
                         <span className="hidden sm:inline-flex text-xs font-semibold text-muted-foreground sm:mr-1 items-center gap-1 whitespace-nowrap">
-                            <Filter size={13} /> Lọc theo số sao:
+                            <Filter size={13} /> {t('adminReviews.filterByStar')}
                         </span>
                         <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap w-full sm:w-auto pb-0.5 sm:pb-0">
                             {['', '5', '4', '3', '2', '1'].map((star) => {
@@ -366,7 +381,7 @@ export default function ReviewManagementPage() {
                                         }`}
                                     >
                                         {star === '' ? (
-                                            'Tất cả'
+                                            t('adminReviews.starAll')
                                         ) : (
                                             <>
                                                 <span>{star}</span>
@@ -387,21 +402,25 @@ export default function ReviewManagementPage() {
                     </div>
 
                     <span className="hidden sm:inline text-xs text-muted-foreground whitespace-nowrap">
-                        Hiển thị{' '}
+                        {t('adminReviews.showingCount')}{' '}
                         <strong className="text-foreground">
                             {reviews.length}
                         </strong>{' '}
-                        / {totalReviews} đánh giá
+                        {t('adminReviews.ofTotalReviews', {
+                            total: totalReviews,
+                        })}
                     </span>
 
                     {hasActiveFilters && (
                         <div className="flex sm:hidden items-center justify-between gap-2 pt-2 border-t border-border/60">
                             <span className="text-xs text-muted-foreground">
-                                Hiển thị{' '}
+                                {t('adminReviews.showingCount')}{' '}
                                 <strong className="text-foreground">
                                     {reviews.length}
                                 </strong>{' '}
-                                / {totalReviews} đánh giá
+                                {t('adminReviews.ofTotalReviews', {
+                                    total: totalReviews,
+                                })}
                             </span>
                             <button
                                 type="button"
@@ -409,7 +428,7 @@ export default function ReviewManagementPage() {
                                 className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer"
                             >
                                 <FilterX className="w-3.5 h-3.5" />
-                                Đặt lại
+                                {t('adminReviews.resetBtn')}
                             </button>
                         </div>
                     )}
@@ -422,7 +441,7 @@ export default function ReviewManagementPage() {
                     <Card className="py-14 px-4 text-center text-muted-foreground rounded-xl bg-card border-border/80">
                         <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
                         <p className="text-xs sm:text-sm">
-                            Đang tải danh sách đánh giá...
+                            {t('adminReviews.loadingList')}
                         </p>
                     </Card>
                 ) : reviews.length === 0 ? (
@@ -432,13 +451,13 @@ export default function ReviewManagementPage() {
                         </div>
                         <p className="text-sm font-bold text-foreground">
                             {hasActiveFilters
-                                ? 'Không tìm thấy đánh giá nào phù hợp với bộ lọc'
-                                : 'Chưa có đánh giá nào từ khách hàng'}
+                                ? t('adminReviews.emptyFilteredTitle')
+                                : t('adminReviews.emptyTitle')}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
                             {hasActiveFilters
-                                ? 'Thử thay đổi số sao, trạng thái hoặc từ khóa tìm kiếm để xem các đánh giá khác.'
-                                : 'Khi khách hàng hoàn tất đơn hàng và gửi đánh giá, các phản hồi sẽ hiển thị tại đây.'}
+                                ? t('adminReviews.emptyFilteredDesc')
+                                : t('adminReviews.emptyDesc')}
                         </p>
                         {hasActiveFilters && (
                             <Button
@@ -447,7 +466,7 @@ export default function ReviewManagementPage() {
                                 onClick={clearFilters}
                                 className="mt-3 text-xs rounded-xl cursor-pointer mx-auto"
                             >
-                                Đặt lại bộ lọc
+                                {t('adminReviews.resetFiltersBtn')}
                             </Button>
                         )}
                     </Card>
@@ -455,6 +474,9 @@ export default function ReviewManagementPage() {
                     reviews.map((rev) => {
                         const isReplying = replyingId === rev._id;
                         const hasReply = Boolean(rev.reply?.comment);
+                        const productName =
+                            localize(rev.productId, 'name') ||
+                            rev.productId?.name;
 
                         return (
                             <Card
@@ -468,12 +490,16 @@ export default function ReviewManagementPage() {
                                             <div className="flex items-center gap-1.5 min-w-0">
                                                 <h4 className="font-bold text-[15px] text-foreground truncate">
                                                     {rev.userId?.name ||
-                                                        'Khách vãng lai'}
+                                                        t(
+                                                            'adminReviews.guestFallback'
+                                                        )}
                                                 </h4>
                                                 {rev.isHidden && (
                                                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 shrink-0">
-                                                        <EyeOff size={10} /> Đã
-                                                        ẩn
+                                                        <EyeOff size={10} />{' '}
+                                                        {t(
+                                                            'adminReviews.hiddenShort'
+                                                        )}
                                                     </span>
                                                 )}
                                             </div>
@@ -486,20 +512,32 @@ export default function ReviewManagementPage() {
                                                                 rev.orderId
                                                             )
                                                         }
-                                                        title="Nhấn để sao chép mã đơn hàng"
+                                                        title={t(
+                                                            'adminReviews.copyOrderCodeTitle'
+                                                        )}
                                                         className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer font-medium"
                                                     >
                                                         <span>
-                                                            Đơn #{rev.orderId}
+                                                            {t(
+                                                                'adminReviews.orderShort',
+                                                                {
+                                                                    code: rev.orderId,
+                                                                }
+                                                            )}
                                                         </span>
                                                     </button>
                                                 ) : (
-                                                    <span>Chưa có mã đơn</span>
+                                                    <span>
+                                                        {t(
+                                                            'adminReviews.noOrderCodeShort'
+                                                        )}
+                                                    </span>
                                                 )}
                                                 <span aria-hidden="true">·</span>
                                                 <span>
                                                     {formatReviewDate(
-                                                        rev.createdAt
+                                                        rev.createdAt,
+                                                        language
                                                     )}
                                                 </span>
                                             </div>
@@ -518,17 +556,17 @@ export default function ReviewManagementPage() {
                                         </span>
                                     </div>
 
-                                    {rev.productId?.name && (
+                                    {productName && (
                                         <div className="flex items-center gap-2 pt-0.5 min-w-0">
                                             {rev.productId?.image?.[0] && (
                                                 <img
                                                     src={rev.productId.image[0]}
-                                                    alt={rev.productId.name}
+                                                    alt={productName}
                                                     className="w-6 h-6 rounded-md object-cover border border-border/80 shrink-0"
                                                 />
                                             )}
                                             <span className="text-xs font-medium text-muted-foreground truncate">
-                                                {rev.productId.name}
+                                                {productName}
                                             </span>
                                         </div>
                                     )}
@@ -541,7 +579,7 @@ export default function ReviewManagementPage() {
                                         {rev.productId?.image?.[0] ? (
                                             <img
                                                 src={rev.productId.image[0]}
-                                                alt={rev.productId?.name}
+                                                alt={productName}
                                                 className="w-14 h-14 rounded-xl object-cover border border-border shrink-0"
                                             />
                                         ) : (
@@ -552,8 +590,10 @@ export default function ReviewManagementPage() {
                                         <div className="min-w-0 flex-1 space-y-1">
                                             <div className="flex flex-wrap items-center gap-2 min-w-0">
                                                 <h4 className="font-bold text-base text-foreground truncate max-w-full">
-                                                    {rev.productId?.name ||
-                                                        'Món ăn'}
+                                                    {productName ||
+                                                        t(
+                                                            'adminReviews.dishFallback'
+                                                        )}
                                                 </h4>
 
                                                 {/* Order ID Badge */}
@@ -564,7 +604,9 @@ export default function ReviewManagementPage() {
                                                             className="shrink-0"
                                                         />
                                                         <span className="shrink-0">
-                                                            Mã đơn:
+                                                            {t(
+                                                                'adminReviews.orderCodeLabel'
+                                                            )}
                                                         </span>
                                                         <strong className="font-mono tracking-wide truncate">
                                                             {rev.orderId}
@@ -576,8 +618,15 @@ export default function ReviewManagementPage() {
                                                                     rev.orderId
                                                                 )
                                                             }
-                                                            aria-label={`Sao chép mã đơn ${rev.orderId}`}
-                                                            title="Sao chép mã đơn hàng"
+                                                            aria-label={t(
+                                                                'adminReviews.copyOrderCodeAria',
+                                                                {
+                                                                    code: rev.orderId,
+                                                                }
+                                                            )}
+                                                            title={t(
+                                                                'adminReviews.copyOrderCodeTitle'
+                                                            )}
                                                             className="ml-0.5 p-0.5 rounded hover:bg-primary/15 text-primary transition-colors cursor-pointer shrink-0"
                                                         >
                                                             <Copy size={11} />
@@ -589,7 +638,9 @@ export default function ReviewManagementPage() {
                                                             size={12}
                                                             className="shrink-0"
                                                         />
-                                                        Mã đơn: Chưa ghi nhận
+                                                        {t(
+                                                            'adminReviews.noOrderCodeDesktop'
+                                                        )}
                                                     </span>
                                                 )}
                                             </div>
@@ -612,7 +663,10 @@ export default function ReviewManagementPage() {
                                                     )}
                                                 </div>
                                                 <span className="text-xs font-bold text-amber-500">
-                                                    ({rev.rating} sao)
+                                                    {t(
+                                                        'adminReviews.starsCount',
+                                                        { count: rev.rating }
+                                                    )}
                                                 </span>
                                             </div>
                                         </div>
@@ -621,32 +675,43 @@ export default function ReviewManagementPage() {
                                     {/* Right: Customer Info, Timestamp & Visibility Status */}
                                     <div className="text-right shrink-0 space-y-1">
                                         <div className="text-sm font-bold text-foreground">
-                                            Khách hàng:{' '}
+                                            {t('adminReviews.customerPrefix')}{' '}
                                             {rev.userId?.name ||
-                                                'Khách vãng lai'}
+                                                t('adminReviews.guestFallback')}
                                         </div>
                                         <div className="text-[11px] text-muted-foreground">
-                                            {formatTime(rev.createdAt)}
+                                            {formatTime(
+                                                rev.createdAt,
+                                                language
+                                            )}
                                         </div>
                                         <div className="flex justify-end gap-1.5 pt-0.5">
                                             {hasReply ? (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25">
-                                                    Đã phản hồi
+                                                    {t(
+                                                        'adminReviews.badgeReplied'
+                                                    )}
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-                                                    Chờ phản hồi
+                                                    {t(
+                                                        'adminReviews.badgePending'
+                                                    )}
                                                 </span>
                                             )}
                                             {rev.isHidden ? (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30">
-                                                    <EyeOff size={11} /> Đã bị
-                                                    ẩn
+                                                    <EyeOff size={11} />{' '}
+                                                    {t(
+                                                        'adminReviews.badgeHidden'
+                                                    )}
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                                                    <Eye size={11} /> Đang hiển
-                                                    thị
+                                                    <Eye size={11} />{' '}
+                                                    {t(
+                                                        'adminReviews.badgeVisible'
+                                                    )}
                                                 </span>
                                             )}
                                         </div>
@@ -668,21 +733,31 @@ export default function ReviewManagementPage() {
                                                     className="hidden sm:inline shrink-0"
                                                 />
                                                 <span className="truncate">
-                                                    Phản hồi từ Nhà hàng (
-                                                    {rev.reply.repliedBy
-                                                        ?.name || 'Quản lý'}
-                                                    )
+                                                    {t(
+                                                        'adminReviews.replyHeader',
+                                                        {
+                                                            name:
+                                                                rev.reply
+                                                                    .repliedBy
+                                                                    ?.name ||
+                                                                t(
+                                                                    'adminReviews.managerFallback'
+                                                                ),
+                                                        }
+                                                    )}
                                                 </span>
                                             </span>
                                             <span className="font-normal text-muted-foreground text-[11px] shrink-0">
                                                 <span className="sm:hidden">
                                                     {formatReviewDate(
-                                                        rev.reply.repliedAt
+                                                        rev.reply.repliedAt,
+                                                        language
                                                     )}
                                                 </span>
                                                 <span className="hidden sm:inline">
                                                     {formatTime(
-                                                        rev.reply.repliedAt
+                                                        rev.reply.repliedAt,
+                                                        language
                                                     )}
                                                 </span>
                                             </span>
@@ -709,19 +784,31 @@ export default function ReviewManagementPage() {
                                             }`}
                                             title={
                                                 rev.isHidden
-                                                    ? 'Hiển thị lại đánh giá này'
-                                                    : 'Ẩn đánh giá vi phạm / tiêu cực'
+                                                    ? t(
+                                                          'adminReviews.showTooltip'
+                                                      )
+                                                    : t(
+                                                          'adminReviews.hideTooltip'
+                                                      )
                                             }
                                         >
                                             {rev.isHidden ? (
                                                 <>
                                                     <Eye size={14} />
-                                                    <span>Hiện</span>
+                                                    <span>
+                                                        {t(
+                                                            'adminReviews.showBtn'
+                                                        )}
+                                                    </span>
                                                 </>
                                             ) : (
                                                 <>
                                                     <EyeOff size={14} />
-                                                    <span>Ẩn</span>
+                                                    <span>
+                                                        {t(
+                                                            'adminReviews.hideBtn'
+                                                        )}
+                                                    </span>
                                                 </>
                                             )}
                                         </Button>
@@ -745,8 +832,12 @@ export default function ReviewManagementPage() {
                                             <Reply size={14} />
                                             <span>
                                                 {hasReply
-                                                    ? 'Sửa phản hồi'
-                                                    : 'Phản hồi'}
+                                                    ? t(
+                                                          'adminReviews.editReplyBtn'
+                                                      )
+                                                    : t(
+                                                          'adminReviews.replyBtn'
+                                                      )}
                                             </span>
                                         </Button>
                                     </div>
@@ -754,26 +845,29 @@ export default function ReviewManagementPage() {
                                     <div className="space-y-3 pt-3 border-t border-border animate-in fade-in duration-150">
                                         <div className="flex items-center justify-between gap-2 flex-wrap">
                                             <label className="text-xs font-bold text-muted-foreground">
-                                                Nội dung phản hồi hiển thị công
-                                                khai:
+                                                {t(
+                                                    'adminReviews.publicReplyLabel'
+                                                )}
                                             </label>
                                             <span className="text-[11px] text-muted-foreground">
-                                                Nhấn mẫu bên dưới để điền nhanh
+                                                {t(
+                                                    'adminReviews.quickReplyHint'
+                                                )}
                                             </span>
                                         </div>
 
                                         <div className="flex flex-wrap gap-1.5">
-                                            {replyTemplates.map((t, idx) => (
+                                            {replyTemplates.map((tmpl, idx) => (
                                                 <button
                                                     key={idx}
                                                     type="button"
-                                                    title={t}
+                                                    title={tmpl}
                                                     onClick={() =>
-                                                        setReplyComment(t)
+                                                        setReplyComment(tmpl)
                                                     }
                                                     className="text-[11px] bg-muted/60 hover:bg-muted text-foreground px-2.5 py-1 rounded-lg border border-border/80 font-medium text-left max-w-full sm:max-w-md truncate transition-colors cursor-pointer"
                                                 >
-                                                    {t}
+                                                    {tmpl}
                                                 </button>
                                             ))}
                                         </div>
@@ -783,7 +877,9 @@ export default function ReviewManagementPage() {
                                             onChange={(e) =>
                                                 setReplyComment(e.target.value)
                                             }
-                                            placeholder="Cảm ơn bạn đã phản hồi! Nhà hàng rất vui vì bạn thích món ăn..."
+                                            placeholder={t(
+                                                'adminReviews.replyPlaceholder'
+                                            )}
                                             rows={3}
                                             className="text-xs sm:text-sm rounded-xl bg-background focus:ring-2 focus:ring-primary/20"
                                         />
@@ -798,7 +894,7 @@ export default function ReviewManagementPage() {
                                                 }}
                                                 className="text-xs h-9 px-4 font-semibold rounded-xl cursor-pointer"
                                             >
-                                                Hủy bỏ
+                                                {t('adminReviews.cancelBtn')}
                                             </Button>
                                             <Button
                                                 size="sm"
@@ -809,8 +905,12 @@ export default function ReviewManagementPage() {
                                                 className="text-xs h-9 px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-xs cursor-pointer"
                                             >
                                                 {submittingReply
-                                                    ? 'Đang lưu…'
-                                                    : 'Gửi phản hồi'}
+                                                    ? t(
+                                                          'adminReviews.savingBtn'
+                                                      )
+                                                    : t(
+                                                          'adminReviews.sendReplyBtn'
+                                                      )}
                                             </Button>
                                         </div>
                                     </div>
@@ -829,18 +929,20 @@ export default function ReviewManagementPage() {
                     confirm={executeToggleHideReview}
                     title={
                         confirmToggleReview.isHidden
-                            ? 'Hiển thị lại đánh giá'
-                            : 'Ẩn đánh giá vi phạm'
+                            ? t('adminReviews.confirmShowTitle')
+                            : t('adminReviews.confirmHideTitle')
                     }
                     message={
                         confirmToggleReview.isHidden
-                            ? 'Đánh giá này sẽ được hiển thị công khai trở lại trên trang chi tiết món ăn. Bạn có muốn tiếp tục?'
-                            : 'Đánh giá này sẽ bị ẩn khỏi trang chi tiết món ăn đối với khách hàng. Bạn có chắc chắn muốn ẩn?'
+                            ? t('adminReviews.confirmShowMsg')
+                            : t('adminReviews.confirmHideMsg')
                     }
                     confirmText={
-                        confirmToggleReview.isHidden ? 'Bỏ ẩn' : 'Ẩn đánh giá'
+                        confirmToggleReview.isHidden
+                            ? t('adminReviews.confirmShowBtn')
+                            : t('adminReviews.confirmHideBtn')
                     }
-                    cancelText="Hủy bỏ"
+                    cancelText={t('adminReviews.cancelBtn')}
                     confirmVariant={
                         confirmToggleReview.isHidden ? 'default' : 'destructive'
                     }

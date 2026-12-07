@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import Loading from '../components/Loading';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +31,20 @@ import SummaryApi from '../common/SummaryApi';
 import ThermalReceiptModal from './ThermalReceiptModal';
 import StaffAddOrderModal from './StaffAddOrderModal';
 import toast from 'react-hot-toast';
+import { useLanguage } from '@/context/LanguageContext';
+
+const LOCATION_KEY_MAP = {
+    'Tầng 1': 'adminTables.locations.floor1',
+    'Tầng 2': 'adminTables.locations.floor2',
+    'Tầng 3': 'adminTables.locations.floor3',
+    'Phòng VIP': 'adminTables.locations.vipRoom',
+    'Khu VIP': 'adminTables.locations.vipArea',
+    'Ngoài trời': 'adminTables.locations.outdoor',
+    'Sân vườn': 'adminTables.locations.garden',
+    'Ban công': 'adminTables.locations.balcony',
+    'Khu gia đình': 'adminTables.locations.familyArea',
+    'Gần cửa sổ': 'adminTables.locations.windowSeat',
+};
 
 // Kiểm tra nhận diện bàn VIP (Bàn VIP màu tím, Bàn thường màu cam)
 const isVipTable = (tableNumber = '', type = '', location = '') => {
@@ -71,28 +85,35 @@ const getMobileBadgeCode = (tableNumber = '') => {
     return clean;
 };
 
-const getMobileTableTitle = (table, isVip) => {
+const getMobileTableTitle = (table, isVip, t, language) => {
     const num = String(table.tableNumber || '').trim();
     if (isVip) {
         const vipMatch = num.match(/^V(?:IP)?[-_\s]?0*(\d+)$/i);
-        if (vipMatch) return `Phòng VIP ${vipMatch[1]}`;
+        if (vipMatch) return t('staffPos.vipRoomLabel', { number: vipMatch[1] });
     }
-    if (/^(bàn|phòng)\s/i.test(num)) return num;
-    return `Bàn ${num}`;
+    if (/^(bàn|phòng)\s/i.test(num)) {
+        if (language === 'en') {
+            return num
+                .replace(/^phòng\s+/i, 'Room ')
+                .replace(/^bàn\s+/i, 'Table ');
+        }
+        return num;
+    }
+    return t('staffPos.tableLabel', { number: num });
 };
 
-const formatOrderTime = (order) => {
+const formatOrderTime = (order, language) => {
     const raw = order?.createdAt || order?.items?.[0]?.addedAt;
     if (!raw) return '';
     const d = new Date(raw);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleTimeString('vi-VN', {
+    return d.toLocaleTimeString(language === 'en' ? 'en-GB' : 'vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
     });
 };
 
-const getCustomerDisplayName = (order, table) => {
+const getCustomerDisplayName = (order, table, t, translateLocation) => {
     const name =
         order?.customerName ||
         order?.userId?.name ||
@@ -100,7 +121,8 @@ const getCustomerDisplayName = (order, table) => {
         order?.customerContact?.name ||
         '';
     if (String(name).trim()) return String(name).trim();
-    return table?.location?.trim() || 'Khách tại bàn';
+    if (table?.location?.trim()) return translateLocation(table.location.trim());
+    return t('staffPos.walkInGuest');
 };
 
 const ITEM_STATUS_PRIORITY = { done: 0, cooking: 1, pending: 2, served: 3 };
@@ -113,6 +135,26 @@ const ActiveTableOrders = ({
     targetTable = null,
     onClearTargetTable,
 }) => {
+    const { t, language, localize } = useLanguage();
+    const translateLocation = useCallback(
+        (loc) => {
+            if (!loc || loc === 'Chưa xác định') {
+                return t('adminTables.locations.unspecified');
+            }
+            const key = LOCATION_KEY_MAP[loc];
+            return key ? t(key) : loc;
+        },
+        [t]
+    );
+    const getDishName = useCallback(
+        (item) =>
+            localize(item, 'name') ||
+            localize(item?.productId, 'name') ||
+            localize(item?.product_details, 'name') ||
+            item?.name ||
+            '',
+        [localize]
+    );
     const [selectedOrderForReceipt, setSelectedOrderForReceipt] = useState(null);
     const [openReceiptModal, setOpenReceiptModal] = useState(false);
     const [openAddModal, setOpenAddModal] = useState(false);
@@ -233,14 +275,15 @@ const ActiveTableOrders = ({
                       [
                           table.tableNumber,
                           getMobileBadgeCode(table.tableNumber),
-                          getMobileTableTitle(table, isVip),
+                          getMobileTableTitle(table, isVip, t, language),
                           table.location,
+                          translateLocation(table.location),
                           ord?.customerName,
                           ord?.customerPhone,
                           ord?.userId?.name,
                           ord?.customer?.name,
                           ord?.customerContact?.name,
-                          ...(ord?.items || []).map((it) => it.name),
+                          ...(ord?.items || []).map((it) => `${it.name || ''} ${getDishName(it)}`),
                       ]
                           .filter(Boolean)
                           .join(' ')
@@ -268,7 +311,7 @@ const ActiveTableOrders = ({
         };
 
         return [...searched].sort((a, b) => getPriority(a) - getPriority(b));
-    }, [filteredTables, orders, searchQuery, targetTable]);
+    }, [filteredTables, orders, searchQuery, targetTable, t, language, translateLocation, getDishName]);
 
     if (loading && allTables.length === 0) {
         return <Loading />;
@@ -325,7 +368,7 @@ const ActiveTableOrders = ({
             onReload && onReload();
         } catch (error) {
             console.error('Error opening thermal receipt modal:', error);
-            toast.error(error.response?.data?.message || 'Không thể tạo hóa đơn in');
+            toast.error(error.response?.data?.message || t('staffPos.toasts.createBillError'));
         } finally {
             setEndingOrderId(null);
         }
@@ -335,11 +378,11 @@ const ActiveTableOrders = ({
         const target =
             typeof table === 'string'
                 ? allTables.find(
-                      (t) => t.tableNumber?.toUpperCase().trim() === table.toUpperCase().trim()
+                      (tbl) => tbl.tableNumber?.toUpperCase().trim() === table.toUpperCase().trim()
                   ) || { tableNumber: table }
                 : table;
         if (isMaintenanceTable(target)) {
-            toast.error(`Bàn ${target.tableNumber} đang bảo trì hoặc ngừng phục vụ, không thể đặt món`);
+            toast.error(t('staffPos.toasts.tableBlocked', { table: target.tableNumber }));
             return;
         }
         setAddModalTableNumber(target.tableNumber);
@@ -353,11 +396,11 @@ const ActiveTableOrders = ({
                 ...SummaryApi.update_kitchen_item_status,
                 data: { orderId, itemId, status: 'served' }
             });
-            toast.success('Đã xác nhận bưng món cho khách');
+            toast.success(t('staffPos.toasts.servedSuccess'));
             onReload && onReload();
         } catch (error) {
             console.error(error);
-            toast.error('Lỗi khi cập nhật trạng thái phục vụ');
+            toast.error(t('staffPos.toasts.servedError'));
         }
     };
 
@@ -368,17 +411,17 @@ const ActiveTableOrders = ({
                 <div className="bg-orange-500/10 border-2 border-orange-500/40 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md animate-in fade-in slide-in-from-top-2">
                     <div className="flex items-center gap-3">
                         <span className="p-2 px-3 rounded-xl bg-orange-600 text-white font-black text-sm tracking-wide shadow-sm shrink-0">
-                            Bàn {targetTable.toUpperCase()}
+                            {t('staffPos.tableLabel', { number: targetTable.toUpperCase() })}
                         </span>
                         <div>
                             <p className="text-sm font-bold text-foreground flex items-center gap-2">
-                                <span>🍽️ Món ăn đã hoàn tất cần phục vụ cho Bàn {targetTable.toUpperCase()}</span>
+                                <span>🍽️ {t('staffPos.bannerReadyTitle', { table: targetTable.toUpperCase() })}</span>
                                 <Badge className="bg-green-600 hover:bg-green-600 text-white text-[10px] font-bold">
-                                    Theo thông báo
+                                    {t('staffPos.bannerFromNotification')}
                                 </Badge>
                             </p>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                                Nhân viên kiểm tra món ăn bên dưới, bưng ra bàn cho khách và nhấn nút <strong>"Bưng món"</strong> để cập nhật.
+                                {t('staffPos.bannerReadyDescBefore')}<strong>{t('staffPos.bannerServeQuote')}</strong>{t('staffPos.bannerReadyDescAfter')}
                             </p>
                         </div>
                     </div>
@@ -393,7 +436,7 @@ const ActiveTableOrders = ({
                         }}
                         className="text-xs font-bold h-9 px-3.5 rounded-xl border-border hover:bg-muted cursor-pointer shrink-0"
                     >
-                        ✕ Xem tất cả các bàn
+                        ✕ {t('staffPos.viewAllTables')}
                     </Button>
                 </div>
             )}
@@ -407,15 +450,15 @@ const ActiveTableOrders = ({
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Tìm số bàn, tên khách..."
-                            aria-label="Tìm số bàn, tên khách"
+                            placeholder={t('staffPos.searchPlaceholder')}
+                            aria-label={t('staffPos.searchAria')}
                             className="h-10 w-full pl-9 pr-8 text-xs sm:text-sm bg-card border-border/80 rounded-xl shadow-xs"
                         />
                         {searchQuery && (
                             <button
                                 type="button"
                                 onClick={() => setSearchQuery('')}
-                                aria-label="Xóa từ khóa tìm kiếm"
+                                aria-label={t('staffPos.clearSearchAria')}
                                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                             >
                                 <X className="w-3.5 h-3.5" />
@@ -431,30 +474,30 @@ const ActiveTableOrders = ({
                         }}
                     >
                         <SelectTrigger
-                            aria-label="Lọc theo trạng thái đơn bàn"
+                            aria-label={t('staffPos.filterAria')}
                             className="w-[115px] sm:w-44 h-10 text-xs sm:text-sm font-medium bg-card border-border/80 rounded-xl shadow-xs shrink-0"
                         >
-                            <SelectValue placeholder="Tất cả" />
+                            <SelectValue placeholder={t('staffPos.filters.all')} />
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="ALL" className="text-xs sm:text-sm">
-                                Tất cả
+                                {t('staffPos.filters.all')}
                             </SelectItem>
                             <SelectItem value="READY" className="text-xs sm:text-sm">
-                                Món xong
+                                {t('staffPos.filters.ready')}
                             </SelectItem>
                             <SelectItem value="COOKING" className="text-xs sm:text-sm">
-                                Đang nấu
+                                {t('staffPos.filters.cooking')}
                             </SelectItem>
                             <SelectItem value="IN_USE" className="text-xs sm:text-sm">
-                                Đang phục vụ
+                                {t('staffPos.filters.inUse')}
                             </SelectItem>
                             <SelectItem value="AVAILABLE" className="text-xs sm:text-sm">
-                                Bàn trống
+                                {t('staffPos.filters.available')}
                             </SelectItem>
                             {maintenanceTablesCount > 0 && (
                                 <SelectItem value="MAINTENANCE" className="text-xs sm:text-sm">
-                                    Bảo trì
+                                    {t('staffPos.filters.maintenance')}
                                 </SelectItem>
                             )}
                         </SelectContent>
@@ -466,21 +509,21 @@ const ActiveTableOrders = ({
                         <Utensils className="mx-auto h-9 w-9 text-muted-foreground/30 mb-2" />
                         <p className="text-sm font-bold text-foreground">
                             {searchQuery
-                                ? 'Không tìm thấy bàn hoặc khách hàng phù hợp'
+                                ? t('staffPos.empty.searchNoMatch')
                                 : filterTab === 'READY'
-                                ? 'Chưa có bàn nào có món nấu xong'
+                                ? t('staffPos.empty.noReady')
                                 : filterTab === 'COOKING'
-                                ? 'Hiện không có bàn nào đang chờ nấu'
+                                ? t('staffPos.empty.noCooking')
                                 : filterTab === 'IN_USE'
-                                ? 'Hiện tại không có bàn nào đang phục vụ'
+                                ? t('staffPos.empty.noInUse')
                                 : filterTab === 'AVAILABLE'
-                                ? 'Hiện tại tất cả các bàn đều đang có khách'
-                                : 'Chưa có dữ liệu bàn ăn trong hệ thống'}
+                                ? t('staffPos.empty.allOccupied')
+                                : t('staffPos.empty.noTables')}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">
                             {searchQuery || filterTab !== 'ALL'
-                                ? 'Thử xóa từ khóa hoặc chuyển bộ lọc sang Tất cả.'
-                                : 'Vui lòng kiểm tra lại cấu hình sơ đồ bàn.'}
+                                ? t('staffPos.empty.tryResetHint')
+                                : t('staffPos.empty.checkConfigHint')}
                         </p>
                         {(searchQuery || filterTab !== 'ALL' || targetTable) && (
                             <Button
@@ -494,7 +537,7 @@ const ActiveTableOrders = ({
                                 }}
                                 className="mt-3 h-9 px-3.5 text-xs font-semibold rounded-xl cursor-pointer"
                             >
-                                Xem tất cả các bàn
+                                {t('staffPos.viewAllTables')}
                             </Button>
                         )}
                     </div>
@@ -516,7 +559,10 @@ const ActiveTableOrders = ({
                                     : badgeCode.length <= 5
                                     ? 'text-xs'
                                     : 'text-[11px]';
-                            const displayName = getMobileTableTitle(table, isVip);
+                            const displayName = getMobileTableTitle(table, isVip, t, language);
+                            const locationDisplay = translateLocation(
+                                table.location || (isVip ? 'Phòng VIP' : 'Tầng 1')
+                            );
 
                             if (!hasOrder) {
                                 return (
@@ -538,8 +584,8 @@ const ActiveTableOrders = ({
                                                     {displayName}
                                                 </div>
                                                 <p className="text-xs text-muted-foreground truncate mt-0.5 leading-snug">
-                                                    {table.capacity || 4} chỗ ·{' '}
-                                                    {table.location || (isVip ? 'Phòng VIP' : 'Tầng 1')}
+                                                    {t('staffPos.seatsCount', { count: table.capacity || 4 })} ·{' '}
+                                                    {locationDisplay}
                                                 </p>
                                             </div>
                                         </div>
@@ -547,7 +593,7 @@ const ActiveTableOrders = ({
                                         {isMaintenance ? (
                                             <span className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-muted text-muted-foreground border border-border whitespace-nowrap">
                                                 <Wrench className="w-3 h-3 shrink-0" />
-                                                Bảo trì
+                                                {t('staffPos.status.maintenance')}
                                             </span>
                                         ) : (
                                             <Button
@@ -558,7 +604,7 @@ const ActiveTableOrders = ({
                                                 className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold border-primary/35 text-primary hover:bg-primary/10 shrink-0 gap-1.5 cursor-pointer"
                                             >
                                                 <Plus className="w-3.5 h-3.5 shrink-0" />
-                                                <span>Đặt món</span>
+                                                <span>{t('staffPos.orderFood')}</span>
                                             </Button>
                                         )}
                                     </div>
@@ -577,8 +623,8 @@ const ActiveTableOrders = ({
                                 activeOrder.paymentRequest?.requested
                             );
                             const isExpanded = Boolean(expandedTables[tableKey]);
-                            const orderTime = formatOrderTime(activeOrder);
-                            const customerLabel = getCustomerDisplayName(activeOrder, table);
+                            const orderTime = formatOrderTime(activeOrder, language);
+                            const customerLabel = getCustomerDisplayName(activeOrder, table, t, translateLocation);
 
                             const activeKitchenItems = items
                                 .filter((i) => (i.status || 'pending') !== 'served')
@@ -603,24 +649,24 @@ const ActiveTableOrders = ({
 
                             const statusPill = isCustomerRequestedPayment
                                 ? {
-                                      label: 'Yêu cầu TT',
+                                      label: t('staffPos.status.paymentRequestedShort'),
                                       className:
                                           'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 animate-pulse',
                                   }
                                 : readyDishesCount > 0
                                 ? {
-                                      label: `${readyDishesCount} món xong`,
+                                      label: t('staffPos.status.readyDishesPill', { count: readyDishesCount }),
                                       className:
                                           'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
                                   }
                                 : isWaitingPayment
                                 ? {
-                                      label: 'Chờ thanh toán',
+                                      label: t('staffPos.status.waitingPayment'),
                                       className:
                                           'bg-primary/15 text-primary border-primary/30',
                                   }
                                 : {
-                                      label: 'Đang phục vụ',
+                                      label: t('staffPos.status.serving'),
                                       className:
                                           'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
                                   };
@@ -664,7 +710,7 @@ const ActiveTableOrders = ({
                                                         ·
                                                     </span>
                                                     <span className="font-bold text-[15px] text-foreground shrink-0 whitespace-nowrap">
-                                                        {itemsCount} món
+                                                        {t('staffPos.itemsCount', { count: itemsCount })}
                                                     </span>
                                                     <ChevronDown
                                                         className={`w-3.5 h-3.5 text-muted-foreground/70 shrink-0 transition-transform ${
@@ -690,15 +736,15 @@ const ActiveTableOrders = ({
                                     {isCustomerRequestedPayment && (
                                         <div className="mt-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
                                             <span className="truncate">
-                                                Khách yêu cầu thanh toán
+                                                {t('staffPos.paymentRequestStrip')}
                                                 {activeOrder.paymentRequest?.preference === 'cash'
-                                                    ? ' (Tiền mặt)'
+                                                    ? t('staffPos.paymentPrefCash')
                                                     : activeOrder.paymentRequest?.preference ===
                                                       'qr'
-                                                    ? ' (VietQR)'
+                                                    ? t('staffPos.paymentPrefQr')
                                                     : ''}
                                             </span>
-                                            <span className="shrink-0 font-bold">Mang bill</span>
+                                            <span className="shrink-0 font-bold">{t('staffPos.bringBillShort')}</span>
                                         </div>
                                     )}
 
@@ -721,7 +767,7 @@ const ActiveTableOrders = ({
                                                                 {item.quantity}x
                                                             </span>{' '}
                                                             <span className="font-medium">
-                                                                {item.name}
+                                                                {getDishName(item)}
                                                             </span>
                                                         </span>
                                                         <span
@@ -734,17 +780,17 @@ const ActiveTableOrders = ({
                                                             }`}
                                                         >
                                                             {itemStatus === 'done'
-                                                                ? 'Sẵn sàng'
+                                                                ? t('staffPos.dishStatus.doneShort')
                                                                 : itemStatus === 'cooking'
-                                                                ? 'Đang nấu'
-                                                                : 'Chờ nấu'}
+                                                                ? t('staffPos.dishStatus.cookingShort')
+                                                                : t('staffPos.dishStatus.pendingShort')}
                                                         </span>
                                                     </span>
                                                 );
                                             })}
                                             {extraPreviewCount > 0 && (
                                                 <span className="block pt-0.5 text-[11px] font-medium text-primary">
-                                                    +{extraPreviewCount} món khác · Chạm để xem chi tiết
+                                                    {t('staffPos.moreDishesTap', { count: extraPreviewCount })}
                                                 </span>
                                             )}
                                         </button>
@@ -755,7 +801,7 @@ const ActiveTableOrders = ({
                                         <div className="mt-2.5 bg-primary/5 rounded-xl p-3 space-y-2.5">
                                             <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/60">
                                                 <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                                                    Chi tiết món ({itemsCount})
+                                                    {t('staffPos.dishDetailsCount', { count: itemsCount })}
                                                 </span>
                                                 <Button
                                                     type="button"
@@ -767,7 +813,7 @@ const ActiveTableOrders = ({
                                                 >
                                                     <Plus className="w-3 h-3 shrink-0" />
                                                     <span>
-                                                        {isMaintenance ? 'Bảo trì' : 'Thêm món'}
+                                                        {isMaintenance ? t('staffPos.status.maintenance') : t('staffPos.addDish')}
                                                     </span>
                                                 </Button>
                                             </div>
@@ -786,11 +832,11 @@ const ActiveTableOrders = ({
                                                                         {item.quantity}x
                                                                     </span>{' '}
                                                                     <span className="font-semibold">
-                                                                        {item.name}
+                                                                        {getDishName(item)}
                                                                     </span>
                                                                     {item.notes && (
                                                                         <p className="text-[11px] text-amber-700 dark:text-amber-400 italic mt-0.5">
-                                                                            Ghi chú: {item.notes}
+                                                                            {t('staffPos.notePrefix', { note: item.notes })}
                                                                         </p>
                                                                     )}
                                                                 </div>
@@ -817,12 +863,12 @@ const ActiveTableOrders = ({
                                                                     }`}
                                                                 >
                                                                     {itemStatus === 'done'
-                                                                        ? 'Sẵn sàng'
+                                                                        ? t('staffPos.dishStatus.doneShort')
                                                                         : itemStatus === 'cooking'
-                                                                        ? 'Đang nấu'
+                                                                        ? t('staffPos.dishStatus.cookingShort')
                                                                         : itemStatus === 'pending'
-                                                                        ? 'Chờ nấu'
-                                                                        : 'Đã phục vụ'}
+                                                                        ? t('staffPos.dishStatus.pendingShort')
+                                                                        : t('staffPos.dishStatus.servedShort')}
                                                                 </span>
 
                                                                 {itemStatus === 'done' && (
@@ -837,7 +883,7 @@ const ActiveTableOrders = ({
                                                                         className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer"
                                                                     >
                                                                         <Check className="w-3 h-3 shrink-0" />
-                                                                        Bưng món
+                                                                        {t('staffPos.serveDish')}
                                                                     </button>
                                                                 )}
                                                             </div>
@@ -850,7 +896,7 @@ const ActiveTableOrders = ({
                                                 <div className="border-t border-border/60 pt-2 space-y-0.5 text-[11px] text-muted-foreground">
                                                     {voucherDisc > 0 && (
                                                         <div className="flex items-center justify-between">
-                                                            <span>Voucher giảm giá</span>
+                                                            <span>{t('staffPos.voucherDiscount')}</span>
                                                             <span className="font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
                                                                 -{voucherDisc.toLocaleString('vi-VN')}đ
                                                             </span>
@@ -858,7 +904,7 @@ const ActiveTableOrders = ({
                                                     )}
                                                     {depositDisc > 0 && (
                                                         <div className="flex items-center justify-between">
-                                                            <span>Trừ cọc đặt bàn</span>
+                                                            <span>{t('staffPos.depositDeduction')}</span>
                                                             <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                                                                 -{depositDisc.toLocaleString('vi-VN')}đ
                                                             </span>
@@ -873,7 +919,7 @@ const ActiveTableOrders = ({
                                     <div className="border-t border-border/60 pt-2.5 mt-2.5 flex items-center justify-between gap-2">
                                         <div className="min-w-0">
                                             <div className="text-[11px] text-muted-foreground leading-tight">
-                                                Tạm tính
+                                                {t('staffPos.provisionalTotal')}
                                             </div>
                                             <div className="text-base font-extrabold text-primary tabular-nums leading-tight mt-0.5 truncate">
                                                 {netPayable.toLocaleString('vi-VN')}đ
@@ -890,7 +936,7 @@ const ActiveTableOrders = ({
                                                 className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold gap-1.5 bg-card cursor-pointer"
                                             >
                                                 <Printer className="w-3.5 h-3.5 shrink-0" />
-                                                <span>In bill</span>
+                                                <span>{t('staffPos.printBill')}</span>
                                             </Button>
 
                                             <Button
@@ -906,7 +952,7 @@ const ActiveTableOrders = ({
                                             >
                                                 <QrCode className="w-3.5 h-3.5 shrink-0" />
                                                 <span>
-                                                    {isEndingBusy ? 'Đang mở…' : 'Thu tiền'}
+                                                    {isEndingBusy ? t('staffPos.openingBill') : t('staffPos.collectPayment')}
                                                 </span>
                                             </Button>
                                         </div>
@@ -935,7 +981,7 @@ const ActiveTableOrders = ({
                         }`}
                     >
                         <LayoutGrid className="w-4 h-4 shrink-0" />
-                        <span>Tất cả ({totalTablesCount})</span>
+                        <span>{t('staffPos.filters.allCount', { count: totalTablesCount })}</span>
                     </button>
 
                     {/* Tab 2: Bàn đang sử dụng */}
@@ -952,7 +998,7 @@ const ActiveTableOrders = ({
                         }`}
                     >
                         <Utensils className="w-4 h-4 shrink-0" />
-                        <span>Bàn đang sử dụng ({occupiedTablesCount})</span>
+                        <span>{t('staffPos.filters.inUseCount', { count: occupiedTablesCount })}</span>
                     </button>
 
                     {/* Tab 3: Bàn trống */}
@@ -969,7 +1015,7 @@ const ActiveTableOrders = ({
                         }`}
                     >
                         <Check className="w-4 h-4 shrink-0" />
-                        <span>Bàn trống ({availableTablesCount})</span>
+                        <span>{t('staffPos.filters.availableCount', { count: availableTablesCount })}</span>
                     </button>
 
                     {maintenanceTablesCount > 0 && (
@@ -986,14 +1032,14 @@ const ActiveTableOrders = ({
                             }`}
                         >
                             <Wrench className="w-4 h-4 shrink-0 text-slate-500" />
-                            <span>Bảo trì ({maintenanceTablesCount})</span>
+                            <span>{t('staffPos.filters.maintenanceCount', { count: maintenanceTablesCount })}</span>
                         </button>
                     )}
                 </div>
 
                 <div className="text-xs sm:text-sm text-muted-foreground flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Cập nhật tự động thời gian thực
+                    {t('staffPos.realtimeSync')}
                 </div>
             </div>
 
@@ -1004,17 +1050,17 @@ const ActiveTableOrders = ({
                         <Utensils className="mx-auto h-10 w-10 text-muted-foreground/30 mb-2" />
                         <p className="text-sm font-bold text-foreground">
                             {filterTab === 'IN_USE'
-                                ? 'Hiện tại không có bàn nào đang sử dụng'
+                                ? t('staffPos.empty.noInUseDesktop')
                                 : filterTab === 'AVAILABLE'
-                                ? 'Hiện tại toàn bộ các bàn đều đang có khách sử dụng'
-                                : 'Chưa có dữ liệu bàn ăn trong hệ thống'}
+                                ? t('staffPos.empty.allOccupiedDesktop')
+                                : t('staffPos.empty.noTables')}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
                             {filterTab === 'IN_USE'
-                                ? 'Tất cả các bàn đều đang trống và sẵn sàng đón khách vào ngồi.'
+                                ? t('staffPos.empty.allAvailableHint')
                                 : filterTab === 'AVAILABLE'
-                                ? 'Nhà hàng đã kín bàn. Khi khách thanh toán, bàn sẽ tự động trống.'
-                                : 'Vui lòng kiểm tra lại cấu hình sơ đồ bàn.'}
+                                ? t('staffPos.empty.fullHouseHint')
+                                : t('staffPos.empty.checkConfigHint')}
                         </p>
                         <Button
                             size="sm"
@@ -1025,7 +1071,7 @@ const ActiveTableOrders = ({
                             }}
                             className="mt-3 text-xs h-8 font-semibold cursor-pointer"
                         >
-                            Xem tất cả các bàn
+                            {t('staffPos.viewAllTables')}
                         </Button>
                     </div>
                 ) : (
@@ -1046,6 +1092,9 @@ const ActiveTableOrders = ({
                         // Đơn chỉ chuyển sang "Chờ thanh toán" khi đã bấm in bill / ending VÀ toàn bộ món đã được bưng phục vụ
                         const isWaitingPayment = activeOrder?.status === 'ending' && allDishesServed;
                         const isCustomerRequestedPayment = Boolean(activeOrder?.paymentRequest?.requested);
+                        const desktopLocationDisplay = translateLocation(
+                            table.location || (isVip ? 'Phòng VIP' : 'Tầng 1')
+                        );
 
                         return (
                             <div
@@ -1083,16 +1132,16 @@ const ActiveTableOrders = ({
                                                         className="text-amber-300 drop-shadow-xs"
                                                     />
                                                 )}
-                                                Bàn {table.tableNumber}
+                                                {t('staffPos.tableLabel', { number: table.tableNumber })}
                                             </h3>
                                             {isTarget && (
                                                 <Badge className="bg-white text-orange-600 font-extrabold text-[10px] animate-pulse shadow-sm">
-                                                    CẦN PHỤC VỤ
+                                                    {t('staffPos.status.needServiceBadge')}
                                                 </Badge>
                                             )}
                                             {isCustomerRequestedPayment ? (
                                                 <Badge className="bg-rose-500 text-white font-extrabold text-[10px] animate-pulse shadow-md border-0">
-                                                    🔔 YÊU CẦU THANH TOÁN
+                                                    🔔 {t('staffPos.status.paymentRequestedBadge')}
                                                 </Badge>
                                             ) : hasOrder ? (
                                                 <Badge
@@ -1100,8 +1149,8 @@ const ActiveTableOrders = ({
                                                     className="text-[11px] font-bold border-0 bg-white/20 text-white"
                                                 >
                                                     {isWaitingPayment
-                                                        ? 'Chờ thanh toán'
-                                                        : 'Đang dùng bữa'}
+                                                        ? t('staffPos.status.waitingPayment')
+                                                        : t('staffPos.status.dining')}
                                                 </Badge>
                                             ) : isMaintenance ? (
                                                 <Badge
@@ -1109,25 +1158,25 @@ const ActiveTableOrders = ({
                                                     className="text-[11px] font-bold border-0 bg-amber-500/90 text-white shadow-xs inline-flex items-center gap-1"
                                                 >
                                                     <Wrench size={11} />
-                                                    Đang bảo trì
+                                                    {t('staffPos.status.underMaintenance')}
                                                 </Badge>
                                             ) : (
                                                 <Badge
                                                     variant="secondary"
                                                     className="text-[11px] font-bold border-0 bg-emerald-500 text-white shadow-xs"
                                                 >
-                                                    ✓ Bàn trống
+                                                    ✓ {t('staffPos.status.availableBadge')}
                                                 </Badge>
                                             )}
                                         </div>
 
                                         {hasOrder ? (
                                             <span className="text-xs bg-black/25 backdrop-blur-sm text-white px-2.5 py-0.5 rounded-full font-bold">
-                                                {activeOrder.items?.length || 0} món
+                                                {t('staffPos.itemsCount', { count: activeOrder.items?.length || 0 })}
                                             </span>
                                         ) : (
                                             <span className="text-[11px] bg-black/20 backdrop-blur-sm text-white/90 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
-                                                <Users size={12} /> {table.capacity || 4} chỗ
+                                                <Users size={12} /> {t('staffPos.seatsCount', { count: table.capacity || 4 })}
                                             </span>
                                         )}
                                     </div>
@@ -1139,15 +1188,15 @@ const ActiveTableOrders = ({
                                             {isCustomerRequestedPayment && (
                                                 <div className="bg-rose-500/15 text-rose-700 dark:text-rose-300 px-4 py-2 text-xs font-bold flex items-center justify-between border-b border-rose-500/30 animate-pulse">
                                                     <span className="flex items-center gap-1.5">
-                                                        🔔 Khách yêu cầu thanh toán
+                                                        🔔 {t('staffPos.paymentRequestStrip')}
                                                         {activeOrder?.paymentRequest?.preference === 'cash'
-                                                            ? ' (Tiền mặt)'
+                                                            ? t('staffPos.paymentPrefCash')
                                                             : activeOrder?.paymentRequest?.preference === 'qr'
-                                                            ? ' (Mã QR VietQR)'
+                                                            ? t('staffPos.paymentPrefQrFull')
                                                             : ''}
                                                     </span>
                                                     <span className="text-[10px] font-bold bg-rose-600 text-white px-2 py-0.5 rounded-full shadow-xs">
-                                                        Mang bill tới bàn
+                                                        {t('staffPos.bringBillDesktop')}
                                                     </span>
                                                 </div>
                                             )}
@@ -1160,7 +1209,7 @@ const ActiveTableOrders = ({
                                                             size={14}
                                                             className="text-green-600 shrink-0"
                                                         />
-                                                        Có {readyDishesCount} món đã xong, vui lòng bưng ra bàn!
+                                                        {t('staffPos.readyDishesBanner', { count: readyDishesCount })}
                                                     </span>
                                                 </div>
                                             )}
@@ -1178,7 +1227,7 @@ const ActiveTableOrders = ({
                                                                 <div className="flex-1 min-w-0">
                                                                     <div className="flex items-center gap-1.5 flex-wrap">
                                                                         <span className="font-bold text-sm text-foreground truncate">
-                                                                            {item.name}
+                                                                            {getDishName(item)}
                                                                         </span>
                                                                         <span
                                                                             className={`font-extrabold text-xs px-1 rounded ${
@@ -1193,7 +1242,7 @@ const ActiveTableOrders = ({
 
                                                                     {item.notes && (
                                                                         <div className="text-[11px] text-amber-600 dark:text-amber-400 italic mt-0.5">
-                                                                            Ghi chú: {item.notes}
+                                                                            {t('staffPos.notePrefix', { note: item.notes })}
                                                                         </div>
                                                                     )}
 
@@ -1210,13 +1259,13 @@ const ActiveTableOrders = ({
                                                                             }`}
                                                                         >
                                                                             {itemStatus === 'pending' &&
-                                                                                '⏳ Chờ chế biến'}
+                                                                                `⏳ ${t('staffPos.dishStatus.pendingFull')}`}
                                                                             {itemStatus === 'cooking' &&
-                                                                                '🔥 Đang nấu'}
+                                                                                `🔥 ${t('staffPos.dishStatus.cookingFull')}`}
                                                                             {itemStatus === 'done' &&
-                                                                                '✅ Bếp đã nấu xong'}
+                                                                                `✅ ${t('staffPos.dishStatus.doneFull')}`}
                                                                             {itemStatus === 'served' &&
-                                                                                '🍽️ Đã phục vụ'}
+                                                                                `🍽️ ${t('staffPos.dishStatus.servedFull')}`}
                                                                         </span>
 
                                                                         {itemStatus === 'done' && (
@@ -1229,9 +1278,9 @@ const ActiveTableOrders = ({
                                                                                     )
                                                                                 }
                                                                                 className="text-[11px] text-green-600 hover:text-green-700 font-bold flex items-center gap-1 bg-green-500/10 px-2 py-0.5 rounded-full border border-green-500/30 transition-colors cursor-pointer"
-                                                                                title="Xác nhận đã bưng món tới bàn"
+                                                                                title={t('staffPos.serveDishTitle')}
                                                                             >
-                                                                                <Check size={12} /> Bưng món
+                                                                                <Check size={12} /> {t('staffPos.serveDish')}
                                                                             </button>
                                                                         )}
                                                                     </div>
@@ -1262,12 +1311,11 @@ const ActiveTableOrders = ({
                                                 <Utensils size={28} />
                                             </div>
                                             <p className="text-xs font-semibold text-foreground">
-                                                Bàn trống sẵn sàng đón khách
+                                                {t('staffPos.availableReadyText')}
                                             </p>
                                             <p className="text-[11px] text-muted-foreground mt-0.5">
-                                                {table.capacity || 4} chỗ ngồi •{' '}
-                                                {table.location ||
-                                                    (isVip ? 'Phòng VIP' : 'Tầng 1')}
+                                                {t('staffPos.seatsFull', { count: table.capacity || 4 })} •{' '}
+                                                {desktopLocationDisplay}
                                             </p>
                                         </div>
                                     )}
@@ -1279,7 +1327,7 @@ const ActiveTableOrders = ({
                                         <>
                                             <div className="bg-muted/30 px-4 py-2.5 border-t border-border flex justify-between items-center">
                                                 <span className="font-semibold text-xs text-muted-foreground">
-                                                    Tổng tiền bàn:
+                                                    {t('staffPos.tableTotal')}
                                                 </span>
                                                 <span
                                                     className={`font-black text-lg ${
@@ -1316,7 +1364,7 @@ const ActiveTableOrders = ({
                                                                 : 'text-orange-600'
                                                         }`}
                                                     />{' '}
-                                                    {isMaintenance ? 'Đang bảo trì' : 'Thêm món'}
+                                                    {isMaintenance ? t('staffPos.status.underMaintenance') : t('staffPos.addDish')}
                                                 </Button>
 
                                                 <Button
@@ -1333,10 +1381,10 @@ const ActiveTableOrders = ({
                                                 >
                                                     <Printer size={14} />
                                                     {isEndingBusy
-                                                        ? 'Đang tải bill…'
+                                                        ? t('staffPos.loadingBill')
                                                         : isCustomerRequestedPayment
-                                                        ? 'In Bill & Thu Tiền'
-                                                        : 'In Bill'}
+                                                        ? t('staffPos.printAndCollect')
+                                                        : t('staffPos.printBillTitle')}
                                                 </Button>
                                             </div>
                                         </>
@@ -1350,7 +1398,7 @@ const ActiveTableOrders = ({
                                                 className="w-full text-xs h-9 font-semibold flex items-center justify-center gap-1.5 text-muted-foreground border-dashed cursor-not-allowed"
                                             >
                                                 <Wrench size={13} />
-                                                Bàn đang bảo trì — Không thể đặt món
+                                                {t('staffPos.maintenanceLockedBtn')}
                                             </Button>
                                         </div>
                                     ) : (
@@ -1369,7 +1417,7 @@ const ActiveTableOrders = ({
                                                 }`}
                                             >
                                                 <PlusCircle size={14} />
-                                                + Đặt món cho bàn
+                                                {t('staffPos.orderForTableBtn')}
                                             </Button>
                                         </div>
                                     )}
@@ -1388,7 +1436,7 @@ const ActiveTableOrders = ({
                     setSelectedOrderForReceipt(null);
                 }}
                 order={selectedOrderForReceipt}
-                cashierName="Nhân viên POS"
+                cashierName={t('staffPos.posStaff')}
                 onPaymentSuccess={onReload}
             />
 

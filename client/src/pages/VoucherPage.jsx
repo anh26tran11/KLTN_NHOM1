@@ -44,6 +44,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useLanguage } from '@/context/LanguageContext';
 
 const removeVietnameseTones = (str = '') => {
     return String(str)
@@ -53,18 +54,30 @@ const removeVietnameseTones = (str = '') => {
         .replace(/Đ/g, 'D');
 };
 
-const formatVoucherSummary = (voucher) => {
+const formatVoucherSummary = (voucher, t, locale) => {
     const base =
         voucher.discountType === 'percentage'
-            ? `Giảm ${voucher.discountValue}%${
+            ? `${t('adminVoucher.card.summaryPercent', {
+                  value: voucher.discountValue,
+              })}${
                   voucher.maxDiscount > 0
-                      ? ` tối đa ${Number(voucher.maxDiscount).toLocaleString('vi-VN')}đ`
+                      ? t('adminVoucher.card.summaryMaxCap', {
+                            amount: Number(voucher.maxDiscount).toLocaleString(
+                                locale
+                            ),
+                        })
                       : ''
               }`
-            : `Giảm trực tiếp ${Number(voucher.discountValue || 0).toLocaleString('vi-VN')}đ`;
+            : t('adminVoucher.card.summaryFixed', {
+                  amount: Number(voucher.discountValue || 0).toLocaleString(
+                      locale
+                  ),
+              });
     const minOrder =
         voucher.minOrderValue > 0
-            ? ` cho đơn từ ${Number(voucher.minOrderValue).toLocaleString('vi-VN')}đ`
+            ? t('adminVoucher.card.summaryMinOrder', {
+                  amount: Number(voucher.minOrderValue).toLocaleString(locale),
+              })
             : '';
     return `${base}${minOrder}`;
 };
@@ -72,6 +85,8 @@ const formatVoucherSummary = (voucher) => {
 const PAGE_SIZE = 10;
 
 const VoucherPage = () => {
+    const { t, language, localize } = useLanguage();
+    const numberLocale = language === 'en' ? 'en-US' : 'vi-VN';
     const [activeTab, setActiveTab] = useState('list'); // 'list' | 'analytics'
 
     const [openUploadVoucher, setOpenUploadVoucher] = useState(false);
@@ -226,6 +241,12 @@ const VoucherPage = () => {
                     (voucher.name || '').toLowerCase().includes(searchLower) ||
                     (voucher.description || '')
                         .toLowerCase()
+                        .includes(searchLower) ||
+                    localize(voucher, 'name')
+                        .toLowerCase()
+                        .includes(searchLower) ||
+                    localize(voucher, 'description')
+                        .toLowerCase()
                         .includes(searchLower)
             );
         }
@@ -255,7 +276,7 @@ const VoucherPage = () => {
         });
 
         return result;
-    }, [data, statusFilter, typeFilter, searchTerm, sortField, sortOrder]);
+    }, [data, statusFilter, typeFilter, searchTerm, sortField, sortOrder, localize]);
 
     // Reset page & clean stale selections when filter/data changes
     useEffect(() => {
@@ -322,7 +343,7 @@ const VoucherPage = () => {
 
     const copyVoucherCode = (code) => {
         navigator.clipboard?.writeText(code);
-        toast.success(`Đã sao chép mã ${code}`);
+        toast.success(t('adminVoucher.card.copiedToast', { code }));
     };
 
     const getTimeBadge = (startDate, endDate) => {
@@ -333,20 +354,20 @@ const VoucherPage = () => {
         if (now < start) {
             return (
                 <span className="px-2.5 py-0.5 inline-flex items-center gap-1 text-[11px] font-semibold rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25 whitespace-nowrap">
-                    <Clock size={11} /> Sắp diễn ra
+                    <Clock size={11} /> {t('adminVoucher.status.upcoming')}
                 </span>
             );
         }
         if (now > end) {
             return (
                 <span className="px-2.5 py-0.5 inline-flex items-center gap-1 text-[11px] font-semibold rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 whitespace-nowrap">
-                    <AlertCircle size={11} /> Đã hết hạn
+                    <AlertCircle size={11} /> {t('adminVoucher.status.expired')}
                 </span>
             );
         }
         return (
             <span className="px-2.5 py-0.5 inline-flex items-center gap-1 text-[11px] font-semibold rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
-                <CheckCircle2 size={11} /> Đang áp dụng
+                <CheckCircle2 size={11} /> {t('adminVoucher.status.applying')}
             </span>
         );
     };
@@ -378,7 +399,7 @@ const VoucherPage = () => {
             });
 
             if (response.data.success) {
-                successAlert('Xóa mã giảm giá thành công');
+                successAlert(t('adminVoucher.confirm.deleteSuccess'));
                 setOpenConfirmBoxDelete(false);
                 fetchVoucher();
             }
@@ -398,7 +419,9 @@ const VoucherPage = () => {
 
             if (response.data.success) {
                 successAlert(
-                    `Đã xóa thành công ${selectedVouchers.length} mã giảm giá`
+                    t('adminVoucher.bulk.deleteSuccess', {
+                        count: selectedVouchers.length,
+                    })
                 );
                 setSelectedVouchers([]);
                 fetchVoucher();
@@ -413,7 +436,9 @@ const VoucherPage = () => {
     const handleBulkStatusUpdate = async () => {
         if (selectedVouchers.length === 0) return;
 
-        const statusText = pendingStatus ? 'kích hoạt' : 'vô hiệu hóa';
+        const statusText = pendingStatus
+            ? t('adminVoucher.bulk.activateVerb')
+            : t('adminVoucher.bulk.deactivateVerb');
 
         try {
             const response = await Axios({
@@ -426,7 +451,10 @@ const VoucherPage = () => {
 
             if (response.data.success) {
                 successAlert(
-                    `Đã ${statusText} thành công ${selectedVouchers.length} mã giảm giá`
+                    t('adminVoucher.bulk.statusSuccess', {
+                        action: statusText,
+                        count: selectedVouchers.length,
+                    })
                 );
                 setSelectedVouchers([]);
                 fetchVoucher();
@@ -441,7 +469,7 @@ const VoucherPage = () => {
 
     const handleExportPDF = () => {
         if (filteredData.length === 0) {
-            toast.error('Không có dữ liệu mã giảm giá để xuất PDF');
+            toast.error(t('adminVoucher.pdf.noDataError'));
             return;
         }
 
@@ -454,48 +482,54 @@ const VoucherPage = () => {
 
             doc.setFontSize(13);
             doc.setTextColor(234, 88, 12);
-            doc.text('DANH SACH MA GIAM GIA (VOUCHER)', 14, 26);
+            doc.text(t('adminVoucher.pdf.title'), 14, 26);
 
             doc.setFontSize(9);
             doc.setTextColor(100, 116, 139);
             doc.text(
-                `Ngay xuat: ${format(new Date(), 'dd/MM/yyyy HH:mm')}  |  Tong so ma: ${filteredData.length}`,
+                t('adminVoucher.pdf.meta', {
+                    date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+                    count: filteredData.length,
+                }),
                 14,
                 32
             );
 
             const tableColumn = [
-                'STT',
-                'Ma Voucher',
-                'Ten chuong trinh',
-                'Muc giam',
-                'Don toi thieu',
-                'Bat dau',
-                'Ket thuc',
-                'Luot dung',
-                'Trang thai',
+                t('adminVoucher.pdf.colIndex'),
+                t('adminVoucher.pdf.colCode'),
+                t('adminVoucher.pdf.colName'),
+                t('adminVoucher.pdf.colDiscount'),
+                t('adminVoucher.pdf.colMinOrder'),
+                t('adminVoucher.pdf.colStart'),
+                t('adminVoucher.pdf.colEnd'),
+                t('adminVoucher.pdf.colUsage'),
+                t('adminVoucher.pdf.colStatus'),
             ];
 
+            const currencySuffix = language === 'en' ? ' VND' : 'd';
             const tableRows = filteredData.map((voucher, idx) => [
                 idx + 1,
                 voucher.code,
-                removeVietnameseTones(voucher.name),
+                removeVietnameseTones(localize(voucher, 'name')),
                 voucher.discountType === 'percentage'
                     ? `${voucher.discountValue}%${
                           voucher.maxDiscount
-                              ? ` (Max ${Number(voucher.maxDiscount).toLocaleString('vi-VN')}d)`
+                              ? ` (Max ${Number(voucher.maxDiscount).toLocaleString(numberLocale)}${currencySuffix})`
                               : ''
                       }`
-                    : `${Number(voucher.discountValue || 0).toLocaleString('vi-VN')}d`,
+                    : `${Number(voucher.discountValue || 0).toLocaleString(numberLocale)}${currencySuffix}`,
                 voucher.minOrderValue
-                    ? `${Number(voucher.minOrderValue).toLocaleString('vi-VN')}d`
-                    : 'Khong gioi han',
+                    ? `${Number(voucher.minOrderValue).toLocaleString(numberLocale)}${currencySuffix}`
+                    : t('adminVoucher.pdf.noLimit'),
                 format(new Date(voucher.startDate), 'dd/MM/yyyy'),
                 format(new Date(voucher.endDate), 'dd/MM/yyyy'),
                 voucher.usageLimit === null
-                    ? `${voucher.usageCount || 0} / Vo han`
+                    ? `${voucher.usageCount || 0} / ${t('adminVoucher.pdf.unlimited')}`
                     : `${voucher.usageCount || 0} / ${voucher.usageLimit}`,
-                voucher.isActive ? 'Dang hoat dong' : 'Da tat',
+                voucher.isActive
+                    ? t('adminVoucher.pdf.active')
+                    : t('adminVoucher.pdf.inactive'),
             ]);
 
             autoTable(doc, {
@@ -518,12 +552,12 @@ const VoucherPage = () => {
             });
 
             doc.save(
-                `danh-sach-ma-giam-gia-${format(new Date(), 'dd-MM-yyyy')}.pdf`
+                `${t('adminVoucher.pdf.filePrefix')}-${format(new Date(), 'dd-MM-yyyy')}.pdf`
             );
-            toast.success('Xuất danh sách mã giảm giá ra PDF thành công!');
+            toast.success(t('adminVoucher.pdf.successToast'));
         } catch (error) {
             console.error('Error generating PDF:', error);
-            toast.error('Đã xảy ra lỗi khi xuất file PDF');
+            toast.error(t('adminVoucher.pdf.errorToast'));
         }
     };
 
@@ -537,10 +571,10 @@ const VoucherPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground truncate">
-                            Quản lý mã giảm giá
+                            {t('adminVoucher.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            Tạo chương trình khuyến mãi, điều kiện áp dụng và theo dõi lượt dùng voucher.
+                            {t('adminVoucher.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -557,7 +591,7 @@ const VoucherPage = () => {
                                 loading ? 'animate-spin text-primary' : ''
                             }`}
                         />
-                        Làm mới
+                        {t('adminVoucher.refresh')}
                     </Button>
 
                     {activeTab === 'list' && (
@@ -568,7 +602,7 @@ const VoucherPage = () => {
                             className="hidden sm:flex h-10 px-3.5 has-[>svg]:px-3.5 items-center gap-2 rounded-xl text-xs sm:text-sm font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50"
                         >
                             <FileDown className="w-4 h-4" />
-                            Xuất PDF
+                            {t('adminVoucher.exportPdf')}
                         </Button>
                     )}
 
@@ -577,7 +611,7 @@ const VoucherPage = () => {
                         className="w-full sm:w-auto h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 sm:gap-2 sm:flex-1 lg:flex-initial shrink-0 cursor-pointer"
                     >
                         <Plus className="w-4 h-4" />
-                        <span>Thêm mã giảm giá</span>
+                        <span>{t('adminVoucher.addButton')}</span>
                     </Button>
                 </div>
             </Card>
@@ -593,7 +627,7 @@ const VoucherPage = () => {
                             {stats.total}
                         </div>
                         <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
-                            Tổng mã giảm giá
+                            {t('adminVoucher.stats.total')}
                         </div>
                     </div>
                 </div>
@@ -607,7 +641,7 @@ const VoucherPage = () => {
                             {stats.applying}
                         </div>
                         <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
-                            Đang áp dụng
+                            {t('adminVoucher.stats.applying')}
                         </div>
                     </div>
                 </div>
@@ -621,7 +655,7 @@ const VoucherPage = () => {
                             {stats.upcoming}
                         </div>
                         <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
-                            Sắp diễn ra
+                            {t('adminVoucher.stats.upcoming')}
                         </div>
                     </div>
                 </div>
@@ -635,7 +669,7 @@ const VoucherPage = () => {
                             {stats.expiredOrInactive}
                         </div>
                         <div className="text-xs font-medium sm:font-normal text-muted-foreground leading-snug sm:mt-0.5">
-                            Đã tắt / Hết hạn
+                            {t('adminVoucher.stats.expiredOrInactive')}
                         </div>
                     </div>
                 </div>
@@ -653,14 +687,14 @@ const VoucherPage = () => {
                         className="w-full sm:w-auto sm:flex-initial text-xs sm:text-sm cursor-pointer data-[state=active]:text-primary sm:data-[state=active]:text-foreground"
                     >
                         <ListFilter className="hidden sm:block w-4 h-4" />
-                        Danh sách ({stats.total})
+                        {t('adminVoucher.tabs.list', { count: stats.total })}
                     </TabsTrigger>
                     <TabsTrigger
                         value="analytics"
                         className="w-full sm:w-auto sm:flex-initial text-xs sm:text-sm cursor-pointer data-[state=active]:text-primary sm:data-[state=active]:text-foreground"
                     >
                         <BarChart3 className="hidden sm:block w-4 h-4" />
-                        Thống kê hiệu quả
+                        {t('adminVoucher.tabs.analytics')}
                     </TabsTrigger>
                 </TabsList>
             </Tabs>
@@ -678,7 +712,9 @@ const VoucherPage = () => {
                             <Search className="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                             <Input
                                 type="text"
-                                placeholder="Tìm mã voucher..."
+                                placeholder={t(
+                                    'adminVoucher.filters.searchPlaceholder'
+                                )}
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="pl-9 sm:pl-10 pr-8 h-10 text-xs sm:text-sm bg-card sm:bg-background rounded-xl border-border/80"
@@ -687,7 +723,9 @@ const VoucherPage = () => {
                                 <button
                                     type="button"
                                     onClick={() => setSearchTerm('')}
-                                    aria-label="Xóa từ khóa tìm kiếm"
+                                    aria-label={t(
+                                        'adminVoucher.filters.clearSearch'
+                                    )}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                                 >
                                     <X size={14} />
@@ -702,26 +740,30 @@ const VoucherPage = () => {
                                     onValueChange={setStatusFilter}
                                 >
                                     <SelectTrigger className="w-full h-10 text-xs sm:text-sm rounded-xl bg-card sm:bg-background border-border/80">
-                                        <SelectValue placeholder="Tất cả trạng thái" />
+                                        <SelectValue
+                                            placeholder={t(
+                                                'adminVoucher.filters.allStatus'
+                                            )}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">
-                                            Tất cả trạng thái
+                                            {t('adminVoucher.filters.allStatus')}
                                         </SelectItem>
                                         <SelectItem value="applying">
-                                            Đang áp dụng
+                                            {t('adminVoucher.filters.applying')}
                                         </SelectItem>
                                         <SelectItem value="active">
-                                            Đang hoạt động
+                                            {t('adminVoucher.filters.active')}
                                         </SelectItem>
                                         <SelectItem value="upcoming">
-                                            Sắp diễn ra
+                                            {t('adminVoucher.filters.upcoming')}
                                         </SelectItem>
                                         <SelectItem value="inactive">
-                                            Đã tắt
+                                            {t('adminVoucher.filters.inactive')}
                                         </SelectItem>
                                         <SelectItem value="expired">
-                                            Đã hết hạn
+                                            {t('adminVoucher.filters.expired')}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -733,17 +775,23 @@ const VoucherPage = () => {
                                     onValueChange={setTypeFilter}
                                 >
                                     <SelectTrigger className="w-full h-10 text-xs sm:text-sm rounded-xl bg-background">
-                                        <SelectValue placeholder="Tất cả loại giảm" />
+                                        <SelectValue
+                                            placeholder={t(
+                                                'adminVoucher.filters.allTypes'
+                                            )}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">
-                                            Tất cả loại giảm
+                                            {t('adminVoucher.filters.allTypes')}
                                         </SelectItem>
                                         <SelectItem value="percentage">
-                                            Phần trăm (%)
+                                            {t(
+                                                'adminVoucher.filters.percentage'
+                                            )}
                                         </SelectItem>
                                         <SelectItem value="fixed">
-                                            Số tiền cố định (VNĐ)
+                                            {t('adminVoucher.filters.fixed')}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -756,7 +804,7 @@ const VoucherPage = () => {
                                     onClick={resetFilters}
                                     className="hidden sm:inline-flex h-10 px-3.5 text-xs rounded-xl shrink-0 cursor-pointer"
                                 >
-                                    Đặt lại lọc
+                                    {t('adminVoucher.filters.resetShort')}
                                 </Button>
                             )}
                         </div>
@@ -769,13 +817,15 @@ const VoucherPage = () => {
                                 <span className="px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground text-xs font-bold">
                                     {selectedVouchers.length}
                                 </span>
-                                <span>mã giảm giá đang được chọn</span>
+                                <span>
+                                    {t('adminVoucher.bulk.selectedSuffix')}
+                                </span>
                                 <button
                                     type="button"
                                     onClick={() => setSelectedVouchers([])}
                                     className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 ml-1 cursor-pointer"
                                 >
-                                    Bỏ chọn
+                                    {t('adminVoucher.bulk.clearSelection')}
                                 </button>
                             </div>
 
@@ -791,7 +841,9 @@ const VoucherPage = () => {
                                     className="h-9 px-3 rounded-xl text-xs font-semibold border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 flex items-center gap-1.5 cursor-pointer"
                                 >
                                     <Power className="w-3.5 h-3.5" />
-                                    Kích hoạt ({selectedVouchers.length})
+                                    {t('adminVoucher.bulk.activate', {
+                                        count: selectedVouchers.length,
+                                    })}
                                 </Button>
                                 <Button
                                     type="button"
@@ -804,7 +856,9 @@ const VoucherPage = () => {
                                     className="h-9 px-3 rounded-xl text-xs font-semibold border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 flex items-center gap-1.5 cursor-pointer"
                                 >
                                     <PowerOff className="w-3.5 h-3.5" />
-                                    Tạm tắt ({selectedVouchers.length})
+                                    {t('adminVoucher.bulk.deactivate', {
+                                        count: selectedVouchers.length,
+                                    })}
                                 </Button>
                                 <Button
                                     type="button"
@@ -816,7 +870,9 @@ const VoucherPage = () => {
                                     className="h-9 px-3 rounded-xl text-xs font-semibold border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-1.5 cursor-pointer"
                                 >
                                     <Trash2 className="w-3.5 h-3.5" />
-                                    Xóa ({selectedVouchers.length})
+                                    {t('adminVoucher.bulk.delete', {
+                                        count: selectedVouchers.length,
+                                    })}
                                 </Button>
                             </div>
                         </div>
@@ -828,7 +884,7 @@ const VoucherPage = () => {
                             <Card className="py-12 px-4 text-center text-muted-foreground rounded-xl bg-card border-border/80">
                                 <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
                                 <p className="text-xs">
-                                    Đang tải danh sách mã giảm giá...
+                                    {t('adminVoucher.states.loading')}
                                 </p>
                             </Card>
                         ) : paginatedData.length === 0 ? (
@@ -839,13 +895,21 @@ const VoucherPage = () => {
                                     </div>
                                     <p className="font-semibold text-sm text-foreground">
                                         {hasActiveFilters
-                                            ? 'Không tìm thấy mã giảm giá phù hợp'
-                                            : 'Chưa có mã giảm giá nào'}
+                                            ? t(
+                                                  'adminVoucher.states.emptyFilteredTitle'
+                                              )
+                                            : t(
+                                                  'adminVoucher.states.emptyTitle'
+                                              )}
                                     </p>
                                     <p className="text-xs text-muted-foreground leading-relaxed">
                                         {hasActiveFilters
-                                            ? 'Hãy thử điều chỉnh từ khóa tìm kiếm hoặc đặt lại bộ lọc.'
-                                            : 'Tạo mã giảm giá đầu tiên để triển khai ưu đãi cho khách hàng.'}
+                                            ? t(
+                                                  'adminVoucher.states.emptyFilteredDescMobile'
+                                              )
+                                            : t(
+                                                  'adminVoucher.states.emptyDescMobile'
+                                              )}
                                     </p>
                                     <div className="pt-1">
                                         {hasActiveFilters ? (
@@ -856,7 +920,9 @@ const VoucherPage = () => {
                                                 onClick={resetFilters}
                                                 className="rounded-xl text-xs cursor-pointer"
                                             >
-                                                Đặt lại bộ lọc
+                                                {t(
+                                                    'adminVoucher.filters.resetFull'
+                                                )}
                                             </Button>
                                         ) : (
                                             <Button
@@ -868,7 +934,7 @@ const VoucherPage = () => {
                                                 className="rounded-xl text-xs bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 cursor-pointer"
                                             >
                                                 <Plus className="w-3.5 h-3.5" />
-                                                Tạo mã giảm giá
+                                                {t('adminVoucher.createButton')}
                                             </Button>
                                         )}
                                     </div>
@@ -909,27 +975,37 @@ const VoucherPage = () => {
 
                                 const statusPill = isRunning
                                     ? {
-                                          label: 'Đang chạy',
+                                          label: t(
+                                              'adminVoucher.status.running'
+                                          ),
                                           className:
                                               'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
                                       }
                                     : isUpcoming
                                       ? {
-                                            label: 'Sắp diễn ra',
+                                            label: t(
+                                                'adminVoucher.status.upcoming'
+                                            ),
                                             className:
                                                 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
                                         }
                                       : isExpired
                                         ? {
-                                              label: 'Hết hạn',
+                                              label: t(
+                                                  'adminVoucher.status.expiredShort'
+                                              ),
                                               className:
                                                   'bg-muted text-muted-foreground',
                                           }
                                         : {
-                                              label: 'Đã tắt',
+                                              label: t(
+                                                  'adminVoucher.status.inactive'
+                                              ),
                                               className:
                                                   'bg-muted text-muted-foreground',
                                           };
+
+                                const displayName = localize(voucher, 'name');
 
                                 return (
                                     <Card
@@ -950,7 +1026,9 @@ const VoucherPage = () => {
                                                 {voucher.isFirstTimeCustomer && (
                                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 whitespace-nowrap">
                                                         <Sparkles size={10} />
-                                                        Khách mới
+                                                        {t(
+                                                            'adminVoucher.card.newCustomer'
+                                                        )}
                                                     </span>
                                                 )}
                                             </div>
@@ -964,8 +1042,13 @@ const VoucherPage = () => {
                                                         voucher.code
                                                     )
                                                 }
-                                                aria-label={`Sao chép mã ${voucher.code}`}
-                                                title="Sao chép mã"
+                                                aria-label={t(
+                                                    'adminVoucher.card.copyAria',
+                                                    { code: voucher.code }
+                                                )}
+                                                title={t(
+                                                    'adminVoucher.card.copyTitle'
+                                                )}
                                                 className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-border/80 text-muted-foreground hover:text-foreground shrink-0 cursor-pointer"
                                             >
                                                 <Copy className="w-4 h-4" />
@@ -975,11 +1058,15 @@ const VoucherPage = () => {
                                         {/* Summary / Description */}
                                         <div className="space-y-0.5">
                                             <p className="text-[13px] font-medium text-foreground leading-snug">
-                                                {formatVoucherSummary(voucher)}
+                                                {formatVoucherSummary(
+                                                    voucher,
+                                                    t,
+                                                    numberLocale
+                                                )}
                                             </p>
-                                            {voucher.name && (
+                                            {displayName && (
                                                 <p className="text-xs text-muted-foreground line-clamp-1">
-                                                    {voucher.name}
+                                                    {displayName}
                                                 </p>
                                             )}
                                         </div>
@@ -988,20 +1075,42 @@ const VoucherPage = () => {
                                         <div className="space-y-2">
                                             <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                                                 <span>
-                                                    Đã dùng{' '}
+                                                    {t(
+                                                        'adminVoucher.card.usedPrefix'
+                                                    )}{' '}
                                                     <strong className="font-bold text-foreground">
                                                         {hasLimit
                                                             ? `${usageCount} / ${voucher.usageLimit}`
                                                             : usageCount}
                                                     </strong>{' '}
                                                     {hasLimit
-                                                        ? 'lượt'
-                                                        : 'lượt (Vô hạn)'}
+                                                        ? t(
+                                                              'adminVoucher.card.usesLimited'
+                                                          )
+                                                        : t(
+                                                              'adminVoucher.card.usesUnlimited'
+                                                          )}
                                                 </span>
                                                 <span className="whitespace-nowrap shrink-0">
                                                     {isUpcoming
-                                                        ? `Bắt đầu: ${format(start, 'dd/MM/yyyy')}`
-                                                        : `HSD: ${format(end, 'dd/MM/yyyy')}`}
+                                                        ? t(
+                                                              'adminVoucher.card.startsAt',
+                                                              {
+                                                                  date: format(
+                                                                      start,
+                                                                      'dd/MM/yyyy'
+                                                                  ),
+                                                              }
+                                                          )
+                                                        : t(
+                                                              'adminVoucher.card.expiresAt',
+                                                              {
+                                                                  date: format(
+                                                                      end,
+                                                                      'dd/MM/yyyy'
+                                                                  ),
+                                                              }
+                                                          )}
                                                 </span>
                                             </div>
                                             <div className="h-1.5 w-full rounded-full bg-primary/15 overflow-hidden">
@@ -1034,8 +1143,12 @@ const VoucherPage = () => {
                                                 >
                                                     <Power className="w-3.5 h-3.5" />
                                                     {voucher.isActive
-                                                        ? 'Tắt'
-                                                        : 'Bật'}
+                                                        ? t(
+                                                              'adminVoucher.status.turnOff'
+                                                          )
+                                                        : t(
+                                                              'adminVoucher.status.turnOn'
+                                                          )}
                                                 </Button>
                                             )}
 
@@ -1052,7 +1165,7 @@ const VoucherPage = () => {
                                                 className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold border-border/80 text-foreground cursor-pointer"
                                             >
                                                 <Edit3 className="w-3.5 h-3.5" />
-                                                Sửa
+                                                {t('adminCatalog.common.edit')}
                                             </Button>
 
                                             <Button
@@ -1068,8 +1181,13 @@ const VoucherPage = () => {
                                                         true
                                                     );
                                                 }}
-                                                aria-label={`Xóa mã giảm giá ${voucher.code}`}
-                                                title="Xóa mã giảm giá"
+                                                aria-label={t(
+                                                    'adminVoucher.card.deleteAria',
+                                                    { code: voucher.code }
+                                                )}
+                                                title={t(
+                                                    'adminVoucher.card.deleteTitle'
+                                                )}
                                                 className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 shrink-0 cursor-pointer"
                                             >
                                                 <Trash2 className="w-4 h-4" />
@@ -1090,7 +1208,9 @@ const VoucherPage = () => {
                                         <th className="w-9 px-3 py-3">
                                             <input
                                                 type="checkbox"
-                                                aria-label="Chọn tất cả voucher trên trang"
+                                                aria-label={t(
+                                                    'adminVoucher.table.selectAllAria'
+                                                )}
                                                 checked={
                                                     isAllCurrentPageSelected
                                                 }
@@ -1109,7 +1229,9 @@ const VoucherPage = () => {
                                                 }
                                                 className="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer uppercase"
                                             >
-                                                Mã & Chương trình
+                                                {t(
+                                                    'adminVoucher.table.colCodeProgram'
+                                                )}
                                                 <ArrowUpDown size={12} />
                                             </button>
                                         </th>
@@ -1121,7 +1243,9 @@ const VoucherPage = () => {
                                                 }
                                                 className="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer uppercase"
                                             >
-                                                Mức giảm & Điều kiện
+                                                {t(
+                                                    'adminVoucher.table.colDiscountCondition'
+                                                )}
                                                 <ArrowUpDown size={12} />
                                             </button>
                                         </th>
@@ -1133,18 +1257,20 @@ const VoucherPage = () => {
                                                 }
                                                 className="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer uppercase"
                                             >
-                                                Hiệu lực
+                                                {t(
+                                                    'adminVoucher.table.colValidity'
+                                                )}
                                                 <ArrowUpDown size={12} />
                                             </button>
                                         </th>
                                         <th className="px-3 py-3 whitespace-nowrap">
-                                            Lượt dùng
+                                            {t('adminVoucher.table.colUsage')}
                                         </th>
                                         <th className="px-3 py-3 whitespace-nowrap">
-                                            Trạng thái
+                                            {t('adminVoucher.table.colStatus')}
                                         </th>
                                         <th className="px-3 py-3 text-right whitespace-nowrap">
-                                            Thao tác
+                                            {t('adminVoucher.table.colActions')}
                                         </th>
                                     </tr>
                                 </thead>
@@ -1158,8 +1284,9 @@ const VoucherPage = () => {
                                             >
                                                 <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
                                                 <span>
-                                                    Đang tải danh sách mã giảm
-                                                    giá...
+                                                    {t(
+                                                        'adminVoucher.states.loading'
+                                                    )}
                                                 </span>
                                             </td>
                                         </tr>
@@ -1175,13 +1302,21 @@ const VoucherPage = () => {
                                                     </div>
                                                     <p className="font-semibold text-sm sm:text-base text-foreground">
                                                         {hasActiveFilters
-                                                            ? 'Không tìm thấy mã giảm giá phù hợp'
-                                                            : 'Chưa có mã giảm giá nào'}
+                                                            ? t(
+                                                                  'adminVoucher.states.emptyFilteredTitle'
+                                                              )
+                                                            : t(
+                                                                  'adminVoucher.states.emptyTitle'
+                                                              )}
                                                     </p>
                                                     <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
                                                         {hasActiveFilters
-                                                            ? 'Hãy thử điều chỉnh từ khóa tìm kiếm hoặc đặt lại bộ lọc để xem toàn bộ danh sách.'
-                                                            : 'Tạo mã giảm giá đầu tiên để triển khai ưu đãi thu hút khách hàng đặt món.'}
+                                                            ? t(
+                                                                  'adminVoucher.states.emptyFilteredDescDesktop'
+                                                              )
+                                                            : t(
+                                                                  'adminVoucher.states.emptyDescDesktop'
+                                                              )}
                                                     </p>
                                                     <div className="pt-1">
                                                         {hasActiveFilters ? (
@@ -1194,7 +1329,9 @@ const VoucherPage = () => {
                                                                 }
                                                                 className="rounded-xl text-xs cursor-pointer"
                                                             >
-                                                                Đặt lại bộ lọc
+                                                                {t(
+                                                                    'adminVoucher.filters.resetFull'
+                                                                )}
                                                             </Button>
                                                         ) : (
                                                             <Button
@@ -1208,7 +1345,9 @@ const VoucherPage = () => {
                                                                 className="rounded-xl text-xs bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 cursor-pointer"
                                                             >
                                                                 <Plus className="w-3.5 h-3.5" />
-                                                                Thêm mã giảm giá
+                                                                {t(
+                                                                    'adminVoucher.addButton'
+                                                                )}
                                                             </Button>
                                                         )}
                                                     </div>
@@ -1240,6 +1379,14 @@ const VoucherPage = () => {
                                                       )
                                                   )
                                                 : 0;
+                                            const displayName = localize(
+                                                voucher,
+                                                'name'
+                                            );
+                                            const displayDescription = localize(
+                                                voucher,
+                                                'description'
+                                            );
 
                                             return (
                                                 <tr
@@ -1280,8 +1427,15 @@ const VoucherPage = () => {
                                                                             voucher.code
                                                                         )
                                                                     }
-                                                                    aria-label={`Sao chép mã ${voucher.code}`}
-                                                                    title="Sao chép mã"
+                                                                    aria-label={t(
+                                                                        'adminVoucher.card.copyAria',
+                                                                        {
+                                                                            code: voucher.code,
+                                                                        }
+                                                                    )}
+                                                                    title={t(
+                                                                        'adminVoucher.card.copyTitle'
+                                                                    )}
                                                                     className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                                                                 >
                                                                     <Copy
@@ -1297,18 +1451,19 @@ const VoucherPage = () => {
                                                                                 10
                                                                             }
                                                                         />
-                                                                        Khách
-                                                                        mới
+                                                                        {t(
+                                                                            'adminVoucher.card.newCustomer'
+                                                                        )}
                                                                     </span>
                                                                 )}
                                                             </div>
                                                             <p className="font-medium text-foreground line-clamp-1">
-                                                                {voucher.name}
+                                                                {displayName}
                                                             </p>
-                                                            {voucher.description && (
+                                                            {displayDescription && (
                                                                 <p className="text-xs text-muted-foreground line-clamp-1">
                                                                     {
-                                                                        voucher.description
+                                                                        displayDescription
                                                                     }
                                                                 </p>
                                                             )}
@@ -1322,41 +1477,57 @@ const VoucherPage = () => {
                                                                 <span className="font-bold text-xs sm:text-sm text-foreground whitespace-nowrap">
                                                                     {voucher.discountType ===
                                                                     'percentage'
-                                                                        ? `Giảm ${voucher.discountValue}%`
-                                                                        : `Giảm ${Number(
-                                                                              voucher.discountValue ||
-                                                                                  0
-                                                                          ).toLocaleString(
-                                                                              'vi-VN'
-                                                                          )}đ`}
+                                                                        ? t(
+                                                                              'adminVoucher.table.discountPercent',
+                                                                              {
+                                                                                  value: voucher.discountValue,
+                                                                              }
+                                                                          )
+                                                                        : t(
+                                                                              'adminVoucher.table.discountFixed',
+                                                                              {
+                                                                                  amount: Number(
+                                                                                      voucher.discountValue ||
+                                                                                          0
+                                                                                  ).toLocaleString(
+                                                                                      numberLocale
+                                                                                  ),
+                                                                              }
+                                                                          )}
                                                                 </span>
                                                                 {voucher.discountType ===
                                                                     'percentage' &&
                                                                     voucher.maxDiscount >
                                                                         0 && (
                                                                         <span className="text-[11px] text-muted-foreground whitespace-nowrap">
-                                                                            (Tối
-                                                                            đa{' '}
-                                                                            {Number(
-                                                                                voucher.maxDiscount
-                                                                            ).toLocaleString(
-                                                                                'vi-VN'
+                                                                            {t(
+                                                                                'adminVoucher.table.maxCap',
+                                                                                {
+                                                                                    amount: Number(
+                                                                                        voucher.maxDiscount
+                                                                                    ).toLocaleString(
+                                                                                        numberLocale
+                                                                                    ),
+                                                                                }
                                                                             )}
-                                                                            đ)
                                                                         </span>
                                                                     )}
                                                             </div>
                                                             <p className="text-xs text-muted-foreground whitespace-nowrap">
-                                                                Đơn tối thiểu:{' '}
+                                                                {t(
+                                                                    'adminVoucher.table.minOrderLabel'
+                                                                )}{' '}
                                                                 <span className="font-medium text-foreground/80">
                                                                     {voucher.minOrderValue >
                                                                     0
                                                                         ? `${Number(
                                                                               voucher.minOrderValue
                                                                           ).toLocaleString(
-                                                                              'vi-VN'
-                                                                          )}đ`
-                                                                        : '0đ (Mọi đơn)'}
+                                                                              numberLocale
+                                                                          )}${language === 'en' ? '₫' : 'đ'}`
+                                                                        : t(
+                                                                              'adminVoucher.table.minOrderAny'
+                                                                          )}
                                                                 </span>
                                                             </p>
                                                         </div>
@@ -1366,7 +1537,9 @@ const VoucherPage = () => {
                                                     <td className="px-3 py-3 align-middle whitespace-nowrap">
                                                         <div className="space-y-0.5 text-xs">
                                                             <div className="text-muted-foreground">
-                                                                Từ:{' '}
+                                                                {t(
+                                                                    'adminVoucher.table.fromLabel'
+                                                                )}{' '}
                                                                 <span className="font-medium text-foreground">
                                                                     {format(
                                                                         new Date(
@@ -1377,7 +1550,9 @@ const VoucherPage = () => {
                                                                 </span>
                                                             </div>
                                                             <div className="text-muted-foreground">
-                                                                Đến:{' '}
+                                                                {t(
+                                                                    'adminVoucher.table.toLabel'
+                                                                )}{' '}
                                                                 <span className="font-medium text-foreground">
                                                                     {format(
                                                                         new Date(
@@ -1423,12 +1598,17 @@ const VoucherPage = () => {
                                                         ) : (
                                                             <div className="space-y-0.5">
                                                                 <p className="font-semibold text-foreground text-xs">
-                                                                    {usageCount}{' '}
-                                                                    lượt
+                                                                    {t(
+                                                                        'adminVoucher.table.usesCount',
+                                                                        {
+                                                                            count: usageCount,
+                                                                        }
+                                                                    )}
                                                                 </p>
                                                                 <p className="text-[11px] text-muted-foreground">
-                                                                    Không giới
-                                                                    hạn
+                                                                    {t(
+                                                                        'adminVoucher.table.unlimited'
+                                                                    )}
                                                                 </p>
                                                             </div>
                                                         )}
@@ -1449,8 +1629,12 @@ const VoucherPage = () => {
                                                                 }`}
                                                             >
                                                                 {voucher.isActive
-                                                                    ? '● Đang bật'
-                                                                    : '○ Đã tắt'}
+                                                                    ? t(
+                                                                          'adminVoucher.status.onDot'
+                                                                      )
+                                                                    : t(
+                                                                          'adminVoucher.status.offDot'
+                                                                      )}
                                                             </span>
                                                         </div>
                                                     </td>
@@ -1471,8 +1655,12 @@ const VoucherPage = () => {
                                                                 }
                                                                 title={
                                                                     voucher.isActive
-                                                                        ? 'Đang bật - Nhấn để tạm tắt'
-                                                                        : 'Đã tắt - Nhấn để kích hoạt'
+                                                                        ? t(
+                                                                              'adminVoucher.status.toggleOffTitle'
+                                                                          )
+                                                                        : t(
+                                                                              'adminVoucher.status.toggleOnTitle'
+                                                                          )
                                                                 }
                                                                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${
                                                                     voucher.isActive
@@ -1509,7 +1697,9 @@ const VoucherPage = () => {
                                                                 <Edit3
                                                                     size={13}
                                                                 />
-                                                                Sửa
+                                                                {t(
+                                                                    'adminCatalog.common.edit'
+                                                                )}
                                                             </Button>
 
                                                             <Button
@@ -1527,8 +1717,15 @@ const VoucherPage = () => {
                                                                         true
                                                                     );
                                                                 }}
-                                                                aria-label={`Xóa mã giảm giá ${voucher.code}`}
-                                                                title="Xóa mã giảm giá"
+                                                                aria-label={t(
+                                                                    'adminVoucher.card.deleteAria',
+                                                                    {
+                                                                        code: voucher.code,
+                                                                    }
+                                                                )}
+                                                                title={t(
+                                                                    'adminVoucher.card.deleteTitle'
+                                                                )}
                                                                 className="h-8 w-8 p-0 has-[>svg]:px-0 rounded-lg border-rose-500/25 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
                                                             >
                                                                 <Trash2
@@ -1550,7 +1747,7 @@ const VoucherPage = () => {
                     {!loading && filteredData.length > PAGE_SIZE && (
                         <div className="px-4 sm:px-5 py-3 bg-card rounded-xl border border-border/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
                             <span>
-                                Hiển thị{' '}
+                                {t('adminVoucher.pagination.showing')}{' '}
                                 <strong className="text-foreground">
                                     {(currentPage - 1) * PAGE_SIZE + 1}–
                                     {Math.min(
@@ -1558,11 +1755,11 @@ const VoucherPage = () => {
                                         filteredData.length
                                     )}
                                 </strong>{' '}
-                                trong tổng số{' '}
+                                {t('adminVoucher.pagination.ofTotal')}{' '}
                                 <strong className="text-foreground">
                                     {filteredData.length}
                                 </strong>{' '}
-                                mã giảm giá
+                                {t('adminVoucher.pagination.vouchers')}
                             </span>
 
                             <div className="flex items-center gap-1.5">
@@ -1579,10 +1776,13 @@ const VoucherPage = () => {
                                     className="h-8 px-2.5 has-[>svg]:px-2.5 rounded-lg text-xs cursor-pointer"
                                 >
                                     <ChevronLeft size={14} />
-                                    Trước
+                                    {t('adminVoucher.pagination.prev')}
                                 </Button>
                                 <span className="px-2.5 font-semibold text-foreground">
-                                    Trang {currentPage} / {totalPages}
+                                    {t('adminVoucher.pagination.pageOf', {
+                                        current: currentPage,
+                                        total: totalPages,
+                                    })}
                                 </span>
                                 <Button
                                     type="button"
@@ -1596,7 +1796,7 @@ const VoucherPage = () => {
                                     }
                                     className="h-8 px-2.5 has-[>svg]:px-2.5 rounded-lg text-xs cursor-pointer"
                                 >
-                                    Sau
+                                    {t('adminVoucher.pagination.next')}
                                     <ChevronRight size={14} />
                                 </Button>
                             </div>
@@ -1641,12 +1841,16 @@ const VoucherPage = () => {
                     close={() => setOpenConfirmBoxDelete(false)}
                     confirm={handleDeleteVoucher}
                     cancel={() => setOpenConfirmBoxDelete(false)}
-                    title="Xác nhận xóa mã giảm giá"
-                    message={`Bạn có chắc chắn muốn xóa mã giảm giá ${
-                        deleteVoucher.code ? `"${deleteVoucher.code}"` : 'này'
-                    } không?`}
-                    confirmText="Xóa mã"
-                    cancelText="Hủy bỏ"
+                    title={t('adminVoucher.confirm.deleteTitle')}
+                    message={
+                        deleteVoucher.code
+                            ? t('adminVoucher.confirm.deleteMessageWithCode', {
+                                  code: deleteVoucher.code,
+                              })
+                            : t('adminVoucher.confirm.deleteMessageGeneric')
+                    }
+                    confirmText={t('adminVoucher.confirm.deleteConfirm')}
+                    cancelText={t('adminVoucher.confirm.cancel')}
                     confirmVariant="destructive"
                     iconType="warning"
                 />
@@ -1659,10 +1863,12 @@ const VoucherPage = () => {
                     close={() => setOpenConfirmBulkDeleteBox(false)}
                     confirm={handleBulkDelete}
                     cancel={() => setOpenConfirmBulkDeleteBox(false)}
-                    title="Xác nhận xóa hàng loạt"
-                    message={`Bạn có chắc chắn muốn xóa ${selectedVouchers.length} mã giảm giá đã chọn không?`}
-                    confirmText="Xóa tất cả"
-                    cancelText="Hủy bỏ"
+                    title={t('adminVoucher.confirm.bulkDeleteTitle')}
+                    message={t('adminVoucher.confirm.bulkDeleteMessage', {
+                        count: selectedVouchers.length,
+                    })}
+                    confirmText={t('adminVoucher.confirm.bulkDeleteConfirm')}
+                    cancelText={t('adminVoucher.confirm.cancel')}
                     confirmVariant="destructive"
                     iconType="warning"
                 />
@@ -1675,12 +1881,15 @@ const VoucherPage = () => {
                     close={() => setOpenConfirmBulkStatusUpdateBox(false)}
                     confirm={handleBulkStatusUpdate}
                     cancel={() => setOpenConfirmBulkStatusUpdateBox(false)}
-                    title="Xác nhận thay đổi trạng thái"
-                    message={`Bạn có chắc chắn muốn ${
-                        pendingStatus ? 'kích hoạt' : 'tạm tắt'
-                    } ${selectedVouchers.length} mã giảm giá đã chọn?`}
-                    confirmText="Xác nhận"
-                    cancelText="Hủy bỏ"
+                    title={t('adminVoucher.confirm.bulkStatusTitle')}
+                    message={t('adminVoucher.confirm.bulkStatusMessage', {
+                        action: pendingStatus
+                            ? t('adminVoucher.bulk.activateVerb')
+                            : t('adminVoucher.bulk.deactivateConfirmVerb'),
+                        count: selectedVouchers.length,
+                    })}
+                    confirmText={t('adminVoucher.confirm.confirm')}
+                    cancelText={t('adminVoucher.confirm.cancel')}
                     confirmVariant="default"
                     iconType="info"
                 />

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { vi, enUS } from 'date-fns/locale';
 import {
     Search,
     FileSpreadsheet,
@@ -52,6 +52,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useLanguage } from '@/context/LanguageContext';
 
 ChartJS.register(
     CategoryScale,
@@ -66,23 +67,6 @@ ChartJS.register(
     Filler
 );
 
-const statusOptions = [
-    { value: 'ALL', label: 'Trạng thái (Tất cả)' },
-    { value: 'Đã thanh toán', label: 'Đã thanh toán' },
-    { value: 'Chờ thanh toán', label: 'Chờ thanh toán' },
-    { value: 'Đang chờ thanh toán', label: 'Đang chờ thanh toán' },
-    { value: 'Đã hủy', label: 'Đã hủy' },
-];
-
-const periodPresets = [
-    { key: 'today', label: 'Hôm nay' },
-    { key: '7days', label: '7 ngày qua' },
-    { key: '30days', label: '30 ngày qua' },
-    { key: 'thismonth', label: 'Tháng này' },
-    { key: 'all', label: 'Tất cả' },
-    { key: 'custom', label: 'Tùy chọn ngày' },
-];
-
 const toAsciiVi = (str = '') =>
     String(str)
         .normalize('NFD')
@@ -96,11 +80,11 @@ const isPaidValidOrder = (order) =>
     order?.status !== 'cancelled' &&
     order?.payment_status !== 'Đã hủy';
 
-const formatCompactVnd = (value) => {
+const formatCompactVnd = (value, millionSuffix = 'tr') => {
     const num = Number(value) || 0;
     if (num >= 1_000_000) {
         const tr = num / 1_000_000;
-        return `${Number.isInteger(tr) ? tr : tr.toFixed(1)}tr`;
+        return `${Number.isInteger(tr) ? tr : tr.toFixed(1)}${millionSuffix}`;
     }
     if (num >= 1_000) {
         return `${Math.round(num / 1_000)}k`;
@@ -108,53 +92,107 @@ const formatCompactVnd = (value) => {
     return `${num}`;
 };
 
-const dishBarChartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-        legend: { display: false },
-        tooltip: {
-            backgroundColor: 'rgba(24, 24, 27, 0.94)',
-            titleColor: '#fafafa',
-            bodyColor: '#e4e4e7',
-            borderColor: 'rgba(174, 77, 31, 0.35)',
-            borderWidth: 1,
-            padding: 10,
-            callbacks: {
-                label: (ctx) => `Doanh thu: ${DisplayPriceInVND(ctx.parsed.y)}`,
-            },
+const OrdersTab = () => {
+    const { t, language, localize } = useLanguage();
+    const dateLocale = language === 'en' ? enUS : vi;
+    const millionSuffix = t('adminReports.compactMillion');
+
+    const statusOptions = [
+        { value: 'ALL', label: t('adminReports.statusAll') },
+        { value: 'Đã thanh toán', label: t('adminReports.statusPaid') },
+        { value: 'Chờ thanh toán', label: t('adminReports.statusAwaitingPayment') },
+        { value: 'Đang chờ thanh toán', label: t('adminReports.statusPendingPayment') },
+        { value: 'Đã hủy', label: t('adminReports.statusCancelled') },
+    ];
+
+    const periodPresets = [
+        { key: 'today', label: t('adminReports.periodToday') },
+        { key: '7days', label: t('adminReports.period7Days') },
+        { key: '30days', label: t('adminReports.period30Days') },
+        { key: 'thismonth', label: t('adminReports.periodThisMonth') },
+        { key: 'all', label: t('adminReports.periodAll') },
+        { key: 'custom', label: t('adminReports.periodCustom') },
+    ];
+
+    const formatPaymentStatus = React.useCallback(
+        (raw) => {
+            if (!raw) return t('adminReports.statusUnknown');
+            switch (raw) {
+                case 'Đã thanh toán':
+                case 'paid':
+                case 'PAID':
+                    return t('adminReports.statusPaid');
+                case 'Chờ thanh toán':
+                    return t('adminReports.statusAwaitingPayment');
+                case 'Đang chờ thanh toán':
+                case 'pending':
+                    return t('adminReports.statusPendingPayment');
+                case 'Đã hủy':
+                case 'cancelled':
+                    return t('adminReports.statusCancelled');
+                default:
+                    return raw;
+            }
         },
-    },
-    scales: {
-        x: {
-            ticks: {
-                color: '#a8a29e',
-                font: { size: 10 },
-                maxRotation: 0,
-                minRotation: 0,
-                autoSkip: false,
-                callback: function (value) {
-                    const label = String(this.getLabelForValue(value) || '');
-                    return label.length > 12 ? `${label.slice(0, 11)}…` : label;
+        [t]
+    );
+
+    const dishBarChartOptions = React.useMemo(
+        () => ({
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgba(24, 24, 27, 0.94)',
+                    titleColor: '#fafafa',
+                    bodyColor: '#e4e4e7',
+                    borderColor: 'rgba(174, 77, 31, 0.35)',
+                    borderWidth: 1,
+                    padding: 10,
+                    callbacks: {
+                        label: (ctx) =>
+                            t('adminReports.tooltipRevenue', {
+                                value: DisplayPriceInVND(ctx.parsed.y),
+                            }),
+                    },
                 },
             },
-            grid: { display: false },
-        },
-        y: {
-            beginAtZero: true,
-            ticks: {
-                color: '#a8a29e',
-                font: { size: 10 },
-                callback: (v) => formatCompactVnd(v),
+            scales: {
+                x: {
+                    ticks: {
+                        color: '#a8a29e',
+                        font: { size: 10 },
+                        maxRotation: 0,
+                        minRotation: 0,
+                        autoSkip: false,
+                        callback: function (value) {
+                            const label = String(
+                                this.getLabelForValue(value) || ''
+                            );
+                            return label.length > 12
+                                ? `${label.slice(0, 11)}…`
+                                : label;
+                        },
+                    },
+                    grid: { display: false },
+                },
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        color: '#a8a29e',
+                        font: { size: 10 },
+                        callback: (v) => formatCompactVnd(v, millionSuffix),
+                    },
+                    grid: {
+                        color: 'rgba(168, 162, 158, 0.12)',
+                    },
+                },
             },
-            grid: {
-                color: 'rgba(168, 162, 158, 0.12)',
-            },
-        },
-    },
-};
+        }),
+        [t, millionSuffix]
+    );
 
-const OrdersTab = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const { allOrders: orders = [], loading } = useSelector(
@@ -188,15 +226,13 @@ const OrdersTab = () => {
                 await dispatch(fetchAllOrders(filters)).unwrap();
             } catch (error) {
                 if (error?.response?.status !== 401) {
-                    toast.error(
-                        error || 'Có lỗi xảy ra khi tải báo cáo đơn hàng'
-                    );
+                    toast.error(error || t('adminReports.errLoadOrders'));
                 }
             }
         };
 
         loadOrders();
-    }, [dispatch, canAccessReports, navigate, filters]);
+    }, [dispatch, canAccessReports, navigate, filters, t]);
 
     useEffect(() => {
         let startDate = '';
@@ -252,9 +288,7 @@ const OrdersTab = () => {
         const next = { ...filters, [field]: formatted };
         if (next.startDate && next.endDate) {
             if (new Date(next.startDate) > new Date(next.endDate)) {
-                setDateError(
-                    'Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc'
-                );
+                setDateError(t('adminReports.dateRangeError'));
                 return;
             }
         }
@@ -278,7 +312,9 @@ const OrdersTab = () => {
                     order.userId?.email,
                     order.userId?.mobile,
                     order.payment_status,
+                    formatPaymentStatus(order.payment_status),
                     order.product_details?.name,
+                    localize(order.product_details, 'name'),
                 ].filter(Boolean);
 
                 return searchFields.some((field) =>
@@ -307,7 +343,7 @@ const OrdersTab = () => {
         }
 
         return result;
-    }, [orders, filters]);
+    }, [orders, filters, formatPaymentStatus, localize]);
 
     const { totalRevenue, orderCount, totalItemsSold } = React.useMemo(() => {
         const uniqueOrderKeys = new Set();
@@ -350,35 +386,47 @@ const OrdersTab = () => {
 
     const exportToExcel = () => {
         if (filteredOrders.length === 0) {
-            toast.error('Không có dữ liệu đơn hàng để xuất Excel');
+            toast.error(t('adminReports.errNoExcelOrders'));
             return;
         }
         const data = filteredOrders.map((order, idx) => ({
-            STT: idx + 1,
-            'Mã đơn hàng': order.orderId,
-            'Ngày tạo': format(new Date(order.createdAt), 'dd/MM/yyyy HH:mm', {
-                locale: vi,
-            }),
-            'Khách hàng': order.userId?.name || 'Khách tại bàn',
-            'Món ăn': order.product_details?.name || '',
-            'Số lượng': order.quantity || 1,
-            'Tổng tiền (VNĐ)': order.totalAmt || 0,
-            'Trạng thái thanh toán': order.payment_status || 'Chưa xác định',
+            [t('adminReports.excelColNo')]: idx + 1,
+            [t('adminReports.excelColOrderId')]: order.orderId,
+            [t('adminReports.excelColCreatedAt')]: format(
+                new Date(order.createdAt),
+                'dd/MM/yyyy HH:mm',
+                { locale: dateLocale }
+            ),
+            [t('adminReports.excelColCustomer')]:
+                order.userId?.name || t('adminReports.dineInGuest'),
+            [t('adminReports.excelColDish')]:
+                localize(order.product_details, 'name') ||
+                order.product_details?.name ||
+                '',
+            [t('adminReports.excelColQty')]: order.quantity || 1,
+            [t('adminReports.excelColTotal')]: order.totalAmt || 0,
+            [t('adminReports.excelColStatus')]: formatPaymentStatus(
+                order.payment_status
+            ),
         }));
 
         const ws = XLSX.utils.json_to_sheet(data);
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'BaoCaoDonHang');
+        XLSX.utils.book_append_sheet(
+            wb,
+            ws,
+            t('adminReports.excelSheetOrders')
+        );
         XLSX.writeFile(
             wb,
-            `bao-cao-don-hang-${new Date().toISOString().split('T')[0]}.xlsx`
+            `${t('adminReports.excelFilePrefix')}-${new Date().toISOString().split('T')[0]}.xlsx`
         );
-        toast.success('Đã xuất báo cáo Excel thành công!');
+        toast.success(t('adminReports.toastExcelSuccess'));
     };
 
     const exportToPdf = () => {
         if (filteredOrders.length === 0) {
-            toast.error('Không có dữ liệu đơn hàng để xuất PDF');
+            toast.error(t('adminReports.errNoPdfOrders'));
             return;
         }
         try {
@@ -390,12 +438,16 @@ const OrdersTab = () => {
 
             doc.setFontSize(13);
             doc.setTextColor(234, 88, 12);
-            doc.text('BAO CAO DOANH THU & DON HANG', 14, 28);
+            doc.text(toAsciiVi(t('adminReports.pdfTitle')), 14, 28);
 
             doc.setFontSize(9);
             doc.setTextColor(100, 116, 139);
             doc.text(
-                `Ngay xuat: ${format(new Date(), 'dd/MM/yyyy HH:mm')}`,
+                toAsciiVi(
+                    t('adminReports.pdfExportedAt', {
+                        date: format(new Date(), 'dd/MM/yyyy HH:mm'),
+                    })
+                ),
                 14,
                 34
             );
@@ -403,9 +455,13 @@ const OrdersTab = () => {
             doc.setFontSize(10);
             doc.setTextColor(30, 41, 59);
             doc.text(
-                `Tong doanh thu: ${toAsciiVi(
-                    DisplayPriceInVND(totalRevenue)
-                )}  |  So don hang: ${orderCount}  |  Mon da ban: ${totalItemsSold}`,
+                toAsciiVi(
+                    t('adminReports.pdfSummaryLine', {
+                        revenue: toAsciiVi(DisplayPriceInVND(totalRevenue)),
+                        orders: orderCount,
+                        items: totalItemsSold,
+                    })
+                ),
                 14,
                 42
             );
@@ -416,25 +472,29 @@ const OrdersTab = () => {
                 order.createdAt
                     ? format(new Date(order.createdAt), 'dd/MM/yyyy HH:mm')
                     : '-',
-                toAsciiVi(order.userId?.name || 'Khach tai ban'),
-                toAsciiVi(order.product_details?.name || 'N/A'),
+                toAsciiVi(order.userId?.name || t('adminReports.dineInGuest')),
+                toAsciiVi(
+                    localize(order.product_details, 'name') ||
+                        order.product_details?.name ||
+                        'N/A'
+                ),
                 order.quantity || 1,
                 toAsciiVi(DisplayPriceInVND(order.totalAmt || 0)),
-                toAsciiVi(order.payment_status || 'Chua xac dinh'),
+                toAsciiVi(formatPaymentStatus(order.payment_status)),
             ]);
 
             autoTable(doc, {
                 startY: 48,
                 head: [
                     [
-                        'STT',
-                        'Ma don',
-                        'Thoi gian',
-                        'Khach hang',
-                        'Mon an',
-                        'SL',
-                        'Thanh tien',
-                        'Trang thai',
+                        t('adminReports.pdfColNo'),
+                        t('adminReports.pdfColOrderId'),
+                        t('adminReports.pdfColTime'),
+                        t('adminReports.pdfColCustomer'),
+                        t('adminReports.pdfColDish'),
+                        t('adminReports.pdfColQty'),
+                        t('adminReports.pdfColAmount'),
+                        t('adminReports.pdfColStatus'),
                     ],
                 ],
                 body: rows,
@@ -448,12 +508,12 @@ const OrdersTab = () => {
             });
 
             doc.save(
-                `bao-cao-doanh-thu-${new Date().toISOString().split('T')[0]}.pdf`
+                `${t('adminReports.pdfFilePrefix')}-${new Date().toISOString().split('T')[0]}.pdf`
             );
-            toast.success('Đã xuất báo cáo PDF thành công!');
+            toast.success(t('adminReports.toastPdfSuccess'));
         } catch (error) {
             console.error('Error generating PDF:', error);
-            toast.error('Không thể xuất file PDF');
+            toast.error(t('adminReports.errExportPdf'));
         }
     };
 
@@ -481,7 +541,7 @@ const OrdersTab = () => {
         }, {});
 
         const statusCounts = filteredOrders.reduce((acc, order) => {
-            const status = order.payment_status || 'Chưa xác định';
+            const status = formatPaymentStatus(order.payment_status);
             acc[status] = (acc[status] || 0) + 1;
             return acc;
         }, {});
@@ -489,7 +549,9 @@ const OrdersTab = () => {
         const productSales = filteredOrders.reduce((acc, order) => {
             if (!isPaidValidOrder(order)) return acc;
             const productName =
-                order.product_details?.name || 'Không xác định';
+                localize(order.product_details, 'name') ||
+                order.product_details?.name ||
+                t('adminReports.unknownDish');
             if (!acc[productName]) {
                 acc[productName] = { name: productName, total: 0, count: 0 };
             }
@@ -511,7 +573,7 @@ const OrdersTab = () => {
                 labels: Object.values(ordersByDate).map((item) => item.date),
                 datasets: [
                     {
-                        label: 'Doanh thu (VNĐ)',
+                        label: t('adminReports.datasetRevenueVnd'),
                         data: Object.values(ordersByDate).map(
                             (item) => item.total
                         ),
@@ -523,7 +585,7 @@ const OrdersTab = () => {
                         yAxisID: 'y',
                     },
                     {
-                        label: 'Số đơn hàng',
+                        label: t('adminReports.datasetOrderCount'),
                         data: Object.values(ordersByDate).map(
                             (item) => item.count
                         ),
@@ -562,7 +624,7 @@ const OrdersTab = () => {
                 labels: topProducts.map((item) => item.name),
                 datasets: [
                     {
-                        label: 'Doanh thu',
+                        label: t('adminReports.datasetRevenue'),
                         data: topProducts.map((item) => item.total),
                         backgroundColor: 'rgba(174, 77, 31, 0.85)',
                         borderColor: '#ae4d1f',
@@ -575,7 +637,7 @@ const OrdersTab = () => {
                 labels: lowProducts.map((item) => item.name),
                 datasets: [
                     {
-                        label: 'Doanh thu',
+                        label: t('adminReports.datasetRevenue'),
                         data: lowProducts.map((item) => item.total),
                         backgroundColor: 'rgba(190, 18, 60, 0.85)',
                         borderColor: '#be123c',
@@ -587,7 +649,7 @@ const OrdersTab = () => {
             topProductsList: topProducts,
             lowProductsList: lowProducts,
         };
-    }, [filteredOrders]);
+    }, [filteredOrders, formatPaymentStatus, localize, t]);
 
     const mainChartOptions = {
         responsive: true,
@@ -618,7 +680,10 @@ const OrdersTab = () => {
                         const label = context.dataset.label || '';
                         if (context.parsed.y === null) return label;
                         return context.dataset.yAxisID === 'y1'
-                            ? `${label}: ${context.parsed.y} đơn`
+                            ? t('adminReports.tooltipOrdersUnit', {
+                                  label,
+                                  count: context.parsed.y,
+                              })
                             : `${label}: ${DisplayPriceInVND(context.parsed.y)}`;
                     },
                 },
@@ -637,7 +702,7 @@ const OrdersTab = () => {
                 ticks: {
                     color: '#c25927',
                     font: { size: 11 },
-                    callback: (v) => formatCompactVnd(v),
+                    callback: (v) => formatCompactVnd(v, millionSuffix),
                 },
                 grid: { color: 'rgba(168, 162, 158, 0.12)' },
             },
@@ -705,7 +770,11 @@ const OrdersTab = () => {
                                         const pct = Math.round(
                                             (value / total) * 100
                                         );
-                                        return `${label}: ${value} mục (${pct}%)`;
+                                        return t('adminReports.tooltipPieItem', {
+                                            label,
+                                            value,
+                                            pct,
+                                        });
                                     },
                                 },
                             },
@@ -725,8 +794,8 @@ const OrdersTab = () => {
                     <div className="space-y-1">
                         <div className="grid grid-cols-2 gap-2">
                             <DateInput
-                                placeholder="Từ ngày"
-                                aria-label="Từ ngày"
+                                placeholder={t('adminReports.fromDate')}
+                                aria-label={t('adminReports.fromDate')}
                                 error={Boolean(dateError)}
                                 value={filters.startDate?.split('T')[0] || ''}
                                 onChange={(e) =>
@@ -738,8 +807,8 @@ const OrdersTab = () => {
                                 max={filters.endDate?.split('T')[0] || ''}
                             />
                             <DateInput
-                                placeholder="Đến ngày"
-                                aria-label="Đến ngày"
+                                placeholder={t('adminReports.toDate')}
+                                aria-label={t('adminReports.toDate')}
                                 error={Boolean(dateError)}
                                 value={filters.endDate?.split('T')[0] || ''}
                                 onChange={(e) =>
@@ -765,7 +834,7 @@ const OrdersTab = () => {
                             className="h-10 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shadow-none cursor-pointer w-full justify-center"
                         >
                             <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                            <span>Xuất Excel</span>
+                            <span>{t('adminReports.exportExcel')}</span>
                         </Button>
                         <Button
                             type="button"
@@ -773,7 +842,7 @@ const OrdersTab = () => {
                             className="h-10 rounded-xl text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer w-full justify-center"
                         >
                             <FileText className="w-4 h-4 shrink-0" />
-                            <span>Xuất PDF</span>
+                            <span>{t('adminReports.exportPdf')}</span>
                         </Button>
                     </div>
 
@@ -802,7 +871,8 @@ const OrdersTab = () => {
                 <div className="hidden sm:flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-semibold text-muted-foreground mr-1 inline-flex items-center gap-1.5 shrink-0">
-                            <Calendar className="w-3.5 h-3.5" /> Kỳ báo cáo:
+                            <Calendar className="w-3.5 h-3.5" />{' '}
+                            {t('adminReports.reportPeriodLabel')}
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                             {periodPresets.map((preset) => {
@@ -832,7 +902,7 @@ const OrdersTab = () => {
                             className="h-9 px-3.5 rounded-xl text-sm font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shadow-none cursor-pointer justify-center"
                         >
                             <FileSpreadsheet className="w-4 h-4" />
-                            <span>Xuất Excel</span>
+                            <span>{t('adminReports.exportExcel')}</span>
                         </Button>
                         <Button
                             type="button"
@@ -840,7 +910,7 @@ const OrdersTab = () => {
                             className="h-9 px-3.5 rounded-xl text-sm font-semibold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer justify-center"
                         >
                             <FileText className="w-4 h-4" />
-                            <span>Xuất PDF</span>
+                            <span>{t('adminReports.exportPdf')}</span>
                         </Button>
                     </div>
                 </div>
@@ -850,11 +920,11 @@ const OrdersTab = () => {
                     <div className="hidden sm:grid pt-2.5 border-t border-border/60 grid-cols-2 gap-3">
                         <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
-                                Từ ngày
+                                {t('adminReports.fromDate')}
                             </label>
                             <DateInput
-                                placeholder="Từ ngày"
-                                aria-label="Từ ngày"
+                                placeholder={t('adminReports.fromDate')}
+                                aria-label={t('adminReports.fromDate')}
                                 error={Boolean(dateError)}
                                 value={filters.startDate?.split('T')[0] || ''}
                                 onChange={(e) =>
@@ -868,11 +938,11 @@ const OrdersTab = () => {
                         </div>
                         <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
-                                Đến ngày
+                                {t('adminReports.toDate')}
                             </label>
                             <DateInput
-                                placeholder="Đến ngày"
-                                aria-label="Đến ngày"
+                                placeholder={t('adminReports.toDate')}
+                                aria-label={t('adminReports.toDate')}
                                 error={Boolean(dateError)}
                                 value={filters.endDate?.split('T')[0] || ''}
                                 onChange={(e) =>
@@ -898,7 +968,9 @@ const OrdersTab = () => {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
                             type="text"
-                            placeholder="Tìm mã đơn, khách hàng hoặc món ăn..."
+                            placeholder={t(
+                                'adminReports.ordersSearchPlaceholder'
+                            )}
                             className="w-full pl-9 sm:pl-10 pr-8 h-9 sm:h-10 text-xs sm:text-sm rounded-xl bg-background"
                             value={filters.search}
                             onChange={(e) =>
@@ -935,7 +1007,11 @@ const OrdersTab = () => {
                             }
                         >
                             <SelectTrigger className="flex-1 min-w-0 sm:flex-none sm:w-56 h-9 sm:h-10 rounded-xl bg-background text-xs sm:text-sm shrink-0">
-                                <SelectValue placeholder="Trạng thái thanh toán" />
+                                <SelectValue
+                                    placeholder={t(
+                                        'adminReports.paymentStatusPlaceholder'
+                                    )}
+                                />
                             </SelectTrigger>
                             <SelectContent>
                                 {statusOptions.map((opt) => (
@@ -954,7 +1030,7 @@ const OrdersTab = () => {
                             className="h-9 sm:h-10 px-3 sm:px-3.5 has-[>svg]:px-2.5 sm:has-[>svg]:px-3 text-xs sm:text-sm font-medium rounded-xl cursor-pointer shrink-0"
                         >
                             <FilterX className="w-4 h-4" />
-                            <span>Đặt lại</span>
+                            <span>{t('adminReports.reset')}</span>
                         </Button>
                     </div>
                 </div>
@@ -965,7 +1041,7 @@ const OrdersTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Tổng doanh thu
+                            {t('adminReports.kpiTotalRevenue')}
                         </p>
                         <p
                             className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold tabular-nums text-primary truncate"
@@ -974,7 +1050,7 @@ const OrdersTab = () => {
                             {DisplayPriceInVND(totalRevenue)}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Đơn đã thanh toán hợp lệ
+                            {t('adminReports.kpiTotalRevenueSub')}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-primary/15 text-primary items-center justify-center shrink-0">
@@ -985,13 +1061,15 @@ const OrdersTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Tổng số đơn hàng
+                            {t('adminReports.kpiTotalOrders')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold tabular-nums text-foreground truncate">
-                            {orderCount} đơn
+                            {t('adminReports.kpiTotalOrdersVal', {
+                                count: orderCount,
+                            })}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Gộp theo mã thanh toán
+                            {t('adminReports.kpiTotalOrdersSub')}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-primary/15 text-primary items-center justify-center shrink-0">
@@ -1002,7 +1080,7 @@ const OrdersTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Giá trị đơn TB
+                            {t('adminReports.kpiAvgOrderValue')}
                         </p>
                         <p
                             className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400 truncate"
@@ -1019,7 +1097,7 @@ const OrdersTab = () => {
                                 : '0 ₫'}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Trung bình mỗi hóa đơn
+                            {t('adminReports.kpiAvgOrderValueSub')}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-500 items-center justify-center shrink-0">
@@ -1030,14 +1108,18 @@ const OrdersTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Số phần đã bán
+                            {t('adminReports.kpiItemsSold')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold tabular-nums text-sky-600 dark:text-sky-400 truncate">
-                            {totalItemsSold} phần
+                            {t('adminReports.kpiItemsSoldVal', {
+                                count: totalItemsSold,
+                            })}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Hiển thị {filteredOrders.length}/{orders.length} dòng
-                            món
+                            {t('adminReports.kpiItemsSoldSub', {
+                                shown: filteredOrders.length,
+                                total: orders.length,
+                            })}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-sky-500/15 text-sky-500 items-center justify-center shrink-0">
@@ -1051,11 +1133,10 @@ const OrdersTab = () => {
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
                     <div className="min-w-0">
                         <h2 className="text-[15px] sm:text-lg font-bold text-foreground leading-snug">
-                            Biểu đồ biến động doanh thu & đơn hàng
+                            {t('adminReports.ordersChartTitle')}
                         </h2>
                         <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
-                            Chuyển đổi nhanh kiểu biểu đồ để quan sát xu hướng
-                            hoặc tỷ trọng trạng thái
+                            {t('adminReports.ordersChartSub')}
                         </p>
                     </div>
 
@@ -1063,17 +1144,17 @@ const OrdersTab = () => {
                         {[
                             {
                                 key: 'bar',
-                                label: 'Biểu đồ cột',
+                                label: t('adminReports.chartBar'),
                                 icon: BarChart3,
                             },
                             {
                                 key: 'line',
-                                label: 'Xu hướng',
+                                label: t('adminReports.chartLine'),
                                 icon: LineChartIcon,
                             },
                             {
                                 key: 'pie',
-                                label: 'Tỷ trọng',
+                                label: t('adminReports.chartPie'),
                                 icon: PieChartIcon,
                             },
                         ].map((item) => {
@@ -1109,12 +1190,10 @@ const OrdersTab = () => {
                         <div className="flex flex-col items-center justify-center h-full px-4 text-center text-muted-foreground border border-dashed border-border/70 rounded-xl bg-muted/10">
                             <BarChart3 className="w-10 h-10 mb-2 opacity-40" />
                             <p className="text-sm font-semibold text-foreground">
-                                Chưa có dữ liệu đơn hàng trong khoảng thời gian
-                                này
+                                {t('adminReports.ordersEmptyTitle')}
                             </p>
                             <p className="text-xs mt-0.5">
-                                Hãy chọn kỳ báo cáo "Tất cả" hoặc khoảng ngày
-                                khác để xem biểu đồ
+                                {t('adminReports.ordersEmptySub')}
                             </p>
                         </div>
                     )}
@@ -1129,11 +1208,11 @@ const OrdersTab = () => {
                             <div className="flex items-center gap-2">
                                 <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
                                 <h2 className="text-[15px] sm:text-base font-bold text-foreground">
-                                    Top 5 món bán chạy nhất
+                                    {t('adminReports.topDishesTitle')}
                                 </h2>
                             </div>
                             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold border border-amber-500/25 shrink-0">
-                                Chủ lực doanh thu
+                                {t('adminReports.topDishesBadge')}
                             </span>
                         </div>
 
@@ -1149,13 +1228,13 @@ const OrdersTab = () => {
                                 <thead className="border-b border-border/70 sm:border-b-0 sm:bg-muted/40 text-muted-foreground uppercase text-[10px] sm:text-[11px]">
                                     <tr>
                                         <th className="py-2 pr-2 sm:px-3 font-semibold">
-                                            Món ăn
+                                            {t('adminReports.colDish')}
                                         </th>
                                         <th className="py-2 px-2 sm:px-3 text-center font-semibold whitespace-nowrap">
-                                            SL bán
+                                            {t('adminReports.colQtySold')}
                                         </th>
                                         <th className="py-2 pl-2 sm:px-3 text-right font-semibold whitespace-nowrap">
-                                            Doanh thu
+                                            {t('adminReports.colRevenue')}
                                         </th>
                                     </tr>
                                 </thead>
@@ -1188,11 +1267,11 @@ const OrdersTab = () => {
                             <div className="flex items-center gap-2">
                                 <TrendingDown className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600 dark:text-rose-400 shrink-0" />
                                 <h2 className="text-[15px] sm:text-base font-bold text-foreground">
-                                    Top 5 món doanh thu thấp
+                                    {t('adminReports.lowDishesTitle')}
                                 </h2>
                             </div>
                             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold border border-rose-500/25 shrink-0">
-                                Cần tối ưu thực đơn
+                                {t('adminReports.lowDishesBadge')}
                             </span>
                         </div>
 
@@ -1208,13 +1287,13 @@ const OrdersTab = () => {
                                 <thead className="border-b border-border/70 sm:border-b-0 sm:bg-muted/40 text-muted-foreground uppercase text-[10px] sm:text-[11px]">
                                     <tr>
                                         <th className="py-2 pr-2 sm:px-3 font-semibold">
-                                            Món ăn
+                                            {t('adminReports.colDish')}
                                         </th>
                                         <th className="py-2 px-2 sm:px-3 text-center font-semibold whitespace-nowrap">
-                                            SL bán
+                                            {t('adminReports.colQtySold')}
                                         </th>
                                         <th className="py-2 pl-2 sm:px-3 text-right font-semibold whitespace-nowrap">
-                                            Doanh thu
+                                            {t('adminReports.colRevenue')}
                                         </th>
                                     </tr>
                                 </thead>

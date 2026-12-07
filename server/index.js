@@ -75,7 +75,7 @@ const corsOptions = {
         return callback(err);
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Chat-Token", "Idempotency-Key"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Chat-Token", "Idempotency-Key", "Accept-Language"],
     credentials: true,
     optionsSuccessStatus: 204,
 };

@@ -4,12 +4,19 @@ import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import GlareHover from './GlareHover';
 import { Button } from './ui/button';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface Category {
     _id: string;
     name: string;
     image: string;
     description: string;
+    i18n?: {
+        en?: {
+            name?: string;
+            description?: string;
+        };
+    };
 }
 
 interface CategoryCardProps {
@@ -25,7 +32,9 @@ export function CategoryCard({
     onDelete,
     onViewImage,
 }: CategoryCardProps) {
+    const { t, localize } = useLanguage();
     const [isHovered, setIsHovered] = useState(false);
+    const displayName = localize(data, 'name');
 
     return (
         <div className="block rounded-[28px] backdrop-glass border border-input p-2">
@@ -55,19 +64,19 @@ export function CategoryCard({
                     <div className="relative w-full h-full overflow-hidden">
                         <img
                             src={data.image}
-                            alt={data.name}
+                            alt={displayName}
                             className={`w-full h-32 sm:h-44 object-cover bg-background transition-transform duration-700 cursor-pointer ${
                                 isHovered
                                     ? 'scale-100 opacity-80'
                                     : 'scale-100 opacity-100'
                             }`}
-                            onClick={() => onViewImage(data.image)}
+                            onClick={() => onViewImage?.(data.image)}
                         />
                     </div>
 
                     <CardContent className="p-3 relative z-10 text-foreground flex flex-col gap-1.5 justify-between sm:h-[100px] w-full">
                         <h3 className="font-semibold transition-colors duration-300 text-center line-clamp-2 h-fit w-full">
-                            {data.name}
+                            {displayName}
                         </h3>
 
                         <div className="flex w-full items-center justify-center gap-2 pt-1 border-t border-border/50">
@@ -80,7 +89,7 @@ export function CategoryCard({
                                 }}
                                 className="flex-1 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
                             >
-                                Sửa
+                                {t('adminCatalog.common.edit')}
                             </Button>
                             <Button
                                 size="sm"
@@ -91,7 +100,7 @@ export function CategoryCard({
                                 }}
                                 className="flex-1 rounded-xl text-xs font-medium shadow-xs cursor-pointer"
                             >
-                                Xóa
+                                {t('adminCatalog.common.delete')}
                             </Button>
                         </div>
                     </CardContent>

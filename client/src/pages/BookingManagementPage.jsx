@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { format } from 'date-fns';
 import SummaryApi from '../common/SummaryApi';
 import Axios from '../utils/Axios';
@@ -32,10 +32,14 @@ import {
 import ViewBookingDetails from '@/components/ViewBookingDetails';
 import { getSocket } from '../utils/socket';
 import toast from 'react-hot-toast';
+import { useLanguage } from '@/context/LanguageContext';
 
 const MOBILE_PAGE_SIZE = 10;
 
 const BookingManagementPage = () => {
+    const { t, language } = useLanguage();
+    const tRef = useRef(t);
+    tRef.current = t;
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState([]);
 
@@ -117,7 +121,9 @@ const BookingManagementPage = () => {
         const handleBookingPaid = (booking) => {
             fetchBookings();
             toast.success(
-                `🎉 Đặt bàn của ${booking?.customerName || 'khách'} đã thanh toán 500.000đ tiền cọc qua SePay!`,
+                `🎉 ${tRef.current('adminBookings.toasts.depositPaidRealtime', {
+                    name: booking?.customerName || tRef.current('adminBookings.toasts.defaultGuestName'),
+                })}`,
                 { duration: 6000 }
             );
         };
@@ -157,6 +163,7 @@ const BookingManagementPage = () => {
                     booking.phone,
                     booking.tableNumber,
                     `bàn ${booking.tableNumber}`,
+                    `table ${booking.tableNumber}`,
                     booking._id,
                     booking.paymentIntentId,
                     booking.shareCode,
@@ -252,22 +259,22 @@ const BookingManagementPage = () => {
     const getStatusBadge = (status) => {
         const statusConfig = {
             pending: {
-                text: 'Chờ xác nhận',
+                text: t('adminBookings.status.pending'),
                 className:
                     'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30',
             },
             confirmed: {
-                text: 'Đã xác nhận',
+                text: t('adminBookings.status.confirmed'),
                 className:
                     'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30',
             },
             cancelled: {
-                text: 'Đã hủy',
+                text: t('adminBookings.status.cancelled'),
                 className:
                     'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30',
             },
             completed: {
-                text: 'Hoàn thành',
+                text: t('adminBookings.status.completed'),
                 className:
                     'bg-muted text-muted-foreground border border-border',
             },
@@ -290,8 +297,10 @@ const BookingManagementPage = () => {
             return (
                 <span className="font-bold text-emerald-700 dark:text-emerald-400 text-right tabular-nums">
                     {amount > 0
-                        ? `Đã cọc ${amount.toLocaleString('vi-VN')}đ`
-                        : 'Đã thanh toán'}
+                        ? t('adminBookings.deposit.paidWithAmount', {
+                              amount: amount.toLocaleString('vi-VN'),
+                          })
+                        : t('adminBookings.deposit.paid')}
                 </span>
             );
         }
@@ -299,29 +308,33 @@ const BookingManagementPage = () => {
             return (
                 <span className="font-semibold text-amber-700 dark:text-amber-400 text-right tabular-nums">
                     {amount > 0
-                        ? `Chưa cọc ${amount.toLocaleString('vi-VN')}đ`
-                        : 'Chưa cọc'}
+                        ? t('adminBookings.deposit.unpaidWithAmount', {
+                              amount: amount.toLocaleString('vi-VN'),
+                          })
+                        : t('adminBookings.deposit.unpaid')}
                 </span>
             );
         }
         return (
             <span className="font-medium text-muted-foreground text-right">
-                Không yêu cầu cọc
+                {t('adminBookings.deposit.notRequired')}
             </span>
         );
     };
 
     const formatTableLabel = (tableNumber) => {
-        if (!tableNumber || tableNumber === 'N/A') return 'Chưa xếp bàn';
-        return String(tableNumber).toLowerCase().startsWith('bàn')
-            ? tableNumber
-            : `Bàn ${tableNumber}`;
+        if (!tableNumber || tableNumber === 'N/A') return t('adminBookings.unassignedTable');
+        const str = String(tableNumber);
+        if (str.toLowerCase().startsWith('bàn ')) {
+            return language === 'en' ? str.replace(/^bàn\s+/i, 'Table ') : str;
+        }
+        return t('adminBookings.tablePrefix', { table: str });
     };
 
     const columns = [
         {
             key: 'customerName',
-            label: 'Tên khách',
+            label: t('adminBookings.columns.customerName'),
             type: 'string',
             sortable: true,
             format: (value, row) => (
@@ -329,48 +342,48 @@ const BookingManagementPage = () => {
                     <span>{value}</span>
                     {row.hasPreOrder && (
                         <span className="text-[10px] bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full w-fit mt-1">
-                            + Đặt món
+                            {t('adminBookings.preOrderBadge')}
                         </span>
                     )}
                 </div>
             ),
         },
-        { key: 'phone', label: 'Số ĐT', type: 'string', sortable: true },
-        { key: 'tableNumber', label: 'Số bàn', type: 'string', sortable: true },
+        { key: 'phone', label: t('adminBookings.columns.phone'), type: 'string', sortable: true },
+        { key: 'tableNumber', label: t('adminBookings.columns.tableNumber'), type: 'string', sortable: true },
         {
             key: 'numberOfGuests',
-            label: 'Số người',
+            label: t('adminBookings.columns.guests'),
             type: 'number',
             sortable: true,
         },
         {
             key: 'bookingDate',
-            label: 'Ngày đặt',
+            label: t('adminBookings.columns.bookingDate'),
             type: 'string',
             sortable: true,
         },
-        { key: 'bookingTime', label: 'Giờ', type: 'string', sortable: true },
+        { key: 'bookingTime', label: t('adminBookings.columns.bookingTime'), type: 'string', sortable: true },
         {
             key: 'status',
-            label: 'Trạng thái',
+            label: t('adminBookings.columns.status'),
             type: 'string',
             sortable: true,
             format: (value) => getStatusBadge(value),
         },
         {
             key: 'depositAmount',
-            label: 'Thanh toán',
+            label: t('adminBookings.columns.payment'),
             type: 'string',
             sortable: true,
             format: (value, row) => (
                 <div className="flex flex-col">
                     <span className="text-xs text-gray-500">
-                        Cọc:{' '}
+                        {t('adminBookings.deposit.colDeposit')}{' '}
                         {value > 0 ? value.toLocaleString('vi-VN') + 'đ' : '-'}
                     </span>
                     {row.hasPreOrder && (
                         <span className="text-xs text-purple-600 font-medium">
-                            Món: {row.preOrderTotal?.toLocaleString('vi-VN')}đ
+                            {t('adminBookings.deposit.colPreOrder')} {row.preOrderTotal?.toLocaleString('vi-VN')}đ
                         </span>
                     )}
                     {(value > 0 || row.hasPreOrder) && (
@@ -382,8 +395,8 @@ const BookingManagementPage = () => {
                             }`}
                         >
                             {row.depositPaid
-                                ? 'Đã thanh toán'
-                                : 'Chưa thanh toán'}
+                                ? t('adminBookings.deposit.paid')
+                                : t('adminBookings.deposit.unpaidLabel')}
                         </span>
                     )}
                 </div>
@@ -391,7 +404,7 @@ const BookingManagementPage = () => {
         },
         {
             key: 'action',
-            label: 'Thao tác',
+            label: t('adminBookings.columns.action'),
             type: 'string',
             sortable: false,
             format: (value, row) =>
@@ -403,7 +416,7 @@ const BookingManagementPage = () => {
                                 e.stopPropagation();
                                 openDetailsModal(row);
                             }}
-                            title="Xem chi tiết"
+                            title={t('adminBookings.actions.viewDetails')}
                         >
                             <LuEye size={18} />
                         </button>
@@ -414,7 +427,7 @@ const BookingManagementPage = () => {
                                     e.stopPropagation();
                                     openConfirmActionModal(row, 'confirm');
                                 }}
-                                title="Xác nhận"
+                                title={t('adminBookings.actions.confirm')}
                             >
                                 <LuCheck size={18} />
                             </button>
@@ -427,7 +440,7 @@ const BookingManagementPage = () => {
                                     e.stopPropagation();
                                     openConfirmActionModal(row, 'cancel');
                                 }}
-                                title="Hủy"
+                                title={t('adminBookings.actions.cancel')}
                             >
                                 <LuX size={18} />
                             </button>
@@ -447,10 +460,10 @@ const BookingManagementPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold text-foreground tracking-tight leading-tight">
-                            Quản lý đặt bàn
+                            {t('adminBookings.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            Quản lý danh sách đặt bàn, trạng thái giữ chỗ và tiền cọc khách hàng.
+                            {t('adminBookings.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -460,7 +473,7 @@ const BookingManagementPage = () => {
                     variant="outline"
                     onClick={fetchBookings}
                     disabled={loading}
-                    aria-label="Làm mới danh sách đặt bàn"
+                    aria-label={t('adminBookings.refreshAria')}
                     className="w-10 h-10 p-0 has-[>svg]:px-0 sm:w-auto sm:h-10 sm:px-3.5 sm:has-[>svg]:px-3.5 flex items-center justify-center gap-2 rounded-xl text-xs sm:text-sm font-medium shrink-0 cursor-pointer"
                 >
                     <RefreshCw
@@ -468,7 +481,7 @@ const BookingManagementPage = () => {
                             loading ? 'animate-spin text-primary' : ''
                         }`}
                     />
-                    <span className="hidden sm:inline">Làm mới</span>
+                    <span className="hidden sm:inline">{t('adminBookings.refresh')}</span>
                 </Button>
             </Card>
 
@@ -479,8 +492,8 @@ const BookingManagementPage = () => {
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                         <Input
                             type="text"
-                            aria-label="Tìm kiếm đặt bàn"
-                            placeholder="Tìm tên khách, SĐT, số bàn..."
+                            aria-label={t('adminBookings.searchAria')}
+                            placeholder={t('adminBookings.searchPlaceholder')}
                             value={searchTerm}
                             onChange={(e) => {
                                 setSearchTerm(e.target.value);
@@ -491,7 +504,7 @@ const BookingManagementPage = () => {
                         {searchTerm && (
                             <button
                                 type="button"
-                                aria-label="Xóa từ khóa tìm kiếm"
+                                aria-label={t('adminBookings.clearSearchAria')}
                                 onClick={() => {
                                     setSearchTerm('');
                                     setMobilePage(1);
@@ -505,8 +518,8 @@ const BookingManagementPage = () => {
 
                     <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-2.5 shrink-0">
                         <DateInput
-                            placeholder="Chọn ngày"
-                            aria-label="Lọc theo ngày đặt bàn"
+                            placeholder={t('adminBookings.datePlaceholder')}
+                            aria-label={t('adminBookings.dateAria')}
                             value={selectedDate}
                             onChange={(e) => {
                                 setSelectedDate(e.target.value);
@@ -523,26 +536,26 @@ const BookingManagementPage = () => {
                             }}
                         >
                             <SelectTrigger
-                                aria-label="Lọc theo trạng thái đặt bàn"
+                                aria-label={t('adminBookings.statusAria')}
                                 className="h-10 w-full min-w-0 md:w-48 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-background border-border/80"
                             >
-                                <SelectValue placeholder="Tất cả trạng thái" />
+                                <SelectValue placeholder={t('adminBookings.statusAll')} />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">
-                                    Tất cả trạng thái
+                                    {t('adminBookings.statusAll')}
                                 </SelectItem>
                                 <SelectItem value="pending">
-                                    Chờ xác nhận
+                                    {t('adminBookings.status.pending')}
                                 </SelectItem>
                                 <SelectItem value="confirmed">
-                                    Đã xác nhận
+                                    {t('adminBookings.status.confirmed')}
                                 </SelectItem>
                                 <SelectItem value="cancelled">
-                                    Đã hủy
+                                    {t('adminBookings.status.cancelled')}
                                 </SelectItem>
                                 <SelectItem value="completed">
-                                    Hoàn thành
+                                    {t('adminBookings.status.completed')}
                                 </SelectItem>
                             </SelectContent>
                         </Select>
@@ -554,7 +567,7 @@ const BookingManagementPage = () => {
                                 onClick={resetFilters}
                                 className="col-span-2 md:col-span-1 h-9 md:h-10 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer shrink-0"
                             >
-                                Đặt lại
+                                {t('adminBookings.resetBtn')}
                             </Button>
                         )}
                     </div>
@@ -566,7 +579,7 @@ const BookingManagementPage = () => {
                 {loading && data.length === 0 ? (
                     <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-12 text-center text-xs text-muted-foreground">
                         <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
-                        <span>Đang tải danh sách đặt bàn...</span>
+                        <span>{t('adminBookings.loadingList')}</span>
                     </div>
                 ) : paginatedMobileData.length === 0 ? (
                     <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-12 text-center">
@@ -576,13 +589,13 @@ const BookingManagementPage = () => {
                             </div>
                             <p className="font-semibold text-sm text-foreground">
                                 {hasActiveFilters
-                                    ? 'Không tìm thấy lịch đặt bàn phù hợp'
-                                    : 'Chưa có lịch đặt bàn nào'}
+                                    ? t('adminBookings.emptyFilteredTitle')
+                                    : t('adminBookings.emptyAllTitle')}
                             </p>
                             <p className="text-xs text-muted-foreground leading-relaxed">
                                 {hasActiveFilters
-                                    ? 'Thử thay đổi từ khóa tìm kiếm, ngày đặt hoặc trạng thái.'
-                                    : 'Các yêu cầu đặt bàn từ khách hàng sẽ tự động hiển thị tại đây.'}
+                                    ? t('adminBookings.emptyFilteredDesc')
+                                    : t('adminBookings.emptyAllDesc')}
                             </p>
                             {hasActiveFilters && (
                                 <Button
@@ -592,7 +605,7 @@ const BookingManagementPage = () => {
                                     onClick={resetFilters}
                                     className="mt-1 rounded-xl text-xs cursor-pointer"
                                 >
-                                    Đặt lại bộ lọc
+                                    {t('adminBookings.resetFiltersBtn')}
                                 </Button>
                             )}
                         </div>
@@ -612,7 +625,7 @@ const BookingManagementPage = () => {
                                         </h3>
                                         {booking.hasPreOrder && (
                                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/15 text-primary border border-primary/20 whitespace-nowrap shrink-0">
-                                                + Đặt món
+                                                {t('adminBookings.preOrderBadge')}
                                             </span>
                                         )}
                                     </div>
@@ -625,7 +638,7 @@ const BookingManagementPage = () => {
                                 <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
                                     {booking.phone} ·{' '}
                                     {formatTableLabel(booking.tableNumber)} ·{' '}
-                                    {booking.numberOfGuests} khách
+                                    {t('adminBookings.guestsCount', { count: booking.numberOfGuests })}
                                 </p>
 
                                 {/* Warm tinted date/time & deposit strip */}
@@ -651,7 +664,7 @@ const BookingManagementPage = () => {
                                                 className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
                                             >
                                                 <Eye className="w-3.5 h-3.5" />
-                                                <span>Chi tiết</span>
+                                                <span>{t('adminBookings.actions.detailsShort')}</span>
                                             </Button>
                                             <Button
                                                 type="button"
@@ -665,7 +678,7 @@ const BookingManagementPage = () => {
                                                 className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs cursor-pointer"
                                             >
                                                 <Check className="w-3.5 h-3.5" />
-                                                <span>Xác nhận</span>
+                                                <span>{t('adminBookings.actions.confirm')}</span>
                                             </Button>
                                             <Button
                                                 type="button"
@@ -680,7 +693,7 @@ const BookingManagementPage = () => {
                                                 className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 border-rose-500/30 bg-background hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
                                             >
                                                 <X className="w-3.5 h-3.5" />
-                                                <span>Hủy</span>
+                                                <span>{t('adminBookings.actions.cancel')}</span>
                                             </Button>
                                         </div>
                                     ) : (
@@ -699,7 +712,7 @@ const BookingManagementPage = () => {
                                                     className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold gap-1.5 border-rose-500/30 bg-background hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
                                                 >
                                                     <X className="w-3.5 h-3.5" />
-                                                    <span>Hủy</span>
+                                                    <span>{t('adminBookings.actions.cancel')}</span>
                                                 </Button>
                                             )}
                                             <Button
@@ -712,7 +725,7 @@ const BookingManagementPage = () => {
                                                 className="h-9 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs font-semibold gap-1.5 border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
                                             >
                                                 <Eye className="w-3.5 h-3.5" />
-                                                <span>Xem chi tiết</span>
+                                                <span>{t('adminBookings.actions.viewDetails')}</span>
                                             </Button>
                                         </div>
                                     )}
@@ -735,10 +748,13 @@ const BookingManagementPage = () => {
                                     className="h-9 px-3 has-[>svg]:px-2.5 rounded-xl text-xs font-medium gap-1 cursor-pointer"
                                 >
                                     <ChevronLeft className="w-4 h-4" />
-                                    <span>Trước</span>
+                                    <span>{t('adminBookings.pagination.prev')}</span>
                                 </Button>
                                 <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                                    Trang {safeMobilePage} / {totalMobilePages}
+                                    {t('adminBookings.pagination.pageOf', {
+                                        current: safeMobilePage,
+                                        total: totalMobilePages,
+                                    })}
                                 </span>
                                 <Button
                                     type="button"
@@ -754,7 +770,7 @@ const BookingManagementPage = () => {
                                     }
                                     className="h-9 px-3 has-[>svg]:px-2.5 rounded-xl text-xs font-medium gap-1 cursor-pointer"
                                 >
-                                    <span>Sau</span>
+                                    <span>{t('adminBookings.pagination.next')}</span>
                                     <ChevronRight className="w-4 h-4" />
                                 </Button>
                             </div>
@@ -771,7 +787,7 @@ const BookingManagementPage = () => {
                     pageSize={10}
                     sortable={true}
                     searchable={false}
-                    searchPlaceholder="Tìm kiếm tên khách, SĐT, số bàn..."
+                    searchPlaceholder={t('adminBookings.searchPlaceholder')}
                     filterable={false}
                     groupable={false}
                 />
@@ -802,20 +818,22 @@ const BookingManagementPage = () => {
                     }
                     title={
                         confirmAction === 'confirm'
-                            ? 'Xác nhận đặt bàn'
-                            : 'Hủy đặt bàn'
+                            ? t('adminBookings.confirmModal.confirmTitle')
+                            : t('adminBookings.confirmModal.cancelTitle')
                     }
                     message={
                         confirmAction === 'confirm'
-                            ? 'Bạn có chắc chắn muốn xác nhận đặt bàn này?'
+                            ? t('adminBookings.confirmModal.confirmMessage')
                             : actionBooking?.depositPaid
-                            ? 'Đặt bàn này đã thanh toán cọc. Hủy đặt bàn sẽ tự động hoàn tiền cho khách. Bạn có chắc chắn muốn hủy?'
-                            : 'Bạn có chắc chắn muốn hủy đặt bàn này?'
+                            ? t('adminBookings.confirmModal.cancelWithDepositMessage')
+                            : t('adminBookings.confirmModal.cancelMessage')
                     }
                     confirmText={
-                        confirmAction === 'confirm' ? 'Xác nhận' : 'Hủy đặt bàn'
+                        confirmAction === 'confirm'
+                            ? t('adminBookings.confirmModal.confirmBtn')
+                            : t('adminBookings.confirmModal.cancelBookingBtn')
                     }
-                    cancelText="Đóng"
+                    cancelText={t('adminBookings.confirmModal.closeBtn')}
                 />
             )}
         </div>

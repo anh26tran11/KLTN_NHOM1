@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,8 +15,12 @@ import { IoClose } from 'react-icons/io5';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
+import { useLanguage } from '@/context/LanguageContext';
 
 export default function StaffAddOrderModal({ open, onClose, defaultTableNumber = '', onOrderAdded }) {
+    const { t, localize } = useLanguage();
+    const tRef = useRef(t);
+    tRef.current = t;
     const [tableNumber, setTableNumber] = useState(defaultTableNumber);
     const [tables, setTables] = useState([]);
     const [products, setProducts] = useState([]);
@@ -82,7 +86,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                     if (isTableBlocked(matched)) {
                         setTableNumber('');
                         toast.error(
-                            `Bàn ${matched.tableNumber} đang bảo trì hoặc ngừng phục vụ, không thể đặt món`
+                            tRef.current('staffPos.toasts.tableBlocked', { table: matched.tableNumber })
                         );
                     }
                 }
@@ -118,9 +122,10 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
     };
 
     const addToCart = (product) => {
+        const displayName = localize(product, 'name') || product?.name || '';
         const maxQty = getEffectiveProductLimit(product);
         if (product?.status === 'out_of_stock' || maxQty <= 0) {
-            toast.error(`Món "${product?.name}" hiện đã hết hàng`);
+            toast.error(t('staffPos.addOrderModal.toasts.outOfStock', { name: displayName }));
             return;
         }
         const currentTotal = cart
@@ -128,7 +133,11 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
             .reduce((s, i) => s + i.quantity, 0);
         if (currentTotal + 1 > maxQty) {
             toast.error(
-                `Món "${product?.name}" chỉ được đặt tối đa ${maxQty} phần (đã chọn ${currentTotal})`
+                t('staffPos.addOrderModal.toasts.maxQtyExceeded', {
+                    name: displayName,
+                    max: maxQty,
+                    current: currentTotal,
+                })
             );
             return;
         }
@@ -152,8 +161,13 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                     .filter((i) => i.product._id === productId)
                     .reduce((s, i) => s + i.quantity, 0);
                 if (currentTotal + delta > maxQty) {
+                    const targetName = localize(target.product, 'name') || target.product?.name || '';
                     toast.error(
-                        `Món "${target.product?.name}" chỉ được đặt tối đa ${maxQty} phần (đã chọn ${currentTotal})`
+                        t('staffPos.addOrderModal.toasts.maxQtyExceeded', {
+                            name: targetName,
+                            max: maxQty,
+                            current: currentTotal,
+                        })
                     );
                     return;
                 }
@@ -194,19 +208,19 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!tableNumber.trim()) {
-            toast.error('Vui lòng chọn hoặc nhập số bàn');
+            toast.error(t('staffPos.addOrderModal.toasts.selectTableRequired'));
             return;
         }
 
         if (isSelectedTableBlocked) {
             toast.error(
-                `Bàn ${tableNumber.trim().toUpperCase()} đang bảo trì hoặc ngừng phục vụ, không thể đặt món`
+                t('staffPos.toasts.tableBlocked', { table: tableNumber.trim().toUpperCase() })
             );
             return;
         }
 
         if (cart.length === 0) {
-            toast.error('Vui lòng chọn ít nhất 1 món ăn');
+            toast.error(t('staffPos.addOrderModal.toasts.selectDishRequired'));
             return;
         }
 
@@ -227,22 +241,27 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
             });
 
             if (res.data.success) {
-                toast.success(`Đã thêm món vào Bàn ${tableNumber.toUpperCase()} thành công!`);
+                toast.success(
+                    t('staffPos.addOrderModal.toasts.orderAddedSuccess', {
+                        table: tableNumber.toUpperCase(),
+                    })
+                );
                 setCart([]);
                 onOrderAdded && onOrderAdded();
                 onClose();
             }
         } catch (error) {
             console.error('Error adding table order:', error);
-            const errMsg = error.response?.data?.message || 'Không thể thêm món cho bàn';
+            const errMsg =
+                error.response?.data?.message || t('staffPos.addOrderModal.toasts.orderAddError');
             toast.error(errMsg);
             // Refresh tables if status changed concurrently (e.g. switched to maintenance)
             if (error.response?.status === 409 || /bảo trì|ngừng/i.test(errMsg)) {
                 refreshTables()
                     .then((fresh) => {
                         const updated = fresh.find(
-                            (t) =>
-                                t.tableNumber?.toUpperCase().trim() ===
+                            (tbl) =>
+                                tbl.tableNumber?.toUpperCase().trim() ===
                                 tableNumber.trim().toUpperCase()
                         );
                         if (isTableBlocked(updated)) setTableNumber('');
@@ -256,7 +275,10 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
     };
 
     const filteredProducts = products.filter((p) => {
-        const matchSearch = p.name?.toLowerCase().includes(search.toLowerCase());
+        const kw = search.toLowerCase();
+        const localizedName = localize(p, 'name');
+        const matchSearch =
+            p.name?.toLowerCase().includes(kw) || localizedName.toLowerCase().includes(kw);
         const matchCat =
             selectedCategory === 'ALL' ||
             p.category?.some((c) => (c._id || c) === selectedCategory);
@@ -283,8 +305,8 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                 <button
                     type="button"
                     onClick={onClose}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('staffPos.addOrderModal.closeTooltip')}
+                    aria-label={t('staffPos.addOrderModal.closeAria')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/60 flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer backdrop-blur-sm"
                 >
                     <IoClose size={22} />
@@ -299,10 +321,10 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                             </span>
                             <div>
                                 <h2 className="text-base sm:text-xl font-black text-foreground">
-                                    Đặt Món / Thêm Món Tại Bàn
+                                    {t('staffPos.addOrderModal.title')}
                                 </h2>
                                 <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 line-clamp-1 sm:line-clamp-none">
-                                    Nhân viên chọn bàn ăn, duyệt danh mục món và thêm trực tiếp vào hệ thống
+                                    {t('staffPos.addOrderModal.subtitle')}
                                 </p>
                             </div>
                         </div>
@@ -320,7 +342,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                             }`}
                         >
                             <Utensils size={14} />
-                            Chọn món ({filteredProducts.length})
+                            {t('staffPos.addOrderModal.tabMenu', { count: filteredProducts.length })}
                         </button>
                         <button
                             type="button"
@@ -332,7 +354,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                             }`}
                         >
                             <ShoppingBag size={14} />
-                            Giỏ bàn ({cart.reduce((s, i) => s + i.quantity, 0)})
+                            {t('staffPos.addOrderModal.tabCart', { count: cart.reduce((s, i) => s + i.quantity, 0) })}
                             {cart.length > 0 && (
                                 <span className="w-2 h-2 rounded-full bg-amber-400 absolute top-1.5 right-3 animate-ping" />
                             )}
@@ -346,7 +368,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-muted/30 p-2.5 rounded-xl border border-border shrink-0">
                                 <div className="flex items-center gap-2 w-full sm:w-72 shrink-0">
                                     <span className="text-xs font-bold uppercase text-muted-foreground whitespace-nowrap">
-                                        Bàn ăn:
+                                        {t('staffPos.addOrderModal.tableLabel')}
                                     </span>
                                     {tables.length > 0 ? (
                                         <Select
@@ -354,47 +376,47 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                             onValueChange={setTableNumber}
                                         >
                                             <SelectTrigger className="flex-1 w-full h-10 rounded-xl bg-background font-bold text-orange-600 text-xs sm:text-sm">
-                                                <SelectValue placeholder="Chọn bàn phục vụ..." />
+                                                <SelectValue placeholder={t('staffPos.addOrderModal.selectTablePlaceholder')} />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {tableNumber &&
                                                     !tables.some(
-                                                        (t) =>
-                                                            t.tableNumber ===
+                                                        (tbl) =>
+                                                            tbl.tableNumber ===
                                                             tableNumber
                                                     ) && (
                                                         <SelectItem
                                                             value={tableNumber}
                                                         >
-                                                            Bàn {tableNumber}
+                                                            {t('staffPos.tableLabel', { number: tableNumber })}
                                                         </SelectItem>
                                                     )}
-                                                {tables.map((t) => {
-                                                    const blocked = isTableBlocked(t);
+                                                {tables.map((tbl) => {
+                                                    const blocked = isTableBlocked(tbl);
                                                     const statusLabel =
-                                                        t.isActive === false
-                                                            ? 'Ngừng phục vụ'
-                                                            : t.status === 'occupied'
-                                                            ? 'Đang phục vụ'
-                                                            : t.status ===
+                                                        tbl.isActive === false
+                                                            ? t('staffPos.addOrderModal.tableStatusInactive')
+                                                            : tbl.status === 'occupied'
+                                                            ? t('staffPos.addOrderModal.tableStatusOccupied')
+                                                            : tbl.status ===
                                                                 'reserved'
-                                                              ? 'Đã đặt'
-                                                              : t.status ===
+                                                              ? t('staffPos.addOrderModal.tableStatusReserved')
+                                                              : tbl.status ===
                                                                   'maintenance'
-                                                                ? 'Đang bảo trì (không thể đặt)'
-                                                                : 'Trống';
+                                                                ? t('staffPos.addOrderModal.tableStatusMaintenanceBlocked')
+                                                                : t('staffPos.addOrderModal.tableStatusAvailable');
                                                     return (
                                                         <SelectItem
-                                                            key={t._id}
+                                                            key={tbl._id}
                                                             value={
-                                                                t.tableNumber
+                                                                tbl.tableNumber
                                                             }
                                                             disabled={blocked}
                                                             className={blocked ? 'opacity-50 text-muted-foreground' : ''}
                                                         >
-                                                            Bàn {t.tableNumber}{' '}
-                                                            {t.capacity
-                                                                ? `(${t.capacity} khách)`
+                                                            {t('staffPos.tableLabel', { number: tbl.tableNumber })}{' '}
+                                                            {tbl.capacity
+                                                                ? t('staffPos.addOrderModal.tableOptionGuests', { count: tbl.capacity })
                                                                 : ''}{' '}
                                                             • {statusLabel}
                                                         </SelectItem>
@@ -410,7 +432,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                                     e.target.value.toUpperCase()
                                                 )
                                             }
-                                            placeholder="Nhập số bàn (VD: A01)"
+                                            placeholder={t('staffPos.addOrderModal.tableInputPlaceholder')}
                                             className="flex-1 h-10 font-bold text-orange-600 uppercase text-sm bg-background border-border rounded-xl"
                                         />
                                     )}
@@ -423,7 +445,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                         onChange={(e) =>
                                             setSearch(e.target.value)
                                         }
-                                        placeholder="Tìm kiếm nhanh theo tên món ăn..."
+                                        placeholder={t('staffPos.addOrderModal.searchDishPlaceholder')}
                                         className="pl-10 pr-8 h-10 text-xs sm:text-sm rounded-xl bg-background border-border"
                                     />
                                     {search && (
@@ -449,7 +471,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                             : 'bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted'
                                     }`}
                                 >
-                                    Tất cả
+                                    {t('staffPos.addOrderModal.allCategories')}
                                 </button>
                                 {categories.map((c) => (
                                     <button
@@ -464,7 +486,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                                 : 'bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted'
                                         }`}
                                     >
-                                        {c.name}
+                                        {localize(c, 'name') || c.name}
                                     </button>
                                 ))}
                             </div>
@@ -473,11 +495,16 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                             <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3 pr-1 pt-0.5 max-h-[52vh] scrollbarCustom content-start">
                                 {filteredProducts.length === 0 ? (
                                     <div className="col-span-full py-16 text-center text-xs sm:text-sm text-muted-foreground">
-                                        Không tìm thấy món ăn phù hợp
+                                        {t('staffPos.addOrderModal.noMatchingDishes')}
                                     </div>
                                 ) : (
                                     filteredProducts.map((product) => {
                                         const inCartCount = getCartItemCount(product._id);
+                                        const productName = localize(product, 'name') || product.name;
+                                        const productUnit =
+                                            localize(product, 'unit') ||
+                                            product.unit ||
+                                            t('staffPos.addOrderModal.defaultUnit');
                                         return (
                                             <div
                                                 key={product._id}
@@ -498,7 +525,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                                     {product.image?.[0] ? (
                                                         <img
                                                             src={product.image[0]}
-                                                            alt={product.name}
+                                                            alt={productName}
                                                             className="w-14 h-14 rounded-lg object-cover border border-border shrink-0 shadow-xs"
                                                         />
                                                     ) : (
@@ -509,9 +536,9 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                                     <div className="min-w-0 flex-1">
                                                         <h4
                                                             className="text-xs sm:text-sm font-bold text-foreground line-clamp-2 leading-snug group-hover:text-orange-600 transition-colors"
-                                                            title={product.name}
+                                                            title={productName}
                                                         >
-                                                            {product.name}
+                                                            {productName}
                                                         </h4>
                                                         <div className="text-xs sm:text-sm font-extrabold text-orange-600 mt-1">
                                                             {product.price?.toLocaleString('vi-VN')} đ
@@ -521,10 +548,10 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
 
                                                 <div className="mt-2.5 flex items-center justify-between pt-1.5 border-t border-border/50 text-xs">
                                                     <span className="text-muted-foreground text-[11px] font-medium">
-                                                        ĐVT: {product.unit || 'Phần'}
+                                                        {t('staffPos.addOrderModal.unitLabel', { unit: productUnit })}
                                                     </span>
                                                     <span className="text-orange-600 font-bold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform text-xs">
-                                                        <Plus size={13} /> Thêm
+                                                        <Plus size={13} /> {t('staffPos.addOrderModal.addBtn')}
                                                     </span>
                                                 </div>
                                             </div>
@@ -543,9 +570,17 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                     >
                                         <span className="flex items-center gap-2">
                                             <ShoppingBag size={15} />
-                                            <span>{cart.reduce((s, i) => s + i.quantity, 0)} món đã chọn</span>
+                                            <span>
+                                                {t('staffPos.addOrderModal.mobileSelectedCount', {
+                                                    count: cart.reduce((s, i) => s + i.quantity, 0),
+                                                })}
+                                            </span>
                                         </span>
-                                        <span>{totalAmount.toLocaleString('vi-VN')} đ → Xem đơn</span>
+                                        <span>
+                                            {t('staffPos.addOrderModal.mobileViewOrder', {
+                                                amount: totalAmount.toLocaleString('vi-VN'),
+                                            })}
+                                        </span>
                                     </Button>
                                 </div>
                             )}
@@ -557,10 +592,18 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                 <div className="flex items-center justify-between pb-2.5 border-b border-border">
                                     <span className="font-bold text-sm text-foreground flex items-center gap-2">
                                         <ShoppingBag size={17} className="text-orange-600" />
-                                        Đơn gọi món: <strong className="text-orange-600 font-black text-base">{tableNumber ? `Bàn ${tableNumber.toUpperCase()}` : '(Chưa chọn bàn)'}</strong>
+                                        {t('staffPos.addOrderModal.cartHeader')}{' '}
+                                        <strong className="text-orange-600 font-black text-base">
+                                            {tableNumber
+                                                ? t('staffPos.tableLabel', { number: tableNumber.toUpperCase() })
+                                                : t('staffPos.addOrderModal.noTableSelected')}
+                                        </strong>
                                     </span>
                                     <Badge variant="secondary" className="text-xs font-bold px-2.5 py-0.5">
-                                        {cart.reduce((s, i) => s + i.quantity, 0)} phần ({cart.length} món)
+                                        {t('staffPos.addOrderModal.cartBadge', {
+                                            qty: cart.reduce((s, i) => s + i.quantity, 0),
+                                            dishes: cart.length,
+                                        })}
                                     </Badge>
                                 </div>
 
@@ -568,8 +611,12 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                     {cart.length === 0 ? (
                                         <div className="py-20 text-center text-xs sm:text-sm text-muted-foreground space-y-2">
                                             <Utensils className="mx-auto h-10 w-10 text-muted-foreground/30" />
-                                            <p className="font-semibold text-foreground/70">Chưa chọn món nào.</p>
-                                            <p className="text-xs text-muted-foreground">Bấm vào các món ăn bên trái để thêm vào đơn của bàn.</p>
+                                            <p className="font-semibold text-foreground/70">
+                                                {t('staffPos.addOrderModal.emptyCartTitle')}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {t('staffPos.addOrderModal.emptyCartHint')}
+                                            </p>
                                         </div>
                                     ) : (
                                         cart.map((item) => (
@@ -579,13 +626,13 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                             >
                                                 <div className="flex justify-between items-start gap-2">
                                                     <span className="font-bold text-foreground text-xs sm:text-sm line-clamp-1">
-                                                        {item.product.name}
+                                                        {localize(item.product, 'name') || item.product.name}
                                                     </span>
                                                     <button
                                                         type="button"
                                                         onClick={() => removeItem(item.product._id)}
                                                         className="text-muted-foreground hover:text-destructive p-1 rounded-md hover:bg-destructive/10 transition-colors cursor-pointer"
-                                                        title="Xóa món này"
+                                                        title={t('staffPos.addOrderModal.removeDishTitle')}
                                                     >
                                                         <Trash2 size={14} />
                                                     </button>
@@ -620,7 +667,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                                 <Input
                                                     value={item.notes}
                                                     onChange={(e) => updateNotes(item.product._id, e.target.value)}
-                                                    placeholder="Ghi chú bếp (ít cay, không đường, làm nhanh...)"
+                                                    placeholder={t('staffPos.addOrderModal.kitchenNotePlaceholder')}
                                                     className="h-7 text-xs rounded-lg bg-background border-border"
                                                 />
                                             </div>
@@ -632,7 +679,9 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                             {/* Order Summary & Submit Button */}
                             <div className="pt-3 border-t border-border space-y-3 shrink-0">
                                 <div className="flex justify-between items-center text-sm">
-                                    <span className="font-semibold text-muted-foreground">Tổng cộng tiền món:</span>
+                                    <span className="font-semibold text-muted-foreground">
+                                        {t('staffPos.addOrderModal.totalLabel')}
+                                    </span>
                                     <span className="font-black text-xl sm:text-2xl text-orange-600">
                                         {totalAmount.toLocaleString('vi-VN')} đ
                                     </span>
@@ -645,7 +694,7 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                         onClick={onClose}
                                         className="h-10 sm:h-11 px-5 font-bold text-xs sm:text-sm rounded-xl border-border hover:bg-muted cursor-pointer"
                                     >
-                                        Đóng
+                                        {t('staffPos.addOrderModal.closeBtn')}
                                     </Button>
                                     <Button
                                         onClick={handleSubmit}
@@ -658,10 +707,10 @@ export default function StaffAddOrderModal({ open, onClose, defaultTableNumber =
                                         className="flex-1 h-10 sm:h-11 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow-lg shadow-orange-600/25 transition-all disabled:opacity-50 cursor-pointer"
                                     >
                                         {submitting
-                                            ? 'Đang gửi vào bếp…'
+                                            ? t('staffPos.addOrderModal.submittingBtn')
                                             : isSelectedTableBlocked
-                                            ? 'Bàn đang bảo trì'
-                                            : 'Xác nhận gọi món'}
+                                            ? t('staffPos.addOrderModal.maintenanceBtn')
+                                            : t('staffPos.addOrderModal.confirmBtn')}
                                     </Button>
                                 </div>
                             </div>

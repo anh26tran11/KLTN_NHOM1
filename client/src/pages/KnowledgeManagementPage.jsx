@@ -33,14 +33,15 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useLanguage } from '@/context/LanguageContext';
 
 const CATEGORY_OPTIONS = [
-    { value: 'policy', label: 'Chính sách & Giờ mở cửa', badge: 'bg-primary/10 text-primary border-primary/25' },
-    { value: 'booking_guide', label: 'Đặt bàn & Cọc', badge: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
-    { value: 'menu_guide', label: 'Tư vấn thực đơn', badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
-    { value: 'promotion', label: 'Khuyến mãi & Ưu đãi', badge: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
-    { value: 'faq', label: 'Câu hỏi thường gặp (FAQ)', badge: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30' },
-    { value: 'other', label: 'Khác', badge: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30' },
+    { value: 'policy', badge: 'bg-primary/10 text-primary border-primary/25' },
+    { value: 'booking_guide', badge: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30' },
+    { value: 'menu_guide', badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
+    { value: 'promotion', badge: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
+    { value: 'faq', badge: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30' },
+    { value: 'other', badge: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/30' },
 ];
 
 const CATEGORY_MAP = Object.fromEntries(CATEGORY_OPTIONS.map((c) => [c.value, c]));
@@ -57,6 +58,7 @@ const EMPTY_FORM = {
 };
 
 export default function KnowledgeManagementPage() {
+    const { t, localize } = useLanguage();
     const [docs, setDocs] = useState([]);
     const [stats, setStats] = useState({ total: 0, active: 0, inactive: 0 });
     const [loading, setLoading] = useState(true);
@@ -158,15 +160,15 @@ export default function KnowledgeManagementPage() {
         const title = form.title.trim();
         const content = form.content.trim();
         if (title.length < 3 || title.length > 150) {
-            setFormError('Tiêu đề phải có từ 3 đến 150 ký tự.');
+            setFormError(t('adminKnowledge.validation.titleLength'));
             return;
         }
         if (content.length < 10 || content.length > 4000) {
-            setFormError('Nội dung tri thức phải có từ 10 đến 4000 ký tự.');
+            setFormError(t('adminKnowledge.validation.contentLength'));
             return;
         }
         if (/<[^>]+>/.test(title) || /<[^>]+>/.test(content)) {
-            setFormError('Tiêu đề và nội dung không được chứa thẻ HTML hoặc mã script.');
+            setFormError(t('adminKnowledge.validation.noHtml'));
             return;
         }
 
@@ -207,14 +209,16 @@ export default function KnowledgeManagementPage() {
             if (res.data?.success) {
                 toast.success(
                     editingDoc
-                        ? 'Đã cập nhật tài liệu tri thức & làm mới bộ nhớ Chatbot AI!'
-                        : 'Đã thêm tài liệu tri thức mới cho Chatbot AI!'
+                        ? t('adminKnowledge.toast.updated')
+                        : t('adminKnowledge.toast.created')
                 );
                 setModalOpen(false);
                 fetchDocs();
             }
         } catch (error) {
-            const msg = error?.response?.data?.message || 'Không thể lưu tài liệu tri thức';
+            const msg =
+                error?.response?.data?.message ||
+                t('adminKnowledge.toast.saveFailed');
             setFormError(msg);
             toast.error(msg);
         } finally {
@@ -241,10 +245,15 @@ export default function KnowledgeManagementPage() {
                     active: prev.active + (updated.isActive ? 1 : -1),
                     inactive: prev.inactive + (updated.isActive ? -1 : 1),
                 }));
+                const updatedTitle = localize(updated, 'title');
                 toast.success(
                     updated.isActive
-                        ? `Đã kích hoạt "${updated.title}" cho Chatbot AI`
-                        : `Đã tạm tắt "${updated.title}" (AI sẽ không sử dụng)`
+                        ? t('adminKnowledge.toast.activated', {
+                              title: updatedTitle,
+                          })
+                        : t('adminKnowledge.toast.deactivated', {
+                              title: updatedTitle,
+                          })
                 );
             }
         } catch (error) {
@@ -263,7 +272,7 @@ export default function KnowledgeManagementPage() {
                 method: SummaryApi.knowledge_delete.method,
             });
             if (res.data?.success) {
-                toast.success('Đã xóa tài liệu tri thức thành công');
+                toast.success(t('adminKnowledge.toast.deleted'));
                 setDeleteTarget(null);
                 fetchDocs();
             }
@@ -280,7 +289,9 @@ export default function KnowledgeManagementPage() {
             setSeeding(true);
             const res = await Axios({ ...SummaryApi.knowledge_seed });
             if (res.data?.success) {
-                toast.success(res.data.message || 'Đã nạp bộ tri thức mẫu thành công');
+                toast.success(
+                    res.data.message || t('adminKnowledge.toast.seededFallback')
+                );
                 fetchDocs();
             }
         } catch (error) {
@@ -297,28 +308,31 @@ export default function KnowledgeManagementPage() {
     const kpiCards = useMemo(
         () => [
             {
-                label: 'Tổng tài liệu',
+                key: 'total',
+                label: t('adminKnowledge.kpi.total'),
                 value: stats.total,
                 accent: 'text-foreground',
                 bg: 'bg-primary/10 text-primary',
                 icon: Database,
             },
             {
-                label: 'Đang bật',
+                key: 'active',
+                label: t('adminKnowledge.kpi.active'),
                 value: stats.active,
                 accent: 'text-emerald-600 dark:text-emerald-400',
                 bg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
                 icon: CheckCircle2,
             },
             {
-                label: 'Tạm tắt',
+                key: 'inactive',
+                label: t('adminKnowledge.kpi.inactive'),
                 value: stats.inactive,
                 accent: 'text-primary dark:text-amber-400',
                 bg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
                 icon: Power,
             },
         ],
-        [stats]
+        [stats, t]
     );
 
     return (
@@ -334,10 +348,10 @@ export default function KnowledgeManagementPage() {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-[17px] sm:text-2xl font-extrabold text-foreground tracking-tight leading-snug">
-                            Quản lý Tri thức Chatbot AI
+                            {t('adminKnowledge.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-relaxed">
-                            Cập nhật giờ mở cửa, chính sách đặt cọc, ưu đãi &amp; FAQ động cho Chatbot AI.
+                            {t('adminKnowledge.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -355,7 +369,7 @@ export default function KnowledgeManagementPage() {
                         ) : (
                             <Sparkles className="w-4 h-4 text-primary" />
                         )}
-                        <span>Nạp tri thức mẫu</span>
+                        <span>{t('adminKnowledge.seedButton')}</span>
                     </Button>
                     <Button
                         type="button"
@@ -364,7 +378,7 @@ export default function KnowledgeManagementPage() {
                         className="h-10 px-2.5 sm:px-4 has-[>svg]:px-2.5 sm:has-[>svg]:px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm cursor-pointer shadow-xs w-full sm:w-auto"
                     >
                         <Plus className="w-4 h-4" />
-                        <span>Thêm tài liệu</span>
+                        <span>{t('adminKnowledge.addButton')}</span>
                     </Button>
                 </div>
             </Card>
@@ -375,7 +389,7 @@ export default function KnowledgeManagementPage() {
                     const Icon = item.icon;
                     return (
                         <Card
-                            key={item.label}
+                            key={item.key}
                             className="p-3 sm:p-4 border-border/80 rounded-2xl bg-card shadow-xs flex flex-row items-center justify-between gap-2 sm:gap-3 min-w-0"
                         >
                             <div className="min-w-0">
@@ -403,8 +417,10 @@ export default function KnowledgeManagementPage() {
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Tìm tiêu đề, nội dung, từ khóa..."
-                            aria-label="Tìm kiếm tài liệu tri thức"
+                            placeholder={t(
+                                'adminKnowledge.filters.searchPlaceholder'
+                            )}
+                            aria-label={t('adminKnowledge.filters.searchAria')}
                             className="pl-9 h-10 rounded-xl bg-background text-xs sm:text-sm"
                         />
                     </div>
@@ -415,16 +431,26 @@ export default function KnowledgeManagementPage() {
                             onValueChange={setCategoryFilter}
                         >
                             <SelectTrigger
-                                aria-label="Lọc theo danh mục"
+                                aria-label={t(
+                                    'adminKnowledge.filters.categoryAria'
+                                )}
                                 className="w-full md:w-48 data-[size=default]:h-10 rounded-xl bg-background text-xs sm:text-sm font-medium"
                             >
-                                <SelectValue placeholder="Tất cả danh mục" />
+                                <SelectValue
+                                    placeholder={t(
+                                        'adminKnowledge.filters.allCategories'
+                                    )}
+                                />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="all">Tất cả danh mục</SelectItem>
+                                <SelectItem value="all">
+                                    {t('adminKnowledge.filters.allCategories')}
+                                </SelectItem>
                                 {CATEGORY_OPTIONS.map((c) => (
                                     <SelectItem key={c.value} value={c.value}>
-                                        {c.label}
+                                        {t(
+                                            `adminKnowledge.categories.${c.value}`
+                                        )}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -435,15 +461,27 @@ export default function KnowledgeManagementPage() {
                             onValueChange={setStatusFilter}
                         >
                             <SelectTrigger
-                                aria-label="Lọc theo trạng thái"
+                                aria-label={t(
+                                    'adminKnowledge.filters.statusAria'
+                                )}
                                 className="w-full md:w-44 data-[size=default]:h-10 rounded-xl bg-background text-xs sm:text-sm font-medium"
                             >
-                                <SelectValue placeholder="Tất cả trạng thái" />
+                                <SelectValue
+                                    placeholder={t(
+                                        'adminKnowledge.filters.allStatuses'
+                                    )}
+                                />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="all">Tất cả trạng thái</SelectItem>
-                                <SelectItem value="active">Đang bật</SelectItem>
-                                <SelectItem value="inactive">Tạm tắt</SelectItem>
+                                <SelectItem value="all">
+                                    {t('adminKnowledge.filters.allStatuses')}
+                                </SelectItem>
+                                <SelectItem value="active">
+                                    {t('adminKnowledge.filters.active')}
+                                </SelectItem>
+                                <SelectItem value="inactive">
+                                    {t('adminKnowledge.filters.inactive')}
+                                </SelectItem>
                             </SelectContent>
                         </Select>
 
@@ -453,8 +491,8 @@ export default function KnowledgeManagementPage() {
                             onClick={fetchDocs}
                             disabled={loading}
                             className="hidden md:inline-flex h-10 px-3.5 rounded-xl cursor-pointer shrink-0"
-                            title="Làm mới danh sách"
-                            aria-label="Làm mới danh sách"
+                            title={t('adminKnowledge.filters.refreshTitle')}
+                            aria-label={t('adminKnowledge.filters.refreshTitle')}
                         >
                             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                         </Button>
@@ -466,7 +504,9 @@ export default function KnowledgeManagementPage() {
             {loading ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-2 text-muted-foreground">
                     <Loader2 className="w-7 h-7 animate-spin text-primary" />
-                    <span className="text-sm font-medium">Đang tải kho tri thức...</span>
+                    <span className="text-sm font-medium">
+                        {t('adminKnowledge.states.loading')}
+                    </span>
                 </div>
             ) : docs.length === 0 ? (
                 <Card className="p-8 sm:p-12 text-center border-border/80 rounded-2xl bg-card shadow-xs space-y-3">
@@ -475,13 +515,13 @@ export default function KnowledgeManagementPage() {
                     </div>
                     <h2 className="text-base sm:text-lg font-bold text-foreground">
                         {hasActiveFilter
-                            ? 'Không tìm thấy tài liệu tri thức phù hợp'
-                            : 'Kho tri thức Chatbot đang trống'}
+                            ? t('adminKnowledge.states.emptyFilteredTitle')
+                            : t('adminKnowledge.states.emptyTitle')}
                     </h2>
                     <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
                         {hasActiveFilter
-                            ? 'Thử đổi từ khóa hoặc xóa bộ lọc để xem toàn bộ tài liệu.'
-                            : 'Bấm "Nạp tri thức mẫu" để khởi tạo nhanh bộ quy định giờ mở cửa, đặt bàn & thanh toán RestoHub, hoặc tạo tài liệu mới.'}
+                            ? t('adminKnowledge.states.emptyFilteredDesc')
+                            : t('adminKnowledge.states.emptyDesc')}
                     </p>
                     <div className="flex flex-wrap justify-center gap-2 pt-2">
                         {!hasActiveFilter && (
@@ -493,7 +533,7 @@ export default function KnowledgeManagementPage() {
                                 className="rounded-xl cursor-pointer"
                             >
                                 <Sparkles className="w-4 h-4 text-primary" />
-                                <span>Nạp tri thức mẫu</span>
+                                <span>{t('adminKnowledge.seedButton')}</span>
                             </Button>
                         )}
                         <Button
@@ -502,7 +542,7 @@ export default function KnowledgeManagementPage() {
                             className="rounded-xl bg-primary text-primary-foreground cursor-pointer"
                         >
                             <Plus className="w-4 h-4" />
-                            <span>Thêm tài liệu mới</span>
+                            <span>{t('adminKnowledge.addNewButton')}</span>
                         </Button>
                     </div>
                 </Card>
@@ -510,7 +550,12 @@ export default function KnowledgeManagementPage() {
                 <div className="grid grid-cols-1 gap-3">
                     {docs.map((doc) => {
                         const catMeta = CATEGORY_MAP[doc.category] || CATEGORY_MAP.other;
+                        const catLabel = t(
+                            `adminKnowledge.categories.${catMeta.value}`
+                        );
                         const hasEn = Boolean(doc?.i18n?.en?.title || doc?.i18n?.en?.content);
+                        const displayTitle = localize(doc, 'title');
+                        const displayContent = localize(doc, 'content');
                         return (
                             <Card
                                 key={doc._id}
@@ -527,10 +572,16 @@ export default function KnowledgeManagementPage() {
                                             <span
                                                 className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${catMeta.badge}`}
                                             >
-                                                {catMeta.label}
+                                                {catLabel}
                                             </span>
                                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-muted/70 text-foreground/85 border border-border/80">
-                                                <span className="hidden sm:inline">Ưu tiên&nbsp;</span>P{doc.priority || 5}
+                                                <span className="hidden sm:inline">
+                                                    {t(
+                                                        'adminKnowledge.card.priorityPrefix'
+                                                    )}
+                                                    &nbsp;
+                                                </span>
+                                                P{doc.priority || 5}
                                             </span>
                                             {hasEn && (
                                                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25">
@@ -545,16 +596,22 @@ export default function KnowledgeManagementPage() {
                                                         : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
                                                 }`}
                                             >
-                                                {doc.isActive ? 'Đang bật' : 'Tạm tắt'}
+                                                {doc.isActive
+                                                    ? t(
+                                                          'adminKnowledge.card.active'
+                                                      )
+                                                    : t(
+                                                          'adminKnowledge.card.inactive'
+                                                      )}
                                             </span>
                                         </div>
 
                                         <h3 className="text-[15px] sm:text-base font-bold text-foreground leading-snug">
-                                            {doc.title}
+                                            {displayTitle}
                                         </h3>
 
                                         <p className="text-xs sm:text-sm text-muted-foreground whitespace-pre-line line-clamp-2 sm:line-clamp-3 leading-relaxed">
-                                            {doc.content}
+                                            {displayContent}
                                         </p>
 
                                         {Array.isArray(doc.keywords) && doc.keywords.length > 0 && (
@@ -589,7 +646,15 @@ export default function KnowledgeManagementPage() {
                                             ) : (
                                                 <Power className="w-3.5 h-3.5" />
                                             )}
-                                            <span>{doc.isActive ? 'Tạm tắt' : 'Bật lại'}</span>
+                                            <span>
+                                                {doc.isActive
+                                                    ? t(
+                                                          'adminKnowledge.card.turnOff'
+                                                      )
+                                                    : t(
+                                                          'adminKnowledge.card.turnOn'
+                                                      )}
+                                            </span>
                                         </Button>
 
                                         <Button
@@ -600,7 +665,9 @@ export default function KnowledgeManagementPage() {
                                             className="h-10 lg:h-9 px-3.5 has-[>svg]:px-3.5 lg:px-3 lg:has-[>svg]:px-3 rounded-xl text-xs font-semibold cursor-pointer shrink-0"
                                         >
                                             <Edit3 className="w-3.5 h-3.5" />
-                                            <span>Sửa</span>
+                                            <span>
+                                                {t('adminKnowledge.card.edit')}
+                                            </span>
                                         </Button>
 
                                         <Button
@@ -608,11 +675,16 @@ export default function KnowledgeManagementPage() {
                                             size="sm"
                                             variant="outline"
                                             onClick={() => setDeleteTarget(doc)}
-                                            aria-label={`Xóa tài liệu ${doc.title}`}
+                                            aria-label={t(
+                                                'adminKnowledge.card.deleteAria',
+                                                { title: displayTitle }
+                                            )}
                                             className="h-10 lg:h-9 w-10 px-0 has-[>svg]:px-0 lg:w-auto lg:px-3 lg:has-[>svg]:px-3 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 cursor-pointer shrink-0"
                                         >
                                             <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
-                                            <span className="hidden lg:inline">Xóa</span>
+                                            <span className="hidden lg:inline">
+                                                {t('adminKnowledge.card.delete')}
+                                            </span>
                                         </Button>
                                     </div>
                                 </div>
@@ -638,7 +710,7 @@ export default function KnowledgeManagementPage() {
                                 disabled={saving}
                                 onClick={() => setModalOpen(false)}
                                 className="absolute top-3 right-3 sm:-top-3.5 sm:-right-3.5 z-50 w-9 h-9 rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 flex items-center justify-center shadow-md sm:shadow-xl cursor-pointer"
-                                aria-label="Đóng"
+                                aria-label={t('adminKnowledge.modal.closeAria')}
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -647,11 +719,13 @@ export default function KnowledgeManagementPage() {
                                 <CardHeader className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 pr-14 sm:pr-6 border-b border-border/60">
                                     <CardTitle className="text-base sm:text-lg font-extrabold text-foreground leading-snug">
                                         {editingDoc
-                                            ? 'Chỉnh sửa tài liệu tri thức'
-                                            : 'Thêm tài liệu tri thức cho Chatbot AI'}
+                                            ? t('adminKnowledge.modal.editTitle')
+                                            : t(
+                                                  'adminKnowledge.modal.createTitle'
+                                              )}
                                     </CardTitle>
                                     <CardDescription className="text-xs sm:text-sm">
-                                        Trợ lý AI sẽ chỉ sử dụng các tài liệu đang ở trạng thái bật (Active).
+                                        {t('adminKnowledge.modal.description')}
                                     </CardDescription>
                                 </CardHeader>
 
@@ -659,7 +733,10 @@ export default function KnowledgeManagementPage() {
                                     <CardContent className="px-4 sm:px-6 py-4 sm:py-5 space-y-4">
                                         <div className="space-y-1.5">
                                             <Label htmlFor="kb-title" className="text-sm font-semibold">
-                                                Tiêu đề <span className="text-rose-500">*</span>
+                                                {t(
+                                                    'adminKnowledge.modal.titleLabel'
+                                                )}{' '}
+                                                <span className="text-rose-500">*</span>
                                             </Label>
                                             <Input
                                                 id="kb-title"
@@ -667,7 +744,9 @@ export default function KnowledgeManagementPage() {
                                                 onChange={(e) =>
                                                     setForm((p) => ({ ...p, title: e.target.value }))
                                                 }
-                                                placeholder="VD: Giờ mở cửa & chính sách dịp lễ Tết"
+                                                placeholder={t(
+                                                    'adminKnowledge.modal.titlePlaceholder'
+                                                )}
                                                 maxLength={150}
                                                 required
                                                 className="h-10 rounded-xl bg-background"
@@ -677,7 +756,9 @@ export default function KnowledgeManagementPage() {
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="kb-category" className="text-sm font-semibold">
-                                                    Danh mục
+                                                    {t(
+                                                        'adminKnowledge.modal.categoryLabel'
+                                                    )}
                                                 </Label>
                                                 <select
                                                     id="kb-category"
@@ -689,7 +770,9 @@ export default function KnowledgeManagementPage() {
                                                 >
                                                     {CATEGORY_OPTIONS.map((c) => (
                                                         <option key={c.value} value={c.value}>
-                                                            {c.label}
+                                                            {t(
+                                                                `adminKnowledge.categories.${c.value}`
+                                                            )}
                                                         </option>
                                                     ))}
                                                 </select>
@@ -697,7 +780,9 @@ export default function KnowledgeManagementPage() {
 
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="kb-priority" className="text-sm font-semibold">
-                                                    Độ ưu tiên (1 – 10)
+                                                    {t(
+                                                        'adminKnowledge.modal.priorityLabel'
+                                                    )}
                                                 </Label>
                                                 <Input
                                                     id="kb-priority"
@@ -715,7 +800,9 @@ export default function KnowledgeManagementPage() {
 
                                         <div className="space-y-1.5">
                                             <Label htmlFor="kb-keywords" className="text-sm font-semibold">
-                                                Từ khóa tìm kiếm (phân tách bằng dấu phẩy)
+                                                {t(
+                                                    'adminKnowledge.modal.keywordsLabel'
+                                                )}
                                             </Label>
                                             <Input
                                                 id="kb-keywords"
@@ -723,7 +810,9 @@ export default function KnowledgeManagementPage() {
                                                 onChange={(e) =>
                                                     setForm((p) => ({ ...p, keywordsText: e.target.value }))
                                                 }
-                                                placeholder="VD: giờ mở cửa, lễ tết, hotline, đặt cọc"
+                                                placeholder={t(
+                                                    'adminKnowledge.modal.keywordsPlaceholder'
+                                                )}
                                                 className="h-10 rounded-xl bg-background"
                                             />
                                         </div>
@@ -731,7 +820,10 @@ export default function KnowledgeManagementPage() {
                                         <div className="space-y-1.5">
                                             <div className="flex items-center justify-between">
                                                 <Label htmlFor="kb-content" className="text-sm font-semibold">
-                                                    Nội dung tri thức <span className="text-rose-500">*</span>
+                                                    {t(
+                                                        'adminKnowledge.modal.contentLabel'
+                                                    )}{' '}
+                                                    <span className="text-rose-500">*</span>
                                                 </Label>
                                                 <span className="text-[11px] text-muted-foreground">
                                                     {form.content.length}/4000
@@ -744,7 +836,9 @@ export default function KnowledgeManagementPage() {
                                                 onChange={(e) =>
                                                     setForm((p) => ({ ...p, content: e.target.value }))
                                                 }
-                                                placeholder="Nhập nội dung chính xác để AI trả lời khách hàng (không chèn thẻ HTML/script)..."
+                                                placeholder={t(
+                                                    'adminKnowledge.modal.contentPlaceholder'
+                                                )}
                                                 maxLength={4000}
                                                 required
                                                 className="rounded-xl bg-background resize-y"
@@ -760,7 +854,11 @@ export default function KnowledgeManagementPage() {
                                                 }
                                                 className="accent-emerald-600 w-4 h-4 rounded cursor-pointer"
                                             />
-                                            <span>Kích hoạt ngay cho Chatbot AI sử dụng</span>
+                                            <span>
+                                                {t(
+                                                    'adminKnowledge.modal.activeNowLabel'
+                                                )}
+                                            </span>
                                         </label>
 
                                         {/* Collapsible Optional English Translation */}
@@ -772,7 +870,11 @@ export default function KnowledgeManagementPage() {
                                             >
                                                 <span className="flex items-center gap-1.5">
                                                     <Globe className="w-3.5 h-3.5 text-indigo-500" />
-                                                    <span>Bản dịch tiếng Anh (tùy chọn — cho khách EN)</span>
+                                                    <span>
+                                                        {t(
+                                                            'adminKnowledge.modal.enSectionTitle'
+                                                        )}
+                                                    </span>
                                                 </span>
                                                 <ChevronDown
                                                     className={`w-4 h-4 transition-transform ${
@@ -784,7 +886,9 @@ export default function KnowledgeManagementPage() {
                                                 <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-border/60">
                                                     <div className="space-y-1">
                                                         <Label htmlFor="kb-en-title" className="text-xs font-semibold">
-                                                            English Title
+                                                            {t(
+                                                                'adminKnowledge.modal.enTitleLabel'
+                                                            )}
                                                         </Label>
                                                         <Input
                                                             id="kb-en-title"
@@ -792,14 +896,18 @@ export default function KnowledgeManagementPage() {
                                                             onChange={(e) =>
                                                                 setForm((p) => ({ ...p, enTitle: e.target.value }))
                                                             }
-                                                            placeholder="E.g. Opening Hours & Holiday Policy"
+                                                            placeholder={t(
+                                                                'adminKnowledge.modal.enTitlePlaceholder'
+                                                            )}
                                                             maxLength={150}
                                                             className="h-9 rounded-xl bg-background text-sm"
                                                         />
                                                     </div>
                                                     <div className="space-y-1">
                                                         <Label htmlFor="kb-en-content" className="text-xs font-semibold">
-                                                            English Content
+                                                            {t(
+                                                                'adminKnowledge.modal.enContentLabel'
+                                                            )}
                                                         </Label>
                                                         <Textarea
                                                             id="kb-en-content"
@@ -808,7 +916,9 @@ export default function KnowledgeManagementPage() {
                                                             onChange={(e) =>
                                                                 setForm((p) => ({ ...p, enContent: e.target.value }))
                                                             }
-                                                            placeholder="Enter English version for international guests..."
+                                                            placeholder={t(
+                                                                'adminKnowledge.modal.enContentPlaceholder'
+                                                            )}
                                                             maxLength={4000}
                                                             className="rounded-xl bg-background text-sm"
                                                         />
@@ -831,7 +941,7 @@ export default function KnowledgeManagementPage() {
                                                 onClick={() => setModalOpen(false)}
                                                 className="flex-1 sm:flex-none h-10 px-4 rounded-xl cursor-pointer"
                                             >
-                                                Hủy
+                                                {t('adminKnowledge.modal.cancel')}
                                             </Button>
                                             <Button
                                                 type="submit"
@@ -842,12 +952,20 @@ export default function KnowledgeManagementPage() {
                                                 {saving ? (
                                                     <>
                                                         <Loader2 className="w-4 h-4 animate-spin" />
-                                                        <span>Đang lưu...</span>
+                                                        <span>
+                                                            {t(
+                                                                'adminKnowledge.modal.saving'
+                                                            )}
+                                                        </span>
                                                     </>
                                                 ) : editingDoc ? (
-                                                    'Cập nhật tài liệu'
+                                                    t(
+                                                        'adminKnowledge.modal.submitEdit'
+                                                    )
                                                 ) : (
-                                                    'Lưu tài liệu'
+                                                    t(
+                                                        'adminKnowledge.modal.submitCreate'
+                                                    )
                                                 )}
                                             </Button>
                                         </div>
@@ -865,10 +983,16 @@ export default function KnowledgeManagementPage() {
                     close={() => setDeleteTarget(null)}
                     cancel={() => setDeleteTarget(null)}
                     confirm={handleConfirmDelete}
-                    title="Xóa tài liệu tri thức"
-                    message={`Bạn có chắc muốn xóa tài liệu "${deleteTarget.title}"? Chatbot AI sẽ ngay lập tức ngừng sử dụng tài liệu này.`}
-                    confirmText={deleting ? 'Đang xóa...' : 'Xóa tài liệu'}
-                    cancelText="Hủy"
+                    title={t('adminKnowledge.confirm.deleteTitle')}
+                    message={t('adminKnowledge.confirm.deleteMessage', {
+                        title: localize(deleteTarget, 'title'),
+                    })}
+                    confirmText={
+                        deleting
+                            ? t('adminKnowledge.confirm.deleting')
+                            : t('adminKnowledge.confirm.deleteConfirm')
+                    }
+                    cancelText={t('adminKnowledge.confirm.cancel')}
                     confirmVariant="destructive"
                 />
             )}

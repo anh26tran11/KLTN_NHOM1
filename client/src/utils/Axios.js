@@ -24,6 +24,8 @@ Axios.interceptors.request.use(
         if (accessToken) {
             config.headers.Authorization = `Bearer ${accessToken}`;
         }
+        const currentLang = localStorage.getItem("restohub_lang") === "en" ? "en" : "vi";
+        config.headers["Accept-Language"] = currentLang;
         return config;
     },
     (error) => Promise.reject(error)

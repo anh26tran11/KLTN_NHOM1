@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Axios from './Axios';
 import SummaryApi from '../common/SummaryApi';
+import { getStoredLanguage, translateServerMessage } from '../i18n/serverMessages';
 
 const CONFIG_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -77,9 +78,12 @@ export async function fetchPublicPaymentConfig({ forceRefresh = false } = {}) {
         .then((res) => {
             const normalized = normalizePaymentConfig(res?.data?.data);
             if (!res?.data?.success || !normalized) {
+                const lang = getStoredLanguage();
                 throw new Error(
-                    res?.data?.message ||
-                        'Hệ thống thanh toán chuyển khoản chưa được cấu hình đầy đủ.'
+                    translateServerMessage(res?.data?.message, lang) ||
+                        (lang === 'en'
+                            ? 'Bank transfer payment system is not fully configured.'
+                            : 'Hệ thống thanh toán chuyển khoản chưa được cấu hình đầy đủ.')
                 );
             }
             cachedConfig = normalized;
@@ -90,10 +94,12 @@ export async function fetchPublicPaymentConfig({ forceRefresh = false } = {}) {
             if (forceRefresh) {
                 clearPaymentConfigCache();
             }
+            const lang = getStoredLanguage();
             const msg =
-                err?.response?.data?.message ||
-                err?.message ||
-                'Không thể tải thông tin tài khoản ngân hàng. Vui lòng thử lại.';
+                translateServerMessage(err?.response?.data?.message || err?.message, lang) ||
+                (lang === 'en'
+                    ? 'Unable to load bank account details. Please try again.'
+                    : 'Không thể tải thông tin tài khoản ngân hàng. Vui lòng thử lại.');
             throw new Error(msg);
         })
         .finally(() => {
@@ -138,9 +144,12 @@ export function usePaymentConfig({ enabled = true, initialConfig = null } = {}) 
         } catch (err) {
             if (mountedRef.current) {
                 setConfig(null);
+                const lang = getStoredLanguage();
                 setError(
-                    err?.message ||
-                        'Không thể tải thông tin tài khoản ngân hàng. Vui lòng thử lại.'
+                    translateServerMessage(err?.message, lang) ||
+                        (lang === 'en'
+                            ? 'Unable to load bank account details. Please try again.'
+                            : 'Không thể tải thông tin tài khoản ngân hàng. Vui lòng thử lại.')
                 );
             }
             return null;

@@ -11,6 +11,7 @@ import { getSocket } from '../utils/socket';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import { toast } from 'react-hot-toast';
+import { getStoredLanguage } from '../i18n/serverMessages';
 
 const SupportChatContext = createContext();
 
@@ -74,8 +75,11 @@ export const SupportChatProvider = ({ children }) => {
 
             // Show toast if not on the chat page
             if (window.location.pathname !== '/dashboard/support-chat') {
+                const isEn = getStoredLanguage() === 'en';
                 toast.success(
-                    `Tin nhắn mới từ ${customerName}: "${lastMessage}"`,
+                    isEn
+                        ? `New message from ${customerName}: "${lastMessage}"`
+                        : `Tin nhắn mới từ ${customerName}: "${lastMessage}"`,
                     {
                         duration: 4000,
                         icon: '💬',

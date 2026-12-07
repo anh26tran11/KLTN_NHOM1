@@ -13,14 +13,37 @@ import toast from 'react-hot-toast';
 import { Mail, QrCode, CheckCircle2, Clock, Copy } from 'lucide-react';
 import PaymentQrImage from './PaymentQrImage';
 import BookingShareCard from './BookingShareCard';
+import { useLanguage } from '@/context/LanguageContext';
 import {
     usePaymentConfig,
     formatBankDisplayName,
     buildVietQRUrl,
 } from '../utils/paymentConfig';
 
+const LOCATION_KEY_MAP = {
+    'Tầng 1': 'adminTables.locations.floor1',
+    'Tầng 2': 'adminTables.locations.floor2',
+    'Tầng 3': 'adminTables.locations.floor3',
+    'Phòng VIP': 'adminTables.locations.vipRoom',
+    'Khu VIP': 'adminTables.locations.vipArea',
+    'Ngoài trời': 'adminTables.locations.outdoor',
+    'Sân vườn': 'adminTables.locations.garden',
+    'Ban công': 'adminTables.locations.balcony',
+    'Khu gia đình': 'adminTables.locations.familyArea',
+    'Gần cửa sổ': 'adminTables.locations.windowSeat',
+};
+
 const ViewBookingDetails = ({ close, data }) => {
+    const { t, language, localize } = useLanguage();
     const [sendingMail, setSendingMail] = useState(false);
+
+    const translateLocation = (loc) => {
+        if (!loc || loc === 'Chưa xác định') {
+            return t('adminTables.locations.unspecified');
+        }
+        const key = LOCATION_KEY_MAP[loc];
+        return key ? t(key) : loc;
+    };
 
     const depositAmount = Number(data.depositAmount || 500000);
     const paymentCode = data.paymentIntentId || `RSH${data._id.toString().slice(-6).toUpperCase()}`;
@@ -48,10 +71,10 @@ const ViewBookingDetails = ({ close, data }) => {
                 data: { bookingId: data._id }
             });
             if (res.data.success) {
-                toast.success(res.data.message || 'Đã gửi lại email mã QR đặt cọc 500.000đ cho khách!');
+                toast.success(res.data.message || t('adminBookings.details.toasts.resendSuccess'));
             }
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Không thể gửi lại email đặt cọc');
+            toast.error(err.response?.data?.message || t('adminBookings.details.toasts.resendError'));
         } finally {
             setSendingMail(false);
         }
@@ -59,14 +82,14 @@ const ViewBookingDetails = ({ close, data }) => {
 
     const handleCopy = (text, msg) => {
         navigator.clipboard.writeText(text);
-        toast.success(msg || 'Đã sao chép!');
+        toast.success(msg || t('adminBookings.details.toasts.copied'));
     };
     const getStatusText = (status) => {
         const statusMap = {
-            pending: 'Chờ xác nhận',
-            confirmed: 'Đã xác nhận',
-            cancelled: 'Đã hủy',
-            completed: 'Hoàn thành',
+            pending: t('adminBookings.status.pending'),
+            confirmed: t('adminBookings.status.confirmed'),
+            cancelled: t('adminBookings.status.cancelled'),
+            completed: t('adminBookings.status.completed'),
         };
         return statusMap[status] || status;
     };
@@ -82,12 +105,15 @@ const ViewBookingDetails = ({ close, data }) => {
     };
 
     const getPaymentStatusText = (status) => {
+        if (status === 'Đã thanh toán' || status === 'paid' || status === 'PAID') {
+            return t('adminBookings.details.paymentStatus.paid');
+        }
         const statusMap = {
-            pending: 'Chưa thanh toán',
-            paid: 'Đã thanh toán',
-            failed: 'Thất bại',
+            pending: t('adminBookings.details.paymentStatus.pending'),
+            paid: t('adminBookings.details.paymentStatus.paid'),
+            failed: t('adminBookings.details.paymentStatus.failed'),
         };
-        return statusMap[status] || status || 'Chưa thanh toán';
+        return statusMap[status] || status || t('adminBookings.details.paymentStatus.pending');
     };
 
     // Lắng nghe phím ESC để đóng modal
@@ -113,8 +139,8 @@ const ViewBookingDetails = ({ close, data }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('adminBookings.details.closeTooltip')}
+                    aria-label={t('adminBookings.details.closeAria')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10 
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/60 
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer backdrop-blur-sm"
@@ -130,7 +156,7 @@ const ViewBookingDetails = ({ close, data }) => {
                     <CardHeader className="px-6 pt-5 pb-3 border-b border-border/60">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-lg text-highlight font-black uppercase tracking-wide">
-                                Chi tiết đặt bàn
+                                {t('adminBookings.details.title')}
                             </CardTitle>
                         </div>
                     </CardHeader>
@@ -140,13 +166,13 @@ const ViewBookingDetails = ({ close, data }) => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div className="space-y-1 sm:space-y-2 min-w-0">
                             <Label className="text-muted-foreground">
-                                Mã đặt bàn
+                                {t('adminBookings.details.bookingId')}
                             </Label>
                             <p className="font-mono text-xs sm:text-sm font-medium break-all">{data._id}</p>
                         </div>
                         <div className="space-y-1 sm:space-y-2 min-w-0">
                             <Label className="text-muted-foreground">
-                                Trạng thái
+                                {t('adminBookings.details.status')}
                             </Label>
                             <p
                                 className={`font-bold ${getStatusColor(
@@ -163,12 +189,12 @@ const ViewBookingDetails = ({ close, data }) => {
                     {/* Customer Info */}
                     <div>
                         <h3 className="font-semibold text-base mb-3">
-                            Thông tin khách hàng
+                            {t('adminBookings.details.customerInfo')}
                         </h3>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label className="text-muted-foreground">
-                                    Tên khách hàng
+                                    {t('adminBookings.details.customerName')}
                                 </Label>
                                 <p className="font-medium">
                                     {data.customerName}
@@ -176,14 +202,14 @@ const ViewBookingDetails = ({ close, data }) => {
                             </div>
                             <div className="space-y-2">
                                 <Label className="text-muted-foreground">
-                                    Số điện thoại
+                                    {t('adminBookings.details.phone')}
                                 </Label>
                                 <p className="font-medium">{data.phone}</p>
                             </div>
                             {data.email && (
                                 <div className="space-y-2 col-span-2 min-w-0">
                                     <Label className="text-muted-foreground">
-                                        Email
+                                        {t('adminBookings.details.email')}
                                     </Label>
                                     <p className="font-medium break-all">{data.email}</p>
                                 </div>
@@ -196,12 +222,12 @@ const ViewBookingDetails = ({ close, data }) => {
                     {/* Booking Details */}
                     <div>
                         <h3 className="font-semibold text-base mb-3">
-                            Thông tin đặt bàn
+                            {t('adminBookings.details.bookingInfo')}
                         </h3>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label className="text-muted-foreground">
-                                    Số bàn
+                                    {t('adminBookings.details.tableNumber')}
                                 </Label>
                                 <p className="font-medium">
                                     {data.tableId?.tableNumber || 'N/A'}
@@ -209,20 +235,20 @@ const ViewBookingDetails = ({ close, data }) => {
                             </div>
                             <div className="space-y-2">
                                 <Label className="text-muted-foreground">
-                                    Số người
+                                    {t('adminBookings.details.guests')}
                                 </Label>
                                 <p className="font-medium">
-                                    {data.numberOfGuests} người
+                                    {t('adminBookings.details.guestsValue', { count: data.numberOfGuests })}
                                 </p>
                             </div>
                             <div className="space-y-2">
                                 <Label className="text-muted-foreground">
-                                    Ngày đặt
+                                    {t('adminBookings.details.bookingDate')}
                                 </Label>
                                 <p className="font-medium">
                                     {data.bookingDate
                                         ? new Date(data.bookingDate).toLocaleDateString(
-                                              'vi-VN',
+                                              language === 'en' ? 'en-GB' : 'vi-VN',
                                               { timeZone: 'Asia/Ho_Chi_Minh' }
                                           )
                                         : '—'}
@@ -230,7 +256,7 @@ const ViewBookingDetails = ({ close, data }) => {
                             </div>
                             <div className="space-y-2">
                                 <Label className="text-muted-foreground">
-                                    Giờ đặt
+                                    {t('adminBookings.details.bookingTime')}
                                 </Label>
                                 <p className="font-medium">
                                     {data.bookingTime}
@@ -239,10 +265,10 @@ const ViewBookingDetails = ({ close, data }) => {
                             {data.tableId?.location && (
                                 <div className="space-y-2 col-span-2">
                                     <Label className="text-muted-foreground">
-                                        Vị trí bàn
+                                        {t('adminBookings.details.tableLocation')}
                                     </Label>
                                     <p className="font-medium">
-                                        {data.tableId.location}
+                                        {translateLocation(data.tableId.location)}
                                     </p>
                                 </div>
                             )}
@@ -254,14 +280,15 @@ const ViewBookingDetails = ({ close, data }) => {
                             <Divider />
                             <div>
                                 <h3 className="font-semibold text-base mb-3">
-                                    Thông tin đặt món trước
+                                    {t('adminBookings.details.preOrderInfo')}
                                 </h3>
                                 <div className="space-y-3">
                                     <div className="flex justify-between items-center text-sm">
                                         <div className="flex items-center gap-2 flex-1 pr-4">
                                             <span className="font-medium">
-                                                {data.preOrderId.product_details
-                                                    ?.name || 'Combo món ăn'}
+                                                {localize(data.preOrderId.product_details, 'name') ||
+                                                    data.preOrderId.product_details?.name ||
+                                                    t('adminBookings.details.defaultPreOrderName')}
                                             </span>
                                         </div>
                                         <span className="font-medium whitespace-nowrap">
@@ -273,7 +300,7 @@ const ViewBookingDetails = ({ close, data }) => {
                                     </div>
                                     <div className="flex justify-between items-center pt-2 border-t border-dashed mt-2">
                                         <span className="font-bold">
-                                            Tổng tiền món:
+                                            {t('adminBookings.details.preOrderTotal')}
                                         </span>
                                         <span className="font-bold text-purple-600">
                                             {data.preOrderTotal?.toLocaleString(
@@ -284,7 +311,7 @@ const ViewBookingDetails = ({ close, data }) => {
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-gray-500">
-                                            Trạng thái thanh toán:
+                                            {t('adminBookings.details.paymentStatusLabel')}
                                         </span>
                                         <span
                                             className={`font-medium ${
@@ -314,7 +341,7 @@ const ViewBookingDetails = ({ close, data }) => {
                             <Divider />
                             <div className="space-y-2">
                                 <Label className="text-muted-foreground">
-                                    Yêu cầu đặc biệt
+                                    {t('adminBookings.details.specialRequests')}
                                 </Label>
                                 <p className="font-medium whitespace-pre-wrap">
                                     {data.specialRequests}
@@ -331,7 +358,7 @@ const ViewBookingDetails = ({ close, data }) => {
                             <div className="flex items-center gap-2 min-w-0">
                                 <QrCode className="w-5 h-5 text-orange-600 dark:text-orange-400 shrink-0" />
                                 <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
-                                    Tiền cọc giữ bàn (SePay)
+                                    {t('adminBookings.details.depositHeading')}
                                 </h3>
                             </div>
                             <span
@@ -343,11 +370,14 @@ const ViewBookingDetails = ({ close, data }) => {
                             >
                                 {data.depositPaid ? (
                                     <>
-                                        <CheckCircle2 size={13} /> Đã nhận {depositAmount.toLocaleString('vi-VN')}đ
+                                        <CheckCircle2 size={13} />{' '}
+                                        {t('adminBookings.details.depositReceivedBadge', {
+                                            amount: depositAmount.toLocaleString('vi-VN'),
+                                        })}
                                     </>
                                 ) : (
                                     <>
-                                        <Clock size={13} /> Chờ thanh toán cọc
+                                        <Clock size={13} /> {t('adminBookings.details.depositPendingBadge')}
                                     </>
                                 )}
                             </span>
@@ -356,8 +386,14 @@ const ViewBookingDetails = ({ close, data }) => {
                         {data.depositPaid ? (
                             <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
                                 <div>
-                                    <p className="font-bold">Đã nhận đủ {depositAmount.toLocaleString('vi-VN')}đ tiền cọc</p>
-                                    <p className="text-[11px] opacity-80 mt-0.5">Mã SePay: {paymentCode} · Đã gửi email xác nhận cho khách</p>
+                                    <p className="font-bold">
+                                        {t('adminBookings.details.depositReceivedTitle', {
+                                            amount: depositAmount.toLocaleString('vi-VN'),
+                                        })}
+                                    </p>
+                                    <p className="text-[11px] opacity-80 mt-0.5">
+                                        {t('adminBookings.details.depositReceivedSub', { code: paymentCode })}
+                                    </p>
                                 </div>
                                 <span className="text-xl">✅</span>
                             </div>
@@ -374,56 +410,68 @@ const ViewBookingDetails = ({ close, data }) => {
                                             configError={paymentConfigError}
                                             onRetryConfig={reloadPaymentConfig}
                                         />
-                                        <span className="text-[10px] text-zinc-500 mt-1 font-mono">Quét VietQR SePay</span>
+                                        <span className="text-[10px] text-zinc-500 mt-1 font-mono">
+                                            {t('adminBookings.details.scanQrLabel')}
+                                        </span>
                                     </div>
 
                                     <div className="space-y-1.5 text-xs">
                                         {paymentConfig ? (
                                             <>
                                                 <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                                    <span className="text-muted-foreground">Ngân hàng:</span>
+                                                    <span className="text-muted-foreground">{t('adminBookings.details.bankLabel')}</span>
                                                     <strong className="text-zinc-900 dark:text-zinc-100">{displayBankName}</strong>
                                                 </div>
                                                 <div className="flex justify-between items-center py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                                    <span className="text-muted-foreground">Số TK:</span>
+                                                    <span className="text-muted-foreground">{t('adminBookings.details.accountNoLabel')}</span>
                                                     <div className="flex items-center gap-1">
                                                         <strong className="font-mono text-zinc-900 dark:text-zinc-100">{paymentConfig.accountNumber}</strong>
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleCopy(paymentConfig.accountNumber, 'Đã chép số tài khoản!')}
+                                                            onClick={() =>
+                                                                handleCopy(
+                                                                    paymentConfig.accountNumber,
+                                                                    t('adminBookings.details.toasts.copiedAccount')
+                                                                )
+                                                            }
                                                             className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded text-muted-foreground hover:text-foreground"
-                                                            title="Sao chép"
+                                                            title={t('adminBookings.details.copyTitle')}
                                                         >
                                                             <Copy size={12} />
                                                         </button>
                                                     </div>
                                                 </div>
                                                 <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                                    <span className="text-muted-foreground">Chủ TK:</span>
+                                                    <span className="text-muted-foreground">{t('adminBookings.details.accountNameLabel')}</span>
                                                     <strong className="text-zinc-900 dark:text-zinc-100 uppercase">{paymentConfig.accountName}</strong>
                                                 </div>
                                             </>
                                         ) : (
                                             <div className="py-2 px-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
                                                 {paymentConfigLoading
-                                                    ? 'Đang tải thông tin tài khoản ngân hàng...'
-                                                    : paymentConfigError || 'Chưa cấu hình tài khoản ngân hàng.'}
+                                                    ? t('adminBookings.details.loadingBankConfig')
+                                                    : paymentConfigError || t('adminBookings.details.noBankConfig')}
                                             </div>
                                         )}
                                         <div className="flex justify-between py-1 border-b border-zinc-100 dark:border-zinc-800">
-                                            <span className="text-muted-foreground">Tiền cọc:</span>
+                                            <span className="text-muted-foreground">{t('adminBookings.details.depositAmountLabel')}</span>
                                             <strong className="text-orange-600 dark:text-orange-400 font-bold">{depositAmount.toLocaleString('vi-VN')} đ</strong>
                                         </div>
                                         <div className="flex justify-between items-center py-1">
-                                            <span className="text-muted-foreground">Nội dung CK:</span>
+                                            <span className="text-muted-foreground">{t('adminBookings.details.transferContentLabel')}</span>
                                             <div className="flex items-center gap-1">
                                                 <span className="font-mono font-bold text-orange-600 dark:text-orange-400 bg-orange-100 dark:bg-orange-950 px-1.5 py-0.5 rounded text-[11px]">
                                                     {paymentCode}
                                                 </span>
                                                 <button
-                                                    onClick={() => handleCopy(paymentCode, 'Đã chép mã nội dung!')}
+                                                    onClick={() =>
+                                                        handleCopy(
+                                                            paymentCode,
+                                                            t('adminBookings.details.toasts.copiedCode')
+                                                        )
+                                                    }
                                                     className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded text-muted-foreground hover:text-foreground"
-                                                    title="Sao chép"
+                                                    title={t('adminBookings.details.copyTitle')}
                                                 >
                                                     <Copy size={12} />
                                                 </button>
@@ -442,7 +490,9 @@ const ViewBookingDetails = ({ close, data }) => {
                                             className="bg-orange-600 hover:bg-orange-700 text-white text-xs h-8 px-3 rounded-lg flex items-center gap-1.5"
                                         >
                                             <Mail size={13} />
-                                            {sendingMail ? 'Đang gửi email...' : 'Gửi lại email mã QR cho khách'}
+                                            {sendingMail
+                                                ? t('adminBookings.details.sendingEmail')
+                                                : t('adminBookings.details.resendEmailBtn')}
                                         </Button>
                                     </div>
                                 )}
@@ -463,7 +513,7 @@ const ViewBookingDetails = ({ close, data }) => {
                     {/* Timestamps */}
                     <div className="grid grid-cols-2 gap-4 text-xs text-muted-foreground">
                         <div className="space-y-1">
-                            <Label>Ngày tạo</Label>
+                            <Label>{t('adminBookings.details.createdAt')}</Label>
                             <p>
                                 {format(
                                     new Date(data.createdAt),
@@ -472,7 +522,7 @@ const ViewBookingDetails = ({ close, data }) => {
                             </p>
                         </div>
                         <div className="space-y-1">
-                            <Label>Cập nhật lần cuối</Label>
+                            <Label>{t('adminBookings.details.updatedAt')}</Label>
                             <p>
                                 {format(
                                     new Date(data.updatedAt),
@@ -500,7 +550,7 @@ const ViewBookingDetails = ({ close, data }) => {
                                 className="h-10 px-6 rounded-xl font-bold text-xs sm:text-sm bg-muted/80 hover:bg-muted text-foreground border border-border/80 hover:border-orange-500/60 hover:text-orange-500 shadow-sm hover:shadow-md transition-all flex items-center gap-2 cursor-pointer active:scale-95"
                             >
                                 <IoClose size={18} className="text-muted-foreground group-hover:text-orange-500" />
-                                <span>Đóng cửa sổ</span>
+                                <span>{t('adminBookings.details.closeWindowBtn')}</span>
                             </Button>
                         </GlareHover>
                     </div>

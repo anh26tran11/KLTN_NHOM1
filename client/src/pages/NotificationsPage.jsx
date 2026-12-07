@@ -20,9 +20,10 @@ import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
 import { formatTime } from '../utils/formatTime';
 import { useLanguage } from '../context/LanguageContext';
+import { localizeNotificationText } from '../i18n/serverMessages';
 
 export default function NotificationsPage() {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const navigate = useNavigate();
     const user = useSelector((state) => state.user);
     const [notifications, setNotifications] = useState([]);
@@ -467,7 +468,7 @@ export default function NotificationsPage() {
                                                 )}
 
                                                 <span className="text-xs text-muted-foreground">
-                                                    · {formatTime(item.createdAt)}
+                                                    · {formatTime(item.createdAt, language)}
                                                 </span>
                                             </div>
 
@@ -480,12 +481,12 @@ export default function NotificationsPage() {
                                                     />
                                                 )}
                                                 <h3 className="text-sm sm:text-base font-bold text-foreground truncate sm:whitespace-normal">
-                                                    {item.title}
+                                                    {localizeNotificationText(item.title, language)}
                                                 </h3>
                                             </div>
 
                                             <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 sm:line-clamp-none sm:whitespace-pre-line leading-relaxed">
-                                                {item.message}
+                                                {localizeNotificationText(item.message, language)}
                                             </p>
                                         </div>
                                     </div>

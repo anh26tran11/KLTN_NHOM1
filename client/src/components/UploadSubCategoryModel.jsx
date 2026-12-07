@@ -27,12 +27,16 @@ import {
     SelectTrigger,
     SelectValue,
 } from './ui/select';
+import EnglishFieldsSection from './EnglishFieldsSection';
+import { useLanguage } from '@/context/LanguageContext';
 
 const UploadSubCategoryModel = ({ close, fetchData }) => {
+    const { t, localize } = useLanguage();
     const [subCategoryData, setSubCategoryData] = useState({
         name: '',
         image: '',
         category: [],
+        i18n: { en: { name: '' } },
     });
 
     const [loading, setLoading] = useState(false);
@@ -89,15 +93,23 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
         e.preventDefault();
 
         if (!subCategoryData.name.trim()) {
-            AxiosToastError({ message: 'Vui lòng nhập tên loại sản phẩm' });
+            AxiosToastError({
+                message: t('adminCatalog.subCategory.validationNameRequired'),
+            });
             return;
         }
         if (!subCategoryData.image) {
-            AxiosToastError({ message: 'Vui lòng tải ảnh loại sản phẩm' });
+            AxiosToastError({
+                message: t('adminCatalog.subCategory.validationImageRequired'),
+            });
             return;
         }
         if (subCategoryData.category.length === 0) {
-            AxiosToastError({ message: 'Vui lòng chọn ít nhất 1 danh mục cha' });
+            AxiosToastError({
+                message: t(
+                    'adminCatalog.subCategory.validationCategoryRequired'
+                ),
+            });
             return;
         }
 
@@ -143,8 +155,8 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('adminCatalog.common.closeEsc')}
+                    aria-label={t('adminCatalog.common.close')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer"
@@ -156,7 +168,7 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                     <CardHeader className="pt-5 pb-3 sticky top-0 bg-card z-10 border-b border-border/50">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-lg text-highlight font-bold uppercase tracking-wide">
-                                Thêm loại sản phẩm
+                                {t('adminCatalog.subCategory.addModalTitle')}
                             </CardTitle>
                         </div>
                     </CardHeader>
@@ -165,13 +177,16 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                     <CardContent className="py-4 space-y-5 text-sm">
                         <div className="space-y-2">
                             <Label id="name" htmlFor="name">
-                                Tên (<span className="text-red-500">*</span>)
+                                {t('adminCatalog.subCategory.nameLabel')} (
+                                <span className="text-red-500">*</span>)
                             </Label>
                             <Input
                                 type="text"
                                 className="text-sm h-12"
                                 id="name"
-                                placeholder="Nhập tên loại sản phẩm"
+                                placeholder={t(
+                                    'adminCatalog.subCategory.namePlaceholder'
+                                )}
                                 name="name"
                                 value={subCategoryData.name}
                                 onChange={handleOnChange}
@@ -179,10 +194,23 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                             />
                         </div>
 
+                        {/* Optional English Translation */}
+                        <EnglishFieldsSection
+                            fields={['name']}
+                            enData={subCategoryData.i18n?.en}
+                            onChange={(en) =>
+                                setSubCategoryData((prev) => ({
+                                    ...prev,
+                                    i18n: { ...prev.i18n, en },
+                                }))
+                            }
+                        />
+
                         {/* Image Upload */}
                         <div className="space-y-2">
                             <Label htmlFor="image">
-                                Hình ảnh <span className="text-red-500">*</span>
+                                {t('adminCatalog.common.image')}{' '}
+                                <span className="text-red-500">*</span>
                             </Label>
                             <Label
                                 htmlFor="image"
@@ -197,12 +225,16 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                                     <div className="relative">
                                         <img
                                             src={subCategoryData.image}
-                                            alt="Preview"
+                                            alt={t(
+                                                'adminCatalog.common.previewAlt'
+                                            )}
                                             className="sm:h-40 h-32 mx-auto object-contain rounded-lg"
                                         />
                                         <div className="absolute inset-0 bg-black bg-opacity-0 hover:bg-opacity-10 rounded-lg transition-all flex items-center justify-center">
                                             <span className="text-white bg-black/70 text-xs px-2 py-1 rounded">
-                                                Thay đổi ảnh
+                                                {t(
+                                                    'adminCatalog.common.changeImage'
+                                                )}
                                             </span>
                                         </div>
                                     </div>
@@ -216,10 +248,14 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                                         </div>
                                         <div className="sm:text-sm text-xs text-red-500">
                                             <p className="font-medium">
-                                                Tải ảnh lên
+                                                {t(
+                                                    'adminCatalog.common.uploadImage'
+                                                )}
                                             </p>
                                             <p className="sm:text-xs text-[10px] text-red-300">
-                                                PNG, JPG, JPEG (tối đa 10MB)
+                                                {t(
+                                                    'adminCatalog.common.imageHint10MB'
+                                                )}
                                             </p>
                                         </div>
                                     </div>
@@ -236,7 +272,7 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
 
                         <div className="space-y-2">
                             <Label>
-                                Danh mục (
+                                {t('adminCatalog.subCategory.categoryLabel')} (
                                 <span className="text-red-500">*</span>)
                             </Label>
 
@@ -254,7 +290,7 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                                             key={cate._id + 'selectedValue'}
                                             className="inline-flex items-center gap-2 bg-rose-600/90 text-white sm:text-sm text-xs px-3 py-1 rounded-full"
                                         >
-                                            {cate.name}
+                                            {localize(cate, 'name')}
                                             <div
                                                 onClick={() =>
                                                     handleRemoveCategorySelected(
@@ -274,7 +310,9 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                             {allCategory.length === 0 ? (
                                 <div className="w-full p-3 border border-dashed border-amber-400/70 bg-amber-500/10 rounded-md">
                                     <p className="text-xs sm:text-sm text-amber-600 dark:text-amber-400">
-                                        Chưa có danh mục nào. Vui lòng tạo Danh mục trước khi thêm loại sản phẩm.
+                                        {t(
+                                            'adminCatalog.subCategory.noCategoryWarning'
+                                        )}
                                     </p>
                                 </div>
                             ) : (
@@ -316,7 +354,11 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                                                 : 'mt-0'
                                         } w-full h-12`}
                                     >
-                                        <SelectValue placeholder="Chọn danh mục" />
+                                        <SelectValue
+                                            placeholder={t(
+                                                'adminCatalog.subCategory.selectCategoryPlaceholder'
+                                            )}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {allCategory
@@ -334,7 +376,10 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                                                             category._id + 'subCategory'
                                                         }
                                                     >
-                                                        {category?.name}
+                                                        {localize(
+                                                            category,
+                                                            'name'
+                                                        )}
                                                     </SelectItem>
                                                 );
                                             })}
@@ -352,7 +397,7 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                                 onClick={close}
                                 className="rounded-xl"
                             >
-                                Hủy
+                                {t('adminCatalog.common.cancel')}
                             </Button>
                             <Button
                                 type="submit"
@@ -364,7 +409,11 @@ const UploadSubCategoryModel = ({ close, fetchData }) => {
                                 }
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl"
                             >
-                                {loading ? <Loading /> : 'Thêm Mới'}
+                                {loading ? (
+                                    <Loading />
+                                ) : (
+                                    t('adminCatalog.common.addNew')
+                                )}
                             </Button>
                         </CardFooter>
                     </CardContent>

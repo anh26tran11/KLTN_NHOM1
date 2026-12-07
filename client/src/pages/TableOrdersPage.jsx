@@ -9,8 +9,10 @@ import Axios from '@/utils/Axios';
 import SummaryApi from '@/common/SummaryApi';
 import AxiosToastError from '@/utils/AxiosToastError';
 import { getSocket } from '@/utils/socket';
+import { useLanguage } from '@/context/LanguageContext';
 
 const TableOrdersPage = () => {
+    const { t } = useLanguage();
     const [searchParams, setSearchParams] = useSearchParams();
     const targetTable = searchParams.get('table');
 
@@ -82,10 +84,10 @@ const TableOrdersPage = () => {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight leading-tight">
-                            Đơn gọi món (POS)
+                            {t('staffPos.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            Theo dõi món đang nấu, phục vụ tại bàn, in bill K80 và thu tiền qua VietQR.
+                            {t('staffPos.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -101,7 +103,7 @@ const TableOrdersPage = () => {
                         <RefreshCw
                             className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin text-primary' : ''}`}
                         />
-                        <span>Làm mới</span>
+                        <span>{t('staffPos.refresh')}</span>
                     </Button>
 
                     <Button
@@ -110,7 +112,7 @@ const TableOrdersPage = () => {
                         className="w-full sm:w-auto h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 rounded-xl cursor-pointer whitespace-nowrap shadow-xs"
                     >
                         <PlusCircle className="w-4 h-4 shrink-0" />
-                        <span>Đặt món</span>
+                        <span>{t('staffPos.orderFood')}</span>
                     </Button>
                 </div>
             </Card>

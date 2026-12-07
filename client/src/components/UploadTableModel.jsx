@@ -26,8 +26,10 @@ import {
 import Divider from './Divider';
 import GlareHover from './GlareHover';
 import Loading from './Loading';
+import { useLanguage } from '@/context/LanguageContext';
 
 const UploadTableModel = ({ close, fetchData }) => {
+    const { t } = useLanguage();
     const [data, setData] = useState({
         tableNumber: '',
         capacity: '',
@@ -92,8 +94,8 @@ const UploadTableModel = ({ close, fetchData }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('adminTables.modal.closeTooltip')}
+                    aria-label={t('adminTables.modal.closeAria')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer"
@@ -106,7 +108,7 @@ const UploadTableModel = ({ close, fetchData }) => {
                     <CardHeader className="pt-5 pb-3 border-b border-border/50">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-lg text-highlight font-bold uppercase tracking-wide">
-                                Thêm bàn mới
+                                {t('adminTables.modal.addTitle')}
                             </CardTitle>
                         </div>
                     </CardHeader>
@@ -116,7 +118,7 @@ const UploadTableModel = ({ close, fetchData }) => {
                         {/* Table Number */}
                         <div className="space-y-2">
                             <Label htmlFor="tableNumber">
-                                Số bàn <span className="text-red-500">*</span>
+                                {t('adminTables.modal.tableNumberLabel')} <span className="text-red-500">*</span>
                             </Label>
                             <Input
                                 type="text"
@@ -126,7 +128,7 @@ const UploadTableModel = ({ close, fetchData }) => {
                                 value={data.tableNumber}
                                 onChange={handleOnChange}
                                 className="text-sm h-12"
-                                placeholder="Ví dụ: T01, VIP-01"
+                                placeholder={t('adminTables.modal.tableNumberPlaceholder')}
                                 required
                             />
                         </div>
@@ -134,7 +136,7 @@ const UploadTableModel = ({ close, fetchData }) => {
                         {/* Capacity */}
                         <div className="space-y-2">
                             <Label htmlFor="capacity">
-                                Sức chứa (số người){' '}
+                                {t('adminTables.modal.capacityLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Input
@@ -146,14 +148,14 @@ const UploadTableModel = ({ close, fetchData }) => {
                                 value={data.capacity}
                                 onChange={handleOnChange}
                                 className="text-sm h-12 no-spinner"
-                                placeholder="Nhập số người (1-20)"
+                                placeholder={t('adminTables.modal.capacityPlaceholder')}
                                 required
                             />
                         </div>
 
                         {/* Location */}
                         <div className="space-y-2">
-                            <Label htmlFor="location">Vị trí</Label>
+                            <Label htmlFor="location">{t('adminTables.modal.locationLabel')}</Label>
                             <Select
                                 value={data.location}
                                 onValueChange={(value) =>
@@ -164,29 +166,29 @@ const UploadTableModel = ({ close, fetchData }) => {
                                 }
                             >
                                 <SelectTrigger className="w-full h-12">
-                                    <SelectValue placeholder="Chọn vị trí" />
+                                    <SelectValue placeholder={t('adminTables.modal.locationPlaceholder')} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Tầng 1">
-                                        Tầng 1
+                                        {t('adminTables.locations.floor1')}
                                     </SelectItem>
                                     <SelectItem value="Tầng 2">
-                                        Tầng 2
+                                        {t('adminTables.locations.floor2')}
                                     </SelectItem>
                                     <SelectItem value="Tầng 3">
-                                        Tầng 3
+                                        {t('adminTables.locations.floor3')}
                                     </SelectItem>
                                     <SelectItem value="Ngoài trời">
-                                        Ngoài trời
+                                        {t('adminTables.locations.outdoor')}
                                     </SelectItem>
                                     <SelectItem value="Khu VIP">
-                                        Khu VIP
+                                        {t('adminTables.locations.vipArea')}
                                     </SelectItem>
                                     <SelectItem value="Khu gia đình">
-                                        Khu gia đình
+                                        {t('adminTables.locations.familyArea')}
                                     </SelectItem>
                                     <SelectItem value="Gần cửa sổ">
-                                        Gần cửa sổ
+                                        {t('adminTables.locations.windowSeat')}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -195,7 +197,7 @@ const UploadTableModel = ({ close, fetchData }) => {
                         {/* Status */}
                         <div className="space-y-2">
                             <Label htmlFor="status">
-                                Trạng thái{' '}
+                                {t('adminTables.modal.statusLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Select
@@ -208,20 +210,20 @@ const UploadTableModel = ({ close, fetchData }) => {
                                 }
                             >
                                 <SelectTrigger className="w-full h-12">
-                                    <SelectValue placeholder="Chọn trạng thái" />
+                                    <SelectValue placeholder={t('adminTables.modal.statusPlaceholder')} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="available">
-                                        Trống
+                                        {t('adminTables.status.available')}
                                     </SelectItem>
                                     <SelectItem value="occupied">
-                                        Đang sử dụng
+                                        {t('adminTables.status.occupied')}
                                     </SelectItem>
                                     <SelectItem value="reserved">
-                                        Đã đặt
+                                        {t('adminTables.status.reserved')}
                                     </SelectItem>
                                     <SelectItem value="maintenance">
-                                        Bảo trì
+                                        {t('adminTables.status.maintenance')}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -229,7 +231,7 @@ const UploadTableModel = ({ close, fetchData }) => {
 
                         {/* Description */}
                         <div className="space-y-2">
-                            <Label htmlFor="description">Ghi chú</Label>
+                            <Label htmlFor="description">{t('adminTables.modal.notesLabel')}</Label>
                             <Textarea
                                 id="description"
                                 name="description"
@@ -237,7 +239,7 @@ const UploadTableModel = ({ close, fetchData }) => {
                                 onChange={handleOnChange}
                                 rows={3}
                                 className="text-sm"
-                                placeholder="Nhập ghi chú (nếu có)"
+                                placeholder={t('adminTables.modal.notesPlaceholder')}
                             />
                         </div>
 
@@ -250,13 +252,13 @@ const UploadTableModel = ({ close, fetchData }) => {
                                 onClick={close}
                                 className="rounded-xl"
                             >
-                                Hủy
+                                {t('adminTables.modal.cancel')}
                             </Button>
                             <Button
                                 type="submit"
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl"
                             >
-                                {loading ? <Loading /> : 'Thêm Bàn'}
+                                {loading ? <Loading /> : t('adminTables.modal.addSubmit')}
                             </Button>
                         </CardFooter>
                     </CardContent>

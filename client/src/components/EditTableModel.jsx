@@ -26,8 +26,10 @@ import {
 import Divider from './Divider';
 import GlareHover from './GlareHover';
 import Loading from './Loading';
+import { useLanguage } from '@/context/LanguageContext';
 
 const EditTableModel = ({ close, fetchData, data: propsData }) => {
+    const { t } = useLanguage();
     const [data, setData] = useState({
         _id: propsData._id,
         tableNumber: propsData.tableNumber || '',
@@ -93,8 +95,8 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('adminTables.modal.closeTooltip')}
+                    aria-label={t('adminTables.modal.closeAria')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer"
@@ -107,7 +109,7 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                     <CardHeader className="pt-5 pb-3 border-b border-border/50">
                         <div className="flex items-center justify-between">
                             <CardTitle className="text-lg text-highlight font-bold uppercase tracking-wide">
-                                Chỉnh sửa bàn
+                                {t('adminTables.modal.editTitle')}
                             </CardTitle>
                         </div>
                     </CardHeader>
@@ -117,7 +119,7 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                         {/* Table Number */}
                         <div className="space-y-2">
                             <Label htmlFor="tableNumber">
-                                Số bàn <span className="text-red-500">*</span>
+                                {t('adminTables.modal.tableNumberLabel')} <span className="text-red-500">*</span>
                             </Label>
                             <Input
                                 type="text"
@@ -127,7 +129,7 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                                 value={data.tableNumber}
                                 onChange={handleOnChange}
                                 className="text-sm h-12"
-                                placeholder="Ví dụ: T01, VIP-01"
+                                placeholder={t('adminTables.modal.tableNumberPlaceholder')}
                                 required
                             />
                         </div>
@@ -135,7 +137,7 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                         {/* Capacity */}
                         <div className="space-y-2">
                             <Label htmlFor="capacity">
-                                Sức chứa (số người){' '}
+                                {t('adminTables.modal.capacityLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Input
@@ -147,14 +149,14 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                                 value={data.capacity}
                                 onChange={handleOnChange}
                                 className="text-sm h-12 no-spinner"
-                                placeholder="Nhập số người (1-20)"
+                                placeholder={t('adminTables.modal.capacityPlaceholder')}
                                 required
                             />
                         </div>
 
                         {/* Location */}
                         <div className="space-y-2">
-                            <Label htmlFor="location">Vị trí</Label>
+                            <Label htmlFor="location">{t('adminTables.modal.locationLabel')}</Label>
                             <Select
                                 value={data.location}
                                 onValueChange={(value) =>
@@ -165,30 +167,42 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                                 }
                             >
                                 <SelectTrigger className="w-full h-12">
-                                    <SelectValue placeholder="Chọn vị trí" />
+                                    <SelectValue placeholder={t('adminTables.modal.locationPlaceholder')} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Tầng 1">
-                                        Tầng 1
+                                        {t('adminTables.locations.floor1')}
                                     </SelectItem>
                                     <SelectItem value="Tầng 2">
-                                        Tầng 2
+                                        {t('adminTables.locations.floor2')}
                                     </SelectItem>
                                     <SelectItem value="Tầng 3">
-                                        Tầng 3
+                                        {t('adminTables.locations.floor3')}
                                     </SelectItem>
                                     <SelectItem value="Ngoài trời">
-                                        Ngoài trời
+                                        {t('adminTables.locations.outdoor')}
                                     </SelectItem>
                                     <SelectItem value="Khu VIP">
-                                        Khu VIP
+                                        {t('adminTables.locations.vipArea')}
                                     </SelectItem>
                                     <SelectItem value="Khu gia đình">
-                                        Khu gia đình
+                                        {t('adminTables.locations.familyArea')}
                                     </SelectItem>
                                     <SelectItem value="Gần cửa sổ">
-                                        Gần cửa sổ
+                                        {t('adminTables.locations.windowSeat')}
                                     </SelectItem>
+                                    {data.location &&
+                                        !['Tầng 1', 'Tầng 2', 'Tầng 3', 'Ngoài trời', 'Khu VIP', 'Khu gia đình', 'Gần cửa sổ'].includes(data.location) && (
+                                            <SelectItem value={data.location}>
+                                                {data.location === 'Phòng VIP'
+                                                    ? t('adminTables.locations.vipRoom')
+                                                    : data.location === 'Sân vườn'
+                                                    ? t('adminTables.locations.garden')
+                                                    : data.location === 'Ban công'
+                                                    ? t('adminTables.locations.balcony')
+                                                    : data.location}
+                                            </SelectItem>
+                                        )}
                                 </SelectContent>
                             </Select>
                         </div>
@@ -196,7 +210,7 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                         {/* Status */}
                         <div className="space-y-2">
                             <Label htmlFor="status">
-                                Trạng thái{' '}
+                                {t('adminTables.modal.statusLabel')}{' '}
                                 <span className="text-red-500">*</span>
                             </Label>
                             <Select
@@ -209,20 +223,20 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                                 }
                             >
                                 <SelectTrigger className="w-full h-12">
-                                    <SelectValue placeholder="Chọn trạng thái" />
+                                    <SelectValue placeholder={t('adminTables.modal.statusPlaceholder')} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="available">
-                                        Trống
+                                        {t('adminTables.status.available')}
                                     </SelectItem>
                                     <SelectItem value="occupied">
-                                        Đang sử dụng
+                                        {t('adminTables.status.occupied')}
                                     </SelectItem>
                                     <SelectItem value="reserved">
-                                        Đã đặt
+                                        {t('adminTables.status.reserved')}
                                     </SelectItem>
                                     <SelectItem value="maintenance">
-                                        Bảo trì
+                                        {t('adminTables.status.maintenance')}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -230,7 +244,7 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
 
                         {/* Description */}
                         <div className="space-y-2">
-                            <Label htmlFor="description">Ghi chú</Label>
+                            <Label htmlFor="description">{t('adminTables.modal.notesLabel')}</Label>
                             <Textarea
                                 id="description"
                                 name="description"
@@ -238,7 +252,7 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                                 onChange={handleOnChange}
                                 rows={3}
                                 className="text-sm"
-                                placeholder="Nhập ghi chú (nếu có)"
+                                placeholder={t('adminTables.modal.notesPlaceholder')}
                             />
                         </div>
 
@@ -251,13 +265,13 @@ const EditTableModel = ({ close, fetchData, data: propsData }) => {
                                 onClick={close}
                                 className="rounded-xl"
                             >
-                                Hủy
+                                {t('adminTables.modal.cancel')}
                             </Button>
                             <Button
                                 type="submit"
                                 className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl"
                             >
-                                {loading ? <Loading /> : 'Cập Nhật'}
+                                {loading ? <Loading /> : t('adminTables.modal.editSubmit')}
                             </Button>
                         </CardFooter>
                     </CardContent>

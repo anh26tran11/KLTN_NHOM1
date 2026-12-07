@@ -1,14 +1,20 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
+import { getStoredLanguage, translateServerMessage } from '../i18n/serverMessages';
 
 export const updateOrderStatus = createAsyncThunk(
     'orders/updateStatus',
     async ({ orderId, status }, { rejectWithValue }) => {
         try {
+            const lang = getStoredLanguage();
             const accessToken = localStorage.getItem('accesstoken');
             if (!accessToken) {
-                throw new Error('Vui lòng đăng nhập để thực hiện thao tác này');
+                throw new Error(
+                    lang === 'en'
+                        ? 'Please sign in to perform this action'
+                        : 'Vui lòng đăng nhập để thực hiện thao tác này'
+                );
             }
 
             console.log('Updating order status:', {
@@ -30,9 +36,14 @@ export const updateOrderStatus = createAsyncThunk(
             if (response.data.success) {
                 return { orderId, status, updatedOrder: response.data.data };
             }
-            throw new Error(response.data.message || 'Cập nhật trạng thái thất bại');
+            throw new Error(
+                translateServerMessage(response.data.message, lang) ||
+                    (lang === 'en' ? 'Failed to update status' : 'Cập nhật trạng thái thất bại')
+            );
         } catch (error) {
-            return rejectWithValue(error.response?.data?.message || error.message);
+            return rejectWithValue(
+                translateServerMessage(error.response?.data?.message || error.message)
+            );
         }
     }
 );
@@ -45,9 +56,14 @@ export const fetchAllOrders = createAsyncThunk(
             const accessToken = localStorage.getItem('accesstoken');
 
             // Allow MANAGER, WAITER, CASHIER to access
+            const lang = getStoredLanguage();
             const allowedRoles = ['MANAGER', 'WAITER', 'CASHIER'];
             if (!accessToken || !user?._id || !allowedRoles.includes(user?.role)) {
-                throw new Error('Bạn không có quyền truy cập');
+                throw new Error(
+                    lang === 'en'
+                        ? 'You do not have permission to access this resource'
+                        : 'Bạn không có quyền truy cập'
+                );
             }
 
             const normalizedEndDate =
@@ -70,9 +86,12 @@ export const fetchAllOrders = createAsyncThunk(
                 const orders = response.data.data || [];
                 return { orders, filters };
             }
-            throw new Error(response.data.message || 'Lỗi khi tải danh sách đơn hàng');
+            throw new Error(
+                translateServerMessage(response.data.message, lang) ||
+                    (lang === 'en' ? 'Failed to load orders' : 'Lỗi khi tải danh sách đơn hàng')
+            );
         } catch (error) {
-            return rejectWithValue(error.message);
+            return rejectWithValue(translateServerMessage(error.message));
         }
     }
 );

@@ -2,6 +2,7 @@ import SummaryApi from "../common/SummaryApi"
 import Axios from "./Axios"
 import { toast } from 'react-hot-toast';
 import AxiosToastError from './AxiosToastError';
+import { translateServerMessage } from '../i18n/serverMessages';
 
 export const addToCartProduct = async (productId, qty) => {
     try {
@@ -16,7 +17,7 @@ export const addToCartProduct = async (productId, qty) => {
         const { data: responseData } = response
 
         if (responseData.success) {
-            toast.success(responseData.message)
+            toast.success(translateServerMessage(responseData.message))
         }
         return responseData
 

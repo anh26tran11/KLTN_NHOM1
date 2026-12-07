@@ -38,8 +38,10 @@ import toast from 'react-hot-toast';
 import AxiosToastError from '@/utils/AxiosToastError';
 import { format } from 'date-fns';
 import defaultAvatar from '@/assets/defaultAvatar.png';
+import { useLanguage } from '@/context/LanguageContext';
 
 export default function UserManagementPage() {
+    const { t, language } = useLanguage();
     const [users, setUsers] = useState([]);
     const [stats, setStats] = useState({
         totalAll: 0,
@@ -64,7 +66,7 @@ export default function UserManagementPage() {
 
     const getInitials = (name = '') => {
         const parts = String(name).trim().split(/\s+/).filter(Boolean);
-        if (parts.length === 0) return 'KH';
+        if (parts.length === 0) return language === 'en' ? 'CU' : 'KH';
         if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
         return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
     };
@@ -120,7 +122,6 @@ export default function UserManagementPage() {
         if (!selectedUserForStatus) return;
         const nextStatus =
             selectedUserForStatus.status === 'Active' ? 'Suspended' : 'Active';
-        const actionText = nextStatus === 'Suspended' ? 'khóa' : 'mở khóa';
 
         try {
             setUpdatingStatus(true);
@@ -134,7 +135,10 @@ export default function UserManagementPage() {
 
             if (res.data.success) {
                 toast.success(
-                    res.data.message || `Đã ${actionText} tài khoản thành công`
+                    res.data.message ||
+                        (nextStatus === 'Suspended'
+                            ? t('adminUsers.toastLocked')
+                            : t('adminUsers.toastUnlocked'))
                 );
                 setStatusModalOpen(false);
                 setSelectedUserForStatus(null);
@@ -151,13 +155,13 @@ export default function UserManagementPage() {
         if (status === 'Active') {
             return (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    <CheckCircle size={12} /> Hoạt động
+                    <CheckCircle size={12} /> {t('adminUsers.statusActive')}
                 </span>
             );
         }
         return (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                <XCircle size={12} /> Bị khóa
+                <XCircle size={12} /> {t('adminUsers.statusLocked')}
             </span>
         );
     };
@@ -174,10 +178,10 @@ export default function UserManagementPage() {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                            Tài khoản khách hàng
+                            {t('adminUsers.title')}
                         </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 leading-snug">
-                            Tìm kiếm và kiểm soát khóa/mở khóa tài khoản khách hàng trên hệ thống.
+                            {t('adminUsers.subtitle')}
                         </p>
                     </div>
                 </div>
@@ -186,7 +190,7 @@ export default function UserManagementPage() {
                     variant="outline"
                     onClick={fetchUsers}
                     disabled={loading}
-                    aria-label="Làm mới danh sách tài khoản khách hàng"
+                    aria-label={t('adminUsers.refreshAria')}
                     className="w-10 h-10 p-0 has-[>svg]:px-0 sm:w-auto sm:h-10 sm:px-3.5 sm:has-[>svg]:px-3.5 flex items-center justify-center gap-2 rounded-xl text-xs sm:text-sm font-medium shrink-0 cursor-pointer"
                 >
                     <RefreshCw
@@ -194,7 +198,9 @@ export default function UserManagementPage() {
                             loading ? 'animate-spin text-primary' : ''
                         }`}
                     />
-                    <span className="hidden sm:inline">Làm mới</span>
+                    <span className="hidden sm:inline">
+                        {t('adminUsers.refresh')}
+                    </span>
                 </Button>
             </Card>
 
@@ -209,7 +215,7 @@ export default function UserManagementPage() {
                             {stats.totalAll}
                         </div>
                         <div className="text-xs text-muted-foreground font-medium sm:font-normal leading-snug">
-                            Tổng khách hàng
+                            {t('adminUsers.statTotal')}
                         </div>
                     </div>
                 </div>
@@ -223,7 +229,7 @@ export default function UserManagementPage() {
                             {stats.totalVerified ?? 0}
                         </div>
                         <div className="text-xs text-muted-foreground font-medium sm:font-normal leading-snug">
-                            Đã xác thực Email
+                            {t('adminUsers.statVerified')}
                         </div>
                     </div>
                 </div>
@@ -237,7 +243,7 @@ export default function UserManagementPage() {
                             {stats.totalActive}
                         </div>
                         <div className="text-xs text-muted-foreground font-medium sm:font-normal leading-snug">
-                            Hoạt động
+                            {t('adminUsers.statActive')}
                         </div>
                     </div>
                 </div>
@@ -251,7 +257,7 @@ export default function UserManagementPage() {
                             {stats.totalSuspended}
                         </div>
                         <div className="text-xs text-muted-foreground font-medium sm:font-normal leading-snug">
-                            Bị khóa
+                            {t('adminUsers.statSuspended')}
                         </div>
                     </div>
                 </div>
@@ -264,7 +270,7 @@ export default function UserManagementPage() {
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                         <Input
                             type="text"
-                            placeholder="Tìm tên, email, SĐT..."
+                            placeholder={t('adminUsers.searchPlaceholder')}
                             value={searchInput}
                             onChange={(e) => setSearchInput(e.target.value)}
                             className="pl-9 sm:pl-10 h-10 rounded-xl text-xs sm:text-sm bg-card md:bg-background border-border/80 shadow-xs md:shadow-none"
@@ -280,18 +286,22 @@ export default function UserManagementPage() {
                             }}
                         >
                             <SelectTrigger
-                                aria-label="Lọc trạng thái tài khoản"
+                                aria-label={t('adminUsers.filterStatusAria')}
                                 className="w-full h-10 px-2.5 sm:px-3 text-xs sm:text-sm rounded-xl bg-card md:bg-background border-border/80 shadow-xs md:shadow-none"
                             >
-                                <SelectValue placeholder="Tất cả" />
+                                <SelectValue
+                                    placeholder={t('adminUsers.filterAll')}
+                                />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="ALL">Tất cả</SelectItem>
+                                <SelectItem value="ALL">
+                                    {t('adminUsers.filterAll')}
+                                </SelectItem>
                                 <SelectItem value="Active">
-                                    Hoạt động
+                                    {t('adminUsers.statusActive')}
                                 </SelectItem>
                                 <SelectItem value="Suspended">
-                                    Bị khóa
+                                    {t('adminUsers.statusLocked')}
                                 </SelectItem>
                             </SelectContent>
                         </Select>
@@ -309,7 +319,7 @@ export default function UserManagementPage() {
                         }}
                         className="h-9 md:h-10 px-3.5 rounded-xl text-xs sm:text-sm font-medium self-end md:self-auto shrink-0 cursor-pointer"
                     >
-                        Đặt lại
+                        {t('adminUsers.resetBtn')}
                     </Button>
                 )}
             </div>
@@ -320,17 +330,17 @@ export default function UserManagementPage() {
                     <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-10 text-center text-muted-foreground">
                         <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
                         <span className="text-xs">
-                            Đang tải danh sách tài khoản khách hàng...
+                            {t('adminUsers.loadingList')}
                         </span>
                     </div>
                 ) : users.length === 0 ? (
                     <div className="bg-card rounded-2xl border border-border/80 shadow-xs px-4 py-10 text-center text-muted-foreground">
                         <Users className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
                         <p className="text-sm font-semibold text-foreground">
-                            Không tìm thấy tài khoản khách hàng phù hợp
+                            {t('adminUsers.emptyTitle')}
                         </p>
                         <p className="text-xs mt-1">
-                            Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái
+                            {t('adminUsers.emptyHint')}
                         </p>
                     </div>
                 ) : (
@@ -386,7 +396,9 @@ export default function UserManagementPage() {
                                                 : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                                         }`}
                                     >
-                                        {isLocked ? 'Bị khóa' : 'Hoạt động'}
+                                        {isLocked
+                                            ? t('adminUsers.statusLocked')
+                                            : t('adminUsers.statusActive')}
                                     </span>
                                 </div>
 
@@ -399,7 +411,8 @@ export default function UserManagementPage() {
                                                 : 'text-muted-foreground italic'
                                         }`}
                                     >
-                                        {u.mobile || 'Chưa có SĐT'}
+                                        {u.mobile ||
+                                            t('adminUsers.noPhoneShort')}
                                     </span>
 
                                     <Button
@@ -415,12 +428,16 @@ export default function UserManagementPage() {
                                         {isLocked ? (
                                             <>
                                                 <Unlock className="w-3.5 h-3.5" />
-                                                <span>Mở khóa</span>
+                                                <span>
+                                                    {t('adminUsers.unlockBtn')}
+                                                </span>
                                             </>
                                         ) : (
                                             <>
                                                 <Lock className="w-3.5 h-3.5" />
-                                                <span>Khóa</span>
+                                                <span>
+                                                    {t('adminUsers.lockBtn')}
+                                                </span>
                                             </>
                                         )}
                                     </Button>
@@ -437,13 +454,23 @@ export default function UserManagementPage() {
                     <table className="w-full text-left text-xs sm:text-sm">
                         <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[11px] font-bold">
                             <tr>
-                                <th className="px-4 py-3">Khách hàng</th>
-                                <th className="px-4 py-3">Liên hệ</th>
-                                <th className="px-4 py-3">Xác thực Email</th>
-                                <th className="px-4 py-3">Trạng thái</th>
-                                <th className="px-4 py-3">Ngày tạo</th>
+                                <th className="px-4 py-3">
+                                    {t('adminUsers.colCustomer')}
+                                </th>
+                                <th className="px-4 py-3">
+                                    {t('adminUsers.colContact')}
+                                </th>
+                                <th className="px-4 py-3">
+                                    {t('adminUsers.colEmailVerify')}
+                                </th>
+                                <th className="px-4 py-3">
+                                    {t('adminUsers.colStatus')}
+                                </th>
+                                <th className="px-4 py-3">
+                                    {t('adminUsers.colCreatedAt')}
+                                </th>
                                 <th className="px-4 py-3 text-right">
-                                    Thao tác
+                                    {t('adminUsers.colActions')}
                                 </th>
                             </tr>
                         </thead>
@@ -456,8 +483,7 @@ export default function UserManagementPage() {
                                     >
                                         <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2" />
                                         <span>
-                                            Đang tải danh sách tài khoản khách
-                                            hàng...
+                                            {t('adminUsers.loadingList')}
                                         </span>
                                     </td>
                                 </tr>
@@ -469,12 +495,10 @@ export default function UserManagementPage() {
                                     >
                                         <Users className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
                                         <p className="font-semibold text-foreground">
-                                            Không tìm thấy tài khoản khách hàng
-                                            phù hợp
+                                            {t('adminUsers.emptyTitle')}
                                         </p>
                                         <p className="text-xs mt-1">
-                                            Thử thay đổi từ khóa tìm kiếm hoặc
-                                            bộ lọc trạng thái
+                                            {t('adminUsers.emptyHint')}
                                         </p>
                                     </td>
                                 </tr>
@@ -536,7 +560,9 @@ export default function UserManagementPage() {
                                                         />
                                                         <span>
                                                             {u.mobile ||
-                                                                'Chưa cập nhật'}
+                                                                t(
+                                                                    'adminUsers.notUpdated'
+                                                                )}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -549,14 +575,16 @@ export default function UserManagementPage() {
                                                         <CheckCircle
                                                             size={13}
                                                         />{' '}
-                                                        Đã xác thực
+                                                        {t('adminUsers.verified')}
                                                     </span>
                                                 ) : (
                                                     <span className="inline-flex items-center gap-1 text-xs text-amber-500 font-medium">
                                                         <ShieldAlert
                                                             size={13}
                                                         />{' '}
-                                                        Chưa xác thực
+                                                        {t(
+                                                            'adminUsers.unverified'
+                                                        )}
                                                     </span>
                                                 )}
                                             </td>
@@ -605,14 +633,18 @@ export default function UserManagementPage() {
                                                                 <Unlock
                                                                     size={13}
                                                                 />{' '}
-                                                                Mở khóa
+                                                                {t(
+                                                                    'adminUsers.unlockBtn'
+                                                                )}
                                                             </>
                                                         ) : (
                                                             <>
                                                                 <Lock
                                                                     size={13}
                                                                 />{' '}
-                                                                Khóa
+                                                                {t(
+                                                                    'adminUsers.lockBtn'
+                                                                )}
                                                             </>
                                                         )}
                                                     </Button>
@@ -631,7 +663,7 @@ export default function UserManagementPage() {
             {totalPages > 1 && (
                 <div className="p-3.5 sm:p-4 bg-card rounded-2xl md:rounded-xl border border-border/80 shadow-xs flex items-center justify-between text-xs text-muted-foreground">
                     <div>
-                        Trang {page} / {totalPages}
+                        {t('adminUsers.pageSummary', { page, totalPages })}
                     </div>
                     <div className="flex gap-2">
                         <Button
@@ -641,7 +673,7 @@ export default function UserManagementPage() {
                             onClick={() => setPage((p) => Math.max(1, p - 1))}
                             className="h-8 text-xs rounded-lg cursor-pointer"
                         >
-                            Trước
+                            {t('adminUsers.prevPage')}
                         </Button>
                         <Button
                             variant="outline"
@@ -652,7 +684,7 @@ export default function UserManagementPage() {
                             }
                             className="h-8 text-xs rounded-lg cursor-pointer"
                         >
-                            Sau
+                            {t('adminUsers.nextPage')}
                         </Button>
                     </div>
                 </div>
@@ -664,29 +696,24 @@ export default function UserManagementPage() {
                     <DialogHeader>
                         <DialogTitle>
                             {selectedUserForStatus?.status === 'Active'
-                                ? 'Xác nhận khóa tài khoản khách hàng'
-                                : 'Xác nhận mở khóa tài khoản khách hàng'}
+                                ? t('adminUsers.dialogLockTitle')
+                                : t('adminUsers.dialogUnlockTitle')}
                         </DialogTitle>
                         <DialogDescription>
                             {selectedUserForStatus?.status === 'Active' ? (
                                 <>
-                                    Bạn có chắc chắn muốn khóa tài khoản của{' '}
+                                    {t('adminUsers.dialogLockPrefix')}{' '}
                                     <span className="font-bold text-foreground">
                                         {selectedUserForStatus?.name}
                                     </span>{' '}
                                     ({selectedUserForStatus?.email})?
                                     <span className="block mt-2 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-medium">
-                                        Lưu ý bảo mật: Tài khoản bị khóa sẽ lập
-                                        tức bị hủy phiên đăng nhập hiện tại
-                                        (Token revoked) và không thể tiếp tục
-                                        thực hiện bất kỳ thao tác nào trên hệ
-                                        thống.
+                                        {t('adminUsers.dialogLockWarning')}
                                     </span>
                                 </>
                             ) : (
                                 <>
-                                    Khôi phục quyền đăng nhập và truy cập hệ
-                                    thống cho tài khoản{' '}
+                                    {t('adminUsers.dialogUnlockPrefix')}{' '}
                                     <span className="font-bold text-foreground">
                                         {selectedUserForStatus?.name}
                                     </span>{' '}
@@ -703,7 +730,7 @@ export default function UserManagementPage() {
                             disabled={updatingStatus}
                             className="h-10 px-5 rounded-xl cursor-pointer"
                         >
-                            Hủy bỏ
+                            {t('adminUsers.cancel')}
                         </Button>
                         <Button
                             variant={
@@ -720,10 +747,10 @@ export default function UserManagementPage() {
                             }
                         >
                             {updatingStatus
-                                ? 'Đang xử lý...'
+                                ? t('adminUsers.processing')
                                 : selectedUserForStatus?.status === 'Active'
-                                ? 'Khóa & Thu hồi phiên'
-                                : 'Mở khóa tài khoản'}
+                                ? t('adminUsers.confirmLockBtn')
+                                : t('adminUsers.confirmUnlockBtn')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

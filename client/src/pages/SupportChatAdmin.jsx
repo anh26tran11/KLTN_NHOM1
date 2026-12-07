@@ -4,6 +4,7 @@ import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import { getSocket } from '../utils/socket';
 import { useSupportChat } from '../contexts/SupportChatContext';
+import { useLanguage } from '../context/LanguageContext';
 import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
 import {
@@ -33,19 +34,19 @@ function formatChatText(text) {
         .replace(/\*/g, '');
 }
 
-function formatTime(ts) {
+function formatTime(ts, language = 'vi') {
     if (!ts) return '';
     const d = new Date(ts);
-    return d.toLocaleTimeString('vi-VN', {
+    return d.toLocaleTimeString(language === 'en' ? 'en-US' : 'vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
     });
 }
 
-function formatDate(ts) {
+function formatDate(ts, language = 'vi') {
     if (!ts) return '';
     const d = new Date(ts);
-    return d.toLocaleDateString('vi-VN', {
+    return d.toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN', {
         day: '2-digit',
         month: '2-digit',
         hour: '2-digit',
@@ -54,8 +55,11 @@ function formatDate(ts) {
 }
 
 export default function SupportChatAdmin() {
+    const { t, language } = useLanguage();
     const user = useSelector((s) => s.user);
     const { fetchUnreadCount } = useSupportChat();
+    const languageRef = useRef(language);
+    languageRef.current = language;
     const [conversations, setConversations] = useState([]);
     const [selectedId, setSelectedId] = useState(null);
     const [messages, setMessages] = useState([]);
@@ -136,7 +140,9 @@ export default function SupportChatAdmin() {
         const emitAdminJoin = () => {
             const token = getAccessToken();
             socket.emit('admin:join', {
-                adminName: user?.name || 'Quản lý',
+                adminName:
+                    user?.name ||
+                    (languageRef.current === 'en' ? 'Manager' : 'Quản lý'),
                 token,
             });
             if (selectedIdRef.current) {
@@ -295,7 +301,9 @@ export default function SupportChatAdmin() {
             }
         } catch (e) {
             console.error(e);
-            toast.error(e?.response?.data?.message || 'Không thể tải lịch sử hội thoại');
+            toast.error(
+                e?.response?.data?.message || t('adminSupportChat.errLoadHistory')
+            );
         }
     };
 
@@ -309,7 +317,9 @@ export default function SupportChatAdmin() {
             data: { text, clientMessageId },
         });
         if (!res.data?.success) {
-            throw new Error(res.data?.message || 'Không thể gửi tin nhắn');
+            throw new Error(
+                res.data?.message || t('adminSupportChat.errSendMessage')
+            );
         }
         return res.data.data;
     };
@@ -348,7 +358,9 @@ export default function SupportChatAdmin() {
                             conversationId: targetId,
                             text,
                             clientMessageId,
-                            adminName: user?.name || 'Quản lý',
+                            adminName:
+                                user?.name ||
+                                (language === 'en' ? 'Manager' : 'Quản lý'),
                             token: getAccessToken(),
                         },
                         (res) => {
@@ -365,12 +377,17 @@ export default function SupportChatAdmin() {
                     savedPayload = ackResult;
                 } else if (
                     ackResult?.timeout ||
-                    /hết hạn|quyền quản lý/i.test(ackResult?.message || '')
+                    /hết hạn|quyền quản lý|expired|permission/i.test(
+                        ackResult?.message || ''
+                    )
                 ) {
                     // Timeout or expired access token: fallback to REST (Axios handles JWT refresh) with identical clientMessageId
                     savedPayload = await sendViaRestFallback(targetId, text, clientMessageId);
                 } else {
-                    throw new Error(ackResult?.message || 'Không thể gửi tin nhắn');
+                    throw new Error(
+                        ackResult?.message ||
+                            t('adminSupportChat.errSendMessage')
+                    );
                 }
             } else {
                 socket?.connect();
@@ -398,7 +415,9 @@ export default function SupportChatAdmin() {
         } catch (err) {
             console.error('Admin send message error:', err);
             toast.error(
-                err?.response?.data?.message || err?.message || 'Không thể gửi tin nhắn cho khách hàng'
+                err?.response?.data?.message ||
+                    err?.message ||
+                    t('adminSupportChat.errSendToCustomer')
             );
         } finally {
             sendingRef.current = false;
@@ -456,7 +475,10 @@ export default function SupportChatAdmin() {
                 }
             })
             .catch((err) => {
-                toast.error(err?.response?.data?.message || 'Không thể chuyển chế độ hội thoại');
+                toast.error(
+                    err?.response?.data?.message ||
+                        t('adminSupportChat.errSwitchMode')
+                );
             });
     };
 
@@ -508,7 +530,7 @@ export default function SupportChatAdmin() {
                     </div>
                     <div className="min-w-0">
                         <h1 className="text-lg font-bold tracking-tight text-foreground leading-tight truncate">
-                            Hỗ trợ trực tuyến
+                            {t('adminSupportChat.mobileTitle')}
                         </h1>
                         <div className="flex items-center gap-1.5 text-xs font-medium mt-0.5">
                             {connected ? (
@@ -518,7 +540,7 @@ export default function SupportChatAdmin() {
                                         aria-hidden="true"
                                     />
                                     <span className="text-emerald-600 dark:text-emerald-400 truncate">
-                                        Socket đã kết nối
+                                        {t('adminSupportChat.socketConnected')}
                                     </span>
                                 </>
                             ) : (
@@ -528,7 +550,7 @@ export default function SupportChatAdmin() {
                                         aria-hidden="true"
                                     />
                                     <span className="text-destructive truncate">
-                                        Socket mất kết nối
+                                        {t('adminSupportChat.socketDisconnected')}
                                     </span>
                                 </>
                             )}
@@ -541,7 +563,7 @@ export default function SupportChatAdmin() {
                     variant="outline"
                     onClick={fetchConversations}
                     disabled={loading}
-                    aria-label="Làm mới danh sách hội thoại"
+                    aria-label={t('adminSupportChat.refreshAria')}
                     className="w-10 h-10 has-[>svg]:px-0 rounded-xl border-border/80 shrink-0 cursor-pointer"
                 >
                     <RefreshCw
@@ -563,7 +585,7 @@ export default function SupportChatAdmin() {
                         <div className="flex items-center gap-2">
                             <MessageSquare size={16} className="text-primary" />
                             <span className="font-semibold text-sm">
-                                Hội thoại khách hàng
+                                {t('adminSupportChat.desktopTitle')}
                             </span>
                             {totalUnread > 0 && (
                                 <span className="px-1.5 py-0.5 text-[10px] font-bold bg-destructive text-destructive-foreground rounded-full">
@@ -575,14 +597,16 @@ export default function SupportChatAdmin() {
                             {connected ? (
                                 <span
                                     className="flex items-center gap-1 text-[11px] text-emerald-500 font-medium"
-                                    title="Socket đã kết nối"
+                                    title={t('adminSupportChat.socketConnected')}
                                 >
                                     <Wifi size={13} />
                                 </span>
                             ) : (
                                 <span
                                     className="flex items-center gap-1 text-[11px] text-destructive font-medium"
-                                    title="Socket mất kết nối"
+                                    title={t(
+                                        'adminSupportChat.socketDisconnected'
+                                    )}
                                 >
                                     <WifiOff size={13} />
                                 </span>
@@ -590,9 +614,9 @@ export default function SupportChatAdmin() {
                             <button
                                 type="button"
                                 onClick={fetchConversations}
-                                aria-label="Làm mới danh sách hội thoại"
+                                aria-label={t('adminSupportChat.refreshAria')}
                                 className="p-1 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition cursor-pointer"
-                                title="Làm mới"
+                                title={t('adminSupportChat.refreshTitle')}
                             >
                                 <RefreshCw
                                     size={13}
@@ -613,7 +637,9 @@ export default function SupportChatAdmin() {
                                     : 'text-muted-foreground hover:text-foreground font-medium md:font-semibold border border-transparent'
                             }`}
                         >
-                            Tất cả ({conversations.length})
+                            {t('adminSupportChat.tabAll', {
+                                count: conversations.length,
+                            })}
                         </button>
                         <button
                             type="button"
@@ -624,7 +650,11 @@ export default function SupportChatAdmin() {
                                     : 'text-muted-foreground hover:text-foreground font-medium md:font-semibold border border-transparent'
                             }`}
                         >
-                            <span>Trực tiếp ({managerRequestsCount})</span>
+                            <span>
+                                {t('adminSupportChat.tabDirect', {
+                                    count: managerRequestsCount,
+                                })}
+                            </span>
                         </button>
                         <button
                             type="button"
@@ -635,7 +665,9 @@ export default function SupportChatAdmin() {
                                     : 'text-muted-foreground hover:text-foreground font-medium md:font-semibold border border-transparent'
                             }`}
                         >
-                            Chat AI ({aiRequestsCount})
+                            {t('adminSupportChat.tabAi', {
+                                count: aiRequestsCount,
+                            })}
                         </button>
                     </div>
 
@@ -650,14 +682,18 @@ export default function SupportChatAdmin() {
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Tìm tên khách hàng, nội dung..."
+                                placeholder={t(
+                                    'adminSupportChat.searchPlaceholder'
+                                )}
                                 className="bg-transparent outline-none flex-1 text-xs text-foreground placeholder:text-muted-foreground min-w-0"
                             />
                             {searchQuery && (
                                 <button
                                     type="button"
                                     onClick={() => setSearchQuery('')}
-                                    aria-label="Xóa từ khóa tìm kiếm"
+                                    aria-label={t(
+                                        'adminSupportChat.clearSearchAria'
+                                    )}
                                     className="text-muted-foreground hover:text-foreground cursor-pointer p-0.5"
                                 >
                                     <X size={13} />
@@ -670,7 +706,7 @@ export default function SupportChatAdmin() {
                     <div className="flex-1 min-h-0 overflow-y-auto scrollbarCustom space-y-2.5 md:space-y-0 pb-1 md:pb-0">
                         {filteredConversations.length === 0 && (
                             <div className="text-center text-xs text-muted-foreground py-10 px-4 bg-card border border-border/80 rounded-2xl shadow-xs md:bg-transparent md:border-0 md:rounded-none md:shadow-none">
-                                Không có cuộc hội thoại nào
+                                {t('adminSupportChat.emptyList')}
                             </div>
                         )}
                         {filteredConversations.map((conv) => {
@@ -694,7 +730,10 @@ export default function SupportChatAdmin() {
                                     {conv.customerAvatar ? (
                                         <img
                                             src={conv.customerAvatar}
-                                            alt={conv.customerName || 'Khách hàng'}
+                                            alt={
+                                                conv.customerName ||
+                                                t('adminSupportChat.customerAlt')
+                                            }
                                             className="w-11 h-11 md:w-7 md:h-7 rounded-full object-cover flex-shrink-0 border border-border/60"
                                         />
                                     ) : (
@@ -722,27 +761,37 @@ export default function SupportChatAdmin() {
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-1.5 min-w-0">
                                             <span className="text-sm md:text-xs font-bold md:font-semibold truncate text-foreground">
-                                                {conv.customerName || 'Khách vãng lai'}
+                                                {conv.customerName ||
+                                                    t(
+                                                        'adminSupportChat.guestFallback'
+                                                    )}
                                             </span>
                                             {isManagerMode ? (
                                                 <span className="px-2 md:px-1.5 py-0.5 text-[10px] md:text-[9px] font-bold bg-primary/15 md:bg-amber-500/15 text-primary md:text-amber-800 dark:md:text-amber-300 rounded-full md:rounded-md shrink-0">
-                                                    Trực tiếp
+                                                    {t(
+                                                        'adminSupportChat.modeDirect'
+                                                    )}
                                                 </span>
                                             ) : (
                                                 <span className="px-2 md:px-1.5 py-0.5 text-[10px] md:text-[9px] font-semibold md:font-medium bg-muted md:bg-violet-500/15 text-muted-foreground md:text-violet-800 dark:md:text-violet-300 rounded-full md:rounded-md shrink-0">
-                                                    Chat AI
+                                                    {t('adminSupportChat.modeAi')}
                                                 </span>
                                             )}
                                         </div>
 
                                         <p className="text-xs md:text-[11px] text-muted-foreground truncate mt-0.5">
-                                            {conv.lastMessage || 'Bắt đầu hội thoại'}
+                                            {conv.lastMessage ||
+                                                t(
+                                                    'adminSupportChat.startConversation'
+                                                )}
                                         </p>
 
                                         <p className="hidden md:flex text-[10px] text-muted-foreground/80 mt-0.5 items-center gap-1">
                                             <Clock size={9} />
                                             {formatDate(
-                                                conv.lastMessageAt || conv.createdAt
+                                                conv.lastMessageAt ||
+                                                    conv.createdAt,
+                                                language
                                             )}
                                         </p>
                                     </div>
@@ -751,7 +800,9 @@ export default function SupportChatAdmin() {
                                     <div className="flex flex-col items-end justify-center gap-1 shrink-0">
                                         <span className="md:hidden text-[11px] font-semibold text-muted-foreground">
                                             {formatTime(
-                                                conv.lastMessageAt || conv.createdAt
+                                                conv.lastMessageAt ||
+                                                    conv.createdAt,
+                                                language
                                             )}
                                         </span>
                                         {unreadCount > 0 && (
@@ -776,9 +827,11 @@ export default function SupportChatAdmin() {
                                 <button
                                     type="button"
                                     onClick={() => setSelectedId(null)}
-                                    aria-label="Quay lại danh sách hội thoại"
+                                    aria-label={t(
+                                        'adminSupportChat.backToListAria'
+                                    )}
                                     className="md:hidden w-9 h-9 -ml-1 rounded-xl hover:bg-muted text-foreground flex items-center justify-center cursor-pointer flex-shrink-0"
-                                    title="Quay lại danh sách"
+                                    title={t('adminSupportChat.backToListTitle')}
                                 >
                                     <ArrowLeft size={18} />
                                 </button>
@@ -802,17 +855,19 @@ export default function SupportChatAdmin() {
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <p className="font-bold md:font-semibold text-sm text-foreground truncate max-w-[160px] sm:max-w-none">
                                             {selectedConv.customerName ||
-                                                'Khách vãng lai'}
+                                                t(
+                                                    'adminSupportChat.guestFallback'
+                                                )}
                                         </p>
                                         {selectedConv.chatMode === 'manager' ? (
                                             <span className="hidden md:inline-flex px-2 py-0.5 text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 rounded-full items-center gap-1">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                                Trực tiếp
+                                                {t('adminSupportChat.modeDirect')}
                                             </span>
                                         ) : (
                                             <span className="hidden md:inline-flex px-2 py-0.5 text-[10px] font-medium bg-violet-500/15 text-violet-800 dark:text-violet-300 rounded-full items-center gap-1">
                                                 <Sparkles size={10} />
-                                                Chat AI
+                                                {t('adminSupportChat.modeAi')}
                                             </span>
                                         )}
                                     </div>
@@ -820,8 +875,12 @@ export default function SupportChatAdmin() {
                                     {/* Mobile mode subtitle */}
                                     <p className="md:hidden text-[11px] text-muted-foreground truncate mt-0.5">
                                         {selectedConv.chatMode === 'manager'
-                                            ? 'Chế độ: Trực tiếp'
-                                            : 'Chế độ: Chat AI'}
+                                            ? t(
+                                                  'adminSupportChat.modeDirectSubtitle'
+                                              )
+                                            : t(
+                                                  'adminSupportChat.modeAiSubtitle'
+                                              )}
                                     </p>
 
                                     {/* Desktop conversation ID */}
@@ -845,24 +904,32 @@ export default function SupportChatAdmin() {
                                         type="button"
                                         onClick={() => handleSwitchMode('manager')}
                                         className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl md:rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary md:border-0 md:bg-primary md:hover:bg-primary/90 md:text-primary-foreground transition cursor-pointer shadow-2xs whitespace-nowrap"
-                                        title="Tiếp quản cuộc trò chuyện từ AI"
+                                        title={t(
+                                            'adminSupportChat.takeOverTitle'
+                                        )}
                                     >
                                         <Headphones size={14} />
-                                        <span>Tiếp nhận</span>
+                                        <span>
+                                            {t('adminSupportChat.takeOverBtn')}
+                                        </span>
                                     </button>
                                 ) : (
                                     <button
                                         type="button"
                                         onClick={() => handleSwitchMode('ai')}
                                         className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl md:rounded-lg border border-border/80 bg-card hover:bg-muted text-foreground md:text-muted-foreground md:hover:text-foreground transition cursor-pointer shadow-2xs whitespace-nowrap"
-                                        title="Chuyển cuộc trò chuyện về cho AI"
+                                        title={t(
+                                            'adminSupportChat.returnToAiTitle'
+                                        )}
                                     >
                                         <Bot size={14} className="md:hidden" />
                                         <RotateCcw
                                             size={13}
                                             className="hidden md:block"
                                         />
-                                        <span>Chuyển về AI</span>
+                                        <span>
+                                            {t('adminSupportChat.returnToAiBtn')}
+                                        </span>
                                     </button>
                                 )}
                             </div>
@@ -872,7 +939,7 @@ export default function SupportChatAdmin() {
                         <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-3.5 sm:py-4 space-y-3 scrollbarCustom bg-background/60 md:bg-transparent">
                             {messages.length === 0 && (
                                 <p className="text-center text-sm text-muted-foreground mt-10">
-                                    Chưa có tin nhắn nào trong cuộc hội thoại này
+                                    {t('adminSupportChat.noMessages')}
                                 </p>
                             )}
                             {messages.map((msg, i) => {
@@ -948,14 +1015,35 @@ export default function SupportChatAdmin() {
                                                 >
                                                     <span>
                                                         {isAdmin
-                                                            ? `Quản lý (${msg.senderName || user?.name || 'Admin'})`
+                                                            ? t(
+                                                                  'adminSupportChat.senderManager',
+                                                                  {
+                                                                      name:
+                                                                          msg.senderName ||
+                                                                          user?.name ||
+                                                                          'Admin',
+                                                                  }
+                                                              )
                                                             : isAi
-                                                              ? 'Trợ lý AI'
-                                                              : `Khách hàng (${msg.senderName || selectedConv.customerName || 'Khách'})`}
+                                                              ? t(
+                                                                    'adminSupportChat.senderAi'
+                                                                )
+                                                              : t(
+                                                                    'adminSupportChat.senderCustomer',
+                                                                    {
+                                                                        name:
+                                                                            msg.senderName ||
+                                                                            selectedConv.customerName ||
+                                                                            t(
+                                                                                'adminSupportChat.guestShort'
+                                                                            ),
+                                                                    }
+                                                                )}
                                                     </span>
                                                     <span>
                                                         {formatTime(
-                                                            msg.createdAt
+                                                            msg.createdAt,
+                                                            language
                                                         )}
                                                     </span>
                                                 </div>
@@ -964,7 +1052,11 @@ export default function SupportChatAdmin() {
                                                 {isAi && (
                                                     <div className="md:hidden flex items-center gap-1 text-[10px] font-semibold text-violet-700 dark:text-violet-300 mb-0.5">
                                                         <Bot size={11} />
-                                                        <span>Trợ lý AI</span>
+                                                        <span>
+                                                            {t(
+                                                                'adminSupportChat.senderAi'
+                                                            )}
+                                                        </span>
                                                     </div>
                                                 )}
 
@@ -975,7 +1067,10 @@ export default function SupportChatAdmin() {
 
                                             {/* Mobile timestamp below bubble */}
                                             <span className="md:hidden text-[11px] font-medium text-muted-foreground mt-1 px-1">
-                                                {formatTime(msg.createdAt)}
+                                                {formatTime(
+                                                    msg.createdAt,
+                                                    language
+                                                )}
                                             </span>
                                         </div>
                                     </div>
@@ -995,7 +1090,9 @@ export default function SupportChatAdmin() {
                                             setInput(e.target.value)
                                         }
                                         onKeyDown={handleKeyDown}
-                                        placeholder="Nhập tin nhắn trả lời..."
+                                        placeholder={t(
+                                            'adminSupportChat.composerPlaceholder'
+                                        )}
                                         rows={1}
                                         className="block w-full min-h-7 resize-none bg-transparent text-sm outline-none leading-5 py-1 max-h-24 overflow-y-auto placeholder:text-muted-foreground text-foreground"
                                     />
@@ -1004,9 +1101,9 @@ export default function SupportChatAdmin() {
                                     type="button"
                                     onClick={handleSend}
                                     disabled={sending || !input.trim()}
-                                    aria-label="Gửi tin nhắn"
+                                    aria-label={t('adminSupportChat.sendAria')}
                                     className="w-10 h-10 shrink-0 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer shadow-xs"
-                                    title="Gửi tin nhắn"
+                                    title={t('adminSupportChat.sendTitle')}
                                 >
                                     <Send size={16} />
                                 </button>
@@ -1017,12 +1114,10 @@ export default function SupportChatAdmin() {
                     <div className="hidden md:flex flex-1 flex-col items-center justify-center text-muted-foreground gap-3 p-4">
                         <MessageSquare size={48} className="opacity-20" />
                         <p className="text-sm">
-                            Chọn một hội thoại ở cột bên trái để xem và quản lý
+                            {t('adminSupportChat.emptyPaneTitle')}
                         </p>
                         <p className="text-xs text-muted-foreground/80 max-w-sm text-center">
-                            Tại đây Quản lý có thể theo dõi toàn bộ nội dung
-                            khách hàng trao đổi với AI, hoặc tiếp quản trả lời
-                            trực tiếp khi khách cần hỗ trợ.
+                            {t('adminSupportChat.emptyPaneDesc')}
                         </p>
                     </div>
                 )}

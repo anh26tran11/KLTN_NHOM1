@@ -7,8 +7,11 @@ import AxiosToastError from '../utils/AxiosToastError';
 import toast from 'react-hot-toast';
 import { FaLock, FaEye, FaEyeSlash } from 'react-icons/fa';
 import { IoClose } from 'react-icons/io5';
+import { useLanguage } from '../context/LanguageContext';
+import { translateServerMessage } from '../i18n/serverMessages';
 
 const ChangePassword = ({ close }) => {
+    const { t, language } = useLanguage();
     const navigate = useNavigate();
     const [formData, setFormData] = useState({
         currentPassword: '',
@@ -30,7 +33,7 @@ const ChangePassword = ({ close }) => {
         e.preventDefault();
 
         if (!formData.currentPassword) {
-            toast.error('Vui lòng nhập mật khẩu hiện tại');
+            toast.error(t('changePasswordModal.enterPasswordError'));
             return;
         }
 
@@ -47,7 +50,8 @@ const ChangePassword = ({ close }) => {
             if (response.data.success) {
                 // Show success toast
                 toast.success(
-                    response.data.message || 'Xác thực mật khẩu thành công'
+                    translateServerMessage(response.data.message, language) ||
+                        t('changePasswordModal.verifySuccess')
                 );
                 
                 // If password is correct, navigate to reset password page
@@ -69,9 +73,7 @@ const ChangePassword = ({ close }) => {
 
             if (newFailedAttempts >= 3) {
                 setShowForgotPassword(true);
-                toast.error(
-                    'Bạn đã nhập sai mật khẩu quá 3 lần. Vui lòng thử lại sau hoặc sử dụng chức năng quên mật khẩu.'
-                );
+                toast.error(t('changePasswordModal.tooManyAttempts'));
             } else {
                 AxiosToastError(error);
             }
@@ -93,8 +95,8 @@ const ChangePassword = ({ close }) => {
                 <button
                     type="button"
                     onClick={close}
-                    title="Đóng (Esc)"
-                    aria-label="Đóng"
+                    title={t('changePasswordModal.closeTitle')}
+                    aria-label={t('changePasswordModal.closeAria')}
                     className="absolute -top-3.5 -right-3.5 sm:-top-4 sm:-right-4 z-50 w-9 h-9 sm:w-10 sm:h-10
                         rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 hover:border-rose-500/50
                         flex items-center justify-center shadow-2xl transition-all duration-150 hover:scale-110 active:scale-95 cursor-pointer"
@@ -106,19 +108,18 @@ const ChangePassword = ({ close }) => {
                     <div className="flex justify-between items-center border-b border-border/60 pb-3">
                         <h2 className="sm:text-lg text-base text-highlight flex items-center gap-2 font-bold uppercase tracking-wide">
                             <FaLock size={16} />
-                            <span>Xác minh danh tính của bạn</span>
+                            <span>{t('changePasswordModal.title')}</span>
                         </h2>
                     </div>
 
                     <p className="text-muted-foreground text-sm">
-                        Vì lý do bảo mật, vui lòng nhập mật khẩu hiện tại của
-                        bạn để tiếp tục.
+                        {t('changePasswordModal.description')}
                     </p>
 
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div>
                             <label className="block text-sm font-medium text-secondary-200 mb-2">
-                                Mật khẩu hiện tại
+                                {t('changePasswordModal.currentPasswordLabel')}
                             </label>
                             <div className="relative">
                                 <input
@@ -132,7 +133,7 @@ const ChangePassword = ({ close }) => {
                                     onChange={handleChange}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-secondary-100
                                     focus:border-secondary-200 pr-10 sm:text-sm text-xs text-red-700"
-                                    placeholder="Nhập mật khẩu hiện tại"
+                                    placeholder={t('changePasswordModal.currentPasswordPlaceholder')}
                                     required
                                     autoFocus
                                 />
@@ -162,7 +163,7 @@ const ChangePassword = ({ close }) => {
                                 focus:outline-none focus:ring-2 focus:ring-offset-2 hover:text-white font-semibold focus:ring-secondary-200"
                                 disabled={loading}
                             >
-                                Hủy
+                                {t('changePasswordModal.cancel')}
                             </button>
                             <button
                                 type="submit"
@@ -192,10 +193,10 @@ const ChangePassword = ({ close }) => {
                                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                                             ></path>
                                         </svg>
-                                        Xác minh...
+                                        {t('changePasswordModal.verifying')}
                                     </>
                                 ) : (
-                                    'Tiếp tục'
+                                    t('changePasswordModal.continueBtn')
                                 )}
                             </button>
                         </div>
@@ -203,7 +204,7 @@ const ChangePassword = ({ close }) => {
                         {showForgotPassword && (
                             <div className="grid gap-1 place-items-center py-2">
                                 <p className="text-sm text-gray-600 font-semibold">
-                                    Bạn quên mật khẩu?
+                                    {t('changePasswordModal.forgotQuestion')}
                                 </p>
                                 <button
                                     type="button"
@@ -213,7 +214,7 @@ const ChangePassword = ({ close }) => {
                                     }}
                                     className="text-blue-600 hover:text-blue-800 text-sm font-bold"
                                 >
-                                    Đặt lại mật khẩu
+                                    {t('changePasswordModal.resetPassword')}
                                 </button>
                             </div>
                         )}

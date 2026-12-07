@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { vi, enUS } from 'date-fns/locale';
 import {
     Calendar,
     CalendarCheck2,
@@ -21,17 +21,19 @@ import { Card } from '@/components/ui/card';
 import { DateInput } from '@/components/ui/date-input';
 import Axios from '@/utils/Axios';
 import SummaryApi from '@/common/SummaryApi';
-
-const periodPresets = [
-    { key: 'today', label: 'Hôm nay' },
-    { key: '7days', label: '7 ngày qua' },
-    { key: '30days', label: '30 ngày qua' },
-    { key: 'thismonth', label: 'Tháng này' },
-    { key: 'all', label: 'Tất cả' },
-    { key: 'custom', label: 'Tùy chọn ngày' },
-];
+import { useLanguage } from '@/context/LanguageContext';
 
 const BookingsTab = () => {
+    const { t, language } = useLanguage();
+    const dateLocale = language === 'en' ? enUS : vi;
+    const periodPresets = [
+        { key: 'today', label: t('adminReports.periodToday') },
+        { key: '7days', label: t('adminReports.period7Days') },
+        { key: '30days', label: t('adminReports.period30Days') },
+        { key: 'thismonth', label: t('adminReports.periodThisMonth') },
+        { key: 'all', label: t('adminReports.periodAll') },
+        { key: 'custom', label: t('adminReports.periodCustom') },
+    ];
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [bookingData, setBookingData] = useState(null);
@@ -110,12 +112,12 @@ const BookingsTab = () => {
         } catch (error) {
             toast.error(
                 error?.response?.data?.message ||
-                    'Có lỗi xảy ra khi tải báo cáo đặt bàn'
+                    t('adminReports.errLoadBookings')
             );
         } finally {
             setLoading(false);
         }
-    }, [filters, navigate]);
+    }, [filters, navigate, t]);
 
     useEffect(() => {
         loadBookingReport();
@@ -134,9 +136,7 @@ const BookingsTab = () => {
         const next = { ...filters, [field]: formatted };
         if (next.startDate && next.endDate) {
             if (new Date(next.startDate) > new Date(next.endDate)) {
-                setDateError(
-                    'Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc'
-                );
+                setDateError(t('adminReports.dateRangeError'));
                 return;
             }
         }
@@ -160,7 +160,7 @@ const BookingsTab = () => {
                   labels: bookingData.peakHours.map((item) => item.hour),
                   datasets: [
                       {
-                          label: 'Số lượt đặt bàn',
+                          label: t('adminReports.datasetBookingCount'),
                           data: bookingData.peakHours.map((item) => item.count),
                           backgroundColor: 'rgba(174, 77, 31, 0.85)',
                           borderColor: '#ae4d1f',
@@ -175,10 +175,10 @@ const BookingsTab = () => {
         bookingData?.statusDistribution && totalBookings > 0
             ? {
                   labels: [
-                      'Chờ xác nhận',
-                      'Đã xác nhận',
-                      'Hoàn thành',
-                      'Đã hủy',
+                      t('adminReports.bookingStatusPending'),
+                      t('adminReports.bookingStatusConfirmed'),
+                      t('adminReports.bookingStatusCompleted'),
+                      t('adminReports.bookingStatusCancelled'),
                   ],
                   datasets: [
                       {
@@ -210,11 +210,13 @@ const BookingsTab = () => {
         bookingData?.bookingsByDate?.length > 0
             ? {
                   labels: bookingData.bookingsByDate.map((item) =>
-                      format(new Date(item.date), 'dd/MM', { locale: vi })
+                      format(new Date(item.date), 'dd/MM', {
+                          locale: dateLocale,
+                      })
                   ),
                   datasets: [
                       {
-                          label: 'Số lượt đặt bàn',
+                          label: t('adminReports.datasetBookingCount'),
                           data: bookingData.bookingsByDate.map(
                               (item) => item.count
                           ),
@@ -272,7 +274,8 @@ const BookingsTab = () => {
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
                     <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1.5">
                         <span className="text-xs font-semibold text-muted-foreground sm:mr-1 inline-flex items-center gap-1.5 shrink-0">
-                            <Calendar className="w-3.5 h-3.5" /> Kỳ thống kê:
+                            <Calendar className="w-3.5 h-3.5" />{' '}
+                            {t('adminReports.statsPeriodLabel')}
                         </span>
                         <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
                             {periodPresets.map((preset) => {
@@ -308,7 +311,7 @@ const BookingsTab = () => {
                                     loading ? 'animate-spin text-primary' : ''
                                 }`}
                             />
-                            <span>Làm mới</span>
+                            <span>{t('adminReports.refresh')}</span>
                         </Button>
                         <Button
                             type="button"
@@ -318,7 +321,7 @@ const BookingsTab = () => {
                             className="h-9 px-3.5 rounded-xl text-xs sm:text-sm font-medium cursor-pointer w-full sm:w-auto justify-center"
                         >
                             <FilterX className="w-3.5 h-3.5" />
-                            <span>Đặt lại</span>
+                            <span>{t('adminReports.reset')}</span>
                         </Button>
                     </div>
                 </div>
@@ -327,11 +330,11 @@ const BookingsTab = () => {
                     <div className="pt-2.5 border-t border-border/60 grid grid-cols-2 gap-2 sm:gap-3">
                         <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
-                                Từ ngày
+                                {t('adminReports.fromDate')}
                             </label>
                             <DateInput
-                                placeholder="Từ ngày"
-                                aria-label="Từ ngày"
+                                placeholder={t('adminReports.fromDate')}
+                                aria-label={t('adminReports.fromDate')}
                                 error={Boolean(dateError)}
                                 value={filters.startDate?.split('T')[0] || ''}
                                 onChange={(e) =>
@@ -345,11 +348,11 @@ const BookingsTab = () => {
                         </div>
                         <div className="space-y-1 min-w-0">
                             <label className="text-xs font-semibold text-muted-foreground">
-                                Đến ngày
+                                {t('adminReports.toDate')}
                             </label>
                             <DateInput
-                                placeholder="Đến ngày"
-                                aria-label="Đến ngày"
+                                placeholder={t('adminReports.toDate')}
+                                aria-label={t('adminReports.toDate')}
                                 error={Boolean(dateError)}
                                 value={filters.endDate?.split('T')[0] || ''}
                                 onChange={(e) =>
@@ -375,13 +378,13 @@ const BookingsTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Tổng lượt đặt bàn
+                            {t('adminReports.kpiTotalBookings')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-foreground truncate">
                             {bookingData?.summary?.totalBookings ?? 0}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Trong kỳ đang chọn
+                            {t('adminReports.kpiTotalBookingsSub')}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-primary/15 text-primary items-center justify-center shrink-0">
@@ -392,15 +395,17 @@ const BookingsTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Đã xác nhận / Hoàn tất
+                            {t('adminReports.kpiConfirmedCompleted')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
                             {(bookingData?.summary?.confirmedBookings || 0) +
                                 (bookingData?.summary?.completedBookings || 0)}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Chờ duyệt:{' '}
-                            {bookingData?.summary?.pendingBookings || 0} lịch
+                            {t('adminReports.kpiPendingSub', {
+                                count:
+                                    bookingData?.summary?.pendingBookings || 0,
+                            })}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-500 items-center justify-center shrink-0">
@@ -411,13 +416,15 @@ const BookingsTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Số khách trung bình
+                            {t('adminReports.kpiAvgPartySize')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-sky-600 dark:text-sky-400 truncate">
-                            {bookingData?.summary?.avgPartySize ?? 0} người
+                            {t('adminReports.kpiAvgPartySizeVal', {
+                                count: bookingData?.summary?.avgPartySize ?? 0,
+                            })}
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Quy mô nhóm khách / bàn
+                            {t('adminReports.kpiAvgPartySizeSub')}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-sky-500/15 text-sky-500 items-center justify-center shrink-0">
@@ -428,14 +435,17 @@ const BookingsTab = () => {
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
-                            Tỷ lệ hủy lịch
+                            {t('adminReports.kpiCancelRate')}
                         </p>
                         <p className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-rose-600 dark:text-rose-400 truncate">
                             {bookingData?.summary?.cancellationRate ?? 0}%
                         </p>
                         <p className="text-[11px] text-muted-foreground truncate">
-                            Đã hủy:{' '}
-                            {bookingData?.summary?.cancelledBookings || 0} lịch
+                            {t('adminReports.kpiCancelledSub', {
+                                count:
+                                    bookingData?.summary?.cancelledBookings ||
+                                    0,
+                            })}
                         </p>
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-rose-500/15 text-rose-500 items-center justify-center shrink-0">
@@ -448,18 +458,17 @@ const BookingsTab = () => {
                 <Card className="py-14 px-4 text-center text-muted-foreground rounded-xl bg-card border-border/80">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto text-primary mb-2.5" />
                     <p className="text-sm font-medium">
-                        Đang tải dữ liệu báo cáo đặt bàn...
+                        {t('adminReports.loadingBookings')}
                     </p>
                 </Card>
             ) : totalBookings === 0 ? (
                 <Card className="py-14 px-4 text-center text-muted-foreground border-dashed rounded-xl bg-card/50">
                     <CalendarCheck2 className="w-11 h-11 mx-auto mb-2.5 opacity-40" />
                     <p className="text-sm sm:text-base font-bold text-foreground">
-                        Chưa có lịch đặt bàn nào trong khoảng thời gian này
+                        {t('adminReports.emptyBookingsTitle')}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                        Hãy chọn kỳ thống kê "Tất cả" để xem toàn bộ lịch đặt bàn
-                        đã ghi nhận trên hệ thống.
+                        {t('adminReports.emptyBookingsSub')}
                     </p>
                     {dateRange !== 'all' && (
                         <Button
@@ -468,7 +477,7 @@ const BookingsTab = () => {
                             onClick={() => setDateRange('all')}
                             className="mt-3 h-9 px-4 text-xs font-semibold rounded-xl cursor-pointer mx-auto"
                         >
-                            Xem tất cả thời gian
+                            {t('adminReports.viewAllTimeBtn')}
                         </Button>
                     )}
                 </Card>
@@ -480,11 +489,10 @@ const BookingsTab = () => {
                                 <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
                                 <div className="min-w-0">
                                     <h2 className="text-[15px] sm:text-base font-bold text-foreground">
-                                        Khung giờ đặt bàn cao điểm
+                                        {t('adminReports.peakHoursTitle')}
                                     </h2>
                                     <p className="text-[11px] sm:text-xs text-muted-foreground">
-                                        Các khung giờ thực khách đặt trước nhiều
-                                        nhất
+                                        {t('adminReports.peakHoursSub')}
                                     </p>
                                 </div>
                             </div>
@@ -509,11 +517,12 @@ const BookingsTab = () => {
                                 <PieChartIcon className="w-4 h-4 sm:w-5 sm:h-5 text-sky-500 shrink-0" />
                                 <div className="min-w-0">
                                     <h2 className="text-[15px] sm:text-base font-bold text-foreground">
-                                        Phân bố trạng thái đặt bàn
+                                        {t(
+                                            'adminReports.bookingStatusDistTitle'
+                                        )}
                                     </h2>
                                     <p className="text-[11px] sm:text-xs text-muted-foreground">
-                                        Tỷ trọng lịch chờ duyệt, xác nhận, hoàn
-                                        thành và hủy
+                                        {t('adminReports.bookingStatusDistSub')}
                                     </p>
                                 </div>
                             </div>
@@ -556,11 +565,10 @@ const BookingsTab = () => {
                                 <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500 shrink-0" />
                                 <div className="min-w-0">
                                     <h2 className="text-[15px] sm:text-base font-bold text-foreground">
-                                        Xu hướng lượng đặt bàn theo ngày
+                                        {t('adminReports.bookingTrendTitle')}
                                     </h2>
                                     <p className="text-[11px] sm:text-xs text-muted-foreground">
-                                        Biến động số lượng lịch đặt bàn qua từng
-                                        ngày
+                                        {t('adminReports.bookingTrendSub')}
                                     </p>
                                 </div>
                             </div>
