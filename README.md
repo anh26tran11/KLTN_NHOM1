@@ -141,7 +141,6 @@ RestoHub/
 |   +-- utils/               # Token, OTP, email templates, menuPlanner, contentModeration, i18n
 |   +-- index.js
 |   +-- package.json
-+-- WORDS/                   # Bộ tài liệu Khóa luận Tốt nghiệp
 +-- start-dev.bat            # Khởi chạy đồng thời server & client (Windows CMD)
 +-- start-dev.ps1            # Khởi chạy đồng thời server & client (Windows PowerShell)
 +-- package.json
