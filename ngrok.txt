@@ -1,3 +1,0 @@
-ngrok config add-authtoken 3FomDbmJZ1vuk3LJ8To1VVyQvNk_8JgX7cb68dUGrfKK9bEs
-
-ngrok http 8080
