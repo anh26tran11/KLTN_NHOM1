@@ -932,6 +932,7 @@ export async function confirmTableOrderPayment(request, response) {
                     selectedOptions: item.selectedOptions || [],
                     notes: item.notes || '',
                     payment_status: 'Đã thanh toán',
+                    paymentMethod: claimedOrder.paymentMethod || paymentMethod,
                     paymentId: finalPaymentId,
                     customerContact: claimedOrder.customerName ? {
                         name: claimedOrder.customerName,

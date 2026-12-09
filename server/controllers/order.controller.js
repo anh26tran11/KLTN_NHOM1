@@ -1541,6 +1541,7 @@ export async function paymentController(request, response) {
                         notes: el.notes,
                         cartItemId: el.cartItemId,
                         paymentId: paymentCode,
+                        paymentMethod: "qr",
                         payment_status: "Chờ thanh toán",
                         delivery_address: addressId || null,
                         customerContact: cleanCustomerContact,
@@ -2444,6 +2445,7 @@ export async function handleSePayWebhook(request, response) {
                             selectedOptions: item.selectedOptions || [],
                             notes: item.notes || "",
                             payment_status: "Đã thanh toán",
+                            paymentMethod: "qr",
                             delivery_address: null,
                             customerContact: tableOrder.customerName
                                 ? {

@@ -210,6 +210,7 @@ const BillPage = () => {
                     },
                     userId: order.userId,
                     payment_status: 'Đã thanh toán',
+                    paymentMethod: order.paymentMethod || '',
                     status: order.status || 'completed',
                     createdAt: order.createdAt,
                     paidAt:
@@ -227,6 +228,9 @@ const BillPage = () => {
 
             const currentGroup = groupsMap.get(groupKey);
             currentGroup.rawOrders.push(order);
+            if (!currentGroup.paymentMethod && order.paymentMethod) {
+                currentGroup.paymentMethod = order.paymentMethod;
+            }
             if (order.paidAt) currentGroup.paidAt = order.paidAt;
             if (order.updatedAt) currentGroup.updatedAt = order.updatedAt;
             currentGroup.voucherDiscount += Number(order.voucherDiscount) || 0;

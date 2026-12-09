@@ -32,6 +32,11 @@ const orderSchema = new mongoose.Schema({
         type: String,
         default: "",
     },
+    paymentMethod: {
+        type: String,
+        enum: ["", "cash", "qr", "online"],
+        default: "",
+    },
     // Customer contact information for pre-orders
     customerContact: {
         name: {
