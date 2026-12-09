@@ -6,8 +6,8 @@ import AxiosToastError from './../utils/AxiosToastError';
 import { DisplayPriceInVND } from './../utils/DisplayPriceInVND';
 import { pricewithDiscount } from './../utils/PriceWithDiscount';
 import { FaAngleRight, FaAngleLeft } from 'react-icons/fa6';
+import { ShoppingCart } from 'lucide-react';
 import Divider from './../components/Divider';
-import AddToCartButton from './../components/AddToCartButton';
 import image1 from '../assets/minute_delivery.png';
 import image2 from '../assets/Best_Prices_Offers.png';
 import image3 from '../assets/Secure_Payment.jpg';
@@ -41,18 +41,13 @@ const ProductDisplayPage = () => {
 
     const [image, setImage] = useState(0);
     const [loading, setLoading] = useState(false);
+    const [addingToCart, setAddingToCart] = useState(false);
     const [tab, setTab] = useState('detail');
     const imageContainer = useRef();
     const user = useSelector((state) => state.user);
     const cartItems = useSelector((state) => state.cartItem.cart);
     const navigate = useNavigate();
     const dispatch = useDispatch();
-
-    const containerRef = useRef();
-    const handleRedirectProductListPage = (id, cat) => {
-        const url = `/${valideURLConvert(cat)}-${id}`;
-        navigate(url);
-    };
 
     const [imageURL, setImageURL] = useState('');
 
@@ -78,6 +73,9 @@ const ProductDisplayPage = () => {
     };
 
     useEffect(() => {
+        setSelectedOptions([]);
+        setNotes('');
+        setImage(0);
         fetchProductDetails();
     }, [params]);
 
@@ -112,23 +110,55 @@ const ProductDisplayPage = () => {
         priceModifier,
         type
     ) => {
-        if (type === 'radio') {
+        const normalizedModifier = Number(priceModifier) || 0;
+        if (type === 'checkbox') {
+            setSelectedOptions((prev) => {
+                const exists = prev.some(
+                    (item) =>
+                        item.optionName === optionName &&
+                        item.choiceName === choiceName
+                );
+                if (exists) {
+                    return prev.filter(
+                        (item) =>
+                            !(
+                                item.optionName === optionName &&
+                                item.choiceName === choiceName
+                            )
+                    );
+                }
+                return [
+                    ...prev,
+                    { optionName, choiceName, priceModifier: normalizedModifier },
+                ];
+            });
+        } else {
             setSelectedOptions((prev) => {
                 const filtered = prev.filter(
                     (item) => item.optionName !== optionName
                 );
-                return [...filtered, { optionName, choiceName, priceModifier }];
+                return [
+                    ...filtered,
+                    { optionName, choiceName, priceModifier: normalizedModifier },
+                ];
             });
-        } else {
-            // Checkbox logic can be added here if needed
         }
     };
 
-    const redirectToCartPage = async () => {
+    const optionsExtra = selectedOptions.reduce(
+        (sum, opt) => sum + (Number(opt.priceModifier) || 0),
+        0
+    );
+    const displayDiscountedPrice =
+        pricewithDiscount(data.price, data.discount) + optionsExtra;
+    const displayOriginalPrice = (Number(data.price) || 0) + optionsExtra;
+
+    const addConfiguredItemToCart = async ({ redirect = false } = {}) => {
         if (!user?._id) {
             navigate('/login');
             return;
         }
+        if (addingToCart) return;
 
         // Validate required options
         if (data.options && data.options.length > 0) {
@@ -165,10 +195,11 @@ const ProductDisplayPage = () => {
         }
 
         try {
+            setAddingToCart(true);
             const response = await Axios({
                 ...SummaryApi.add_to_cart,
                 data: {
-                    productId: productId,
+                    productId: data?._id || productId,
                     notes: notes,
                     selectedOptions: selectedOptions,
                 },
@@ -176,12 +207,16 @@ const ProductDisplayPage = () => {
             if (response.data.success) {
                 toast.success(t('product.addedToCart'));
                 await fetchCart();
-                navigate('/cart');
+                if (redirect) {
+                    navigate('/cart');
+                }
             } else {
                 toast.error(response.data.message);
             }
         } catch (error) {
             AxiosToastError(error);
+        } finally {
+            setAddingToCart(false);
         }
     };
 
@@ -358,19 +393,11 @@ const ProductDisplayPage = () => {
                                                     data.category.map(
                                                         (cat, index) => (
                                                             <Link
-                                                                ref={
-                                                                    containerRef
-                                                                }
                                                                 key={
                                                                     cat._id ||
                                                                     index
                                                                 }
-                                                                onClick={() =>
-                                                                    handleRedirectProductListPage(
-                                                                        cat._id,
-                                                                        cat.name
-                                                                    )
-                                                                }
+                                                                to={`/${valideURLConvert(cat.name)}-${cat._id}`}
                                                                 className="hover:underline text-primary font-medium"
                                                             >
                                                                 {localize(cat, 'name')}
@@ -499,14 +526,12 @@ const ProductDisplayPage = () => {
 
                     <div className="flex items-center gap-6 sm:gap-8">
                         <p className="text-2xl sm:text-3xl font-bold text-primary">
-                            {DisplayPriceInVND(
-                                pricewithDiscount(data.price, data.discount)
-                            )}
+                            {DisplayPriceInVND(displayDiscountedPrice)}
                         </p>
                         {data.discount > 0 && (
                             <div className="flex items-center gap-3 sm:text-lg text-sm">
                                 <p className="line-through text-muted-foreground font-medium">
-                                    {DisplayPriceInVND(data.price)}
+                                    {DisplayPriceInVND(displayOriginalPrice)}
                                 </p>
                                 <span
                                     className="bg-primary/10 border border-primary/30 text-primary font-semibold
@@ -535,7 +560,11 @@ const ProductDisplayPage = () => {
                                                         className="cursor-pointer"
                                                     >
                                                         <input
-                                                            type="radio"
+                                                            type={
+                                                                option.type === 'checkbox'
+                                                                    ? 'checkbox'
+                                                                    : 'radio'
+                                                            }
                                                             name={option.name}
                                                             className="peer sr-only"
                                                             onChange={() =>
@@ -546,12 +575,14 @@ const ProductDisplayPage = () => {
                                                                     option.type
                                                                 )
                                                             }
-                                                            checked={selectedOptions.find(
-                                                                (s) =>
-                                                                    s.optionName ===
-                                                                        option.name &&
-                                                                    s.choiceName ===
-                                                                        choice.name
+                                                            checked={Boolean(
+                                                                selectedOptions.find(
+                                                                    (s) =>
+                                                                        s.optionName ===
+                                                                            option.name &&
+                                                                        s.choiceName ===
+                                                                            choice.name
+                                                                )
                                                             )}
                                                         />
                                                         <div className="px-3.5 py-1.5 rounded-xl border border-border/80 peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:text-primary text-foreground/80 font-medium transition-all text-xs sm:text-sm shadow-2xs">
@@ -592,15 +623,49 @@ const ProductDisplayPage = () => {
                         ) : (
                             <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 mt-2 max-w-md">
                                 <div className="flex-1 min-w-[140px]">
-                                    <AddToCartButton data={data} />
+                                    <Button
+                                        type="button"
+                                        onClick={() =>
+                                            addConfiguredItemToCart({
+                                                redirect: false,
+                                            })
+                                        }
+                                        disabled={
+                                            addingToCart ||
+                                            loading ||
+                                            !data?._id ||
+                                            data?.stock <= 0
+                                        }
+                                        className="w-full h-10 px-3 sm:px-4 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
+                                    >
+                                        {addingToCart ? (
+                                            <Loading />
+                                        ) : (
+                                            <span className="flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+                                                <ShoppingCart className="w-4 h-4 shrink-0" />
+                                                <span>{t('product.addToCart')}</span>
+                                            </span>
+                                        )}
+                                    </Button>
                                 </div>
                                 <div className="flex-1 min-w-[140px]">
                                     <Button
-                                        onClick={redirectToCartPage}
+                                        type="button"
+                                        onClick={() =>
+                                            addConfiguredItemToCart({
+                                                redirect: true,
+                                            })
+                                        }
+                                        disabled={
+                                            addingToCart ||
+                                            loading ||
+                                            !data?._id ||
+                                            data?.stock <= 0
+                                        }
                                         className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground px-6
                                 rounded-xl font-bold shadow-xs text-center text-sm cursor-pointer"
                                     >
-                                        {loading ? <Loading /> : t('product.orderNow')}
+                                        {addingToCart ? <Loading /> : t('product.orderNow')}
                                     </Button>
                                 </div>
                             </div>
@@ -710,14 +775,8 @@ const ProductDisplayPage = () => {
                                         data.category.length > 0 ? (
                                             data.category.map((cat, index) => (
                                                 <Link
-                                                    ref={containerRef}
                                                     key={cat._id || index}
-                                                    onClick={() =>
-                                                        handleRedirectProductListPage(
-                                                            cat._id,
-                                                            cat.name
-                                                        )
-                                                    }
+                                                    to={`/${valideURLConvert(cat.name)}-${cat._id}`}
                                                     className="hover:underline text-primary font-medium px-2"
                                                 >
                                                     {localize(cat, 'name')}

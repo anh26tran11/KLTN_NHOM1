@@ -465,7 +465,7 @@ export const deleteCartItemQtyController = async (request, response) => {
 export const clearCartController = async (request, response) => {
     try {
         const userId = request.userId;
-        const { selectedProductIds, selectedCartItemIds } = request.body || {};
+        const { selectedProductIds, selectedCartItemIds, clearAll } = request.body || {};
 
         if (selectedCartItemIds !== undefined && selectedCartItemIds !== null) {
             if (!Array.isArray(selectedCartItemIds) || selectedCartItemIds.length > MAX_CLEAR_IDS) {
@@ -535,13 +535,20 @@ export const clearCartController = async (request, response) => {
                     { $pull: { shopping_cart: { $in: cartItemIds } } }
                 );
             }
-        } else {
+        } else if (clearAll === true) {
             deleteResult = await CartProductModel.deleteMany({ userId });
 
             await UserModel.updateOne(
                 { _id: userId },
                 { $set: { shopping_cart: [] } }
             );
+        } else {
+            // Require explicit clearAll: true so dropped/empty DELETE bodies cannot silently wipe unselected items
+            return response.status(400).json({
+                message: "Vui lòng cung cấp danh sách món cần xóa hoặc xác nhận xóa toàn bộ giỏ hàng",
+                error: true,
+                success: false,
+            });
         }
 
         const isPartial = hasCartIds || hasProductIds;

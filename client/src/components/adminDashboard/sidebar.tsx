@@ -97,7 +97,7 @@ const navigationSections: NavigationSection[] = [
                 labelKey: 'dashboardNav.items.table',
                 href: '/dashboard/table',
                 icon: Utensils,
-                roles: ['MANAGER'],
+                roles: ['MANAGER', 'WAITER'],
             },
             {
                 labelKey: 'dashboardNav.items.tableOrders',

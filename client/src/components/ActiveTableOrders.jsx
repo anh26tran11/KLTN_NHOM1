@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { useSelector } from 'react-redux';
 import Loading from '../components/Loading';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -136,6 +137,7 @@ const ActiveTableOrders = ({
     onClearTargetTable,
 }) => {
     const { t, language, localize } = useLanguage();
+    const user = useSelector((state) => state.user);
     const translateLocation = useCallback(
         (loc) => {
             if (!loc || loc === 'Chưa xác định') {
@@ -1299,19 +1301,23 @@ const ActiveTableOrders = ({
                                             </div>
                                         </>
                                     ) : (
-                                        /* TH2: BÀN TRỐNG (Chưa có đơn) */
+                                        /* TH2: BÀN TRỐNG HOẶC BẢO TRÌ (Chưa có đơn) */
                                         <div className="p-6 text-center flex flex-col items-center justify-center min-h-[160px] text-muted-foreground">
                                             <div
                                                 className={`p-3.5 rounded-2xl mb-2.5 ${
-                                                    isVip
+                                                    isMaintenance
+                                                        ? 'bg-slate-500/15 text-slate-600 dark:text-slate-400'
+                                                        : isVip
                                                         ? 'bg-purple-500/10 text-purple-600'
                                                         : 'bg-orange-500/10 text-orange-600'
                                                 }`}
                                             >
-                                                <Utensils size={28} />
+                                                {isMaintenance ? <Wrench size={28} /> : <Utensils size={28} />}
                                             </div>
                                             <p className="text-xs font-semibold text-foreground">
-                                                {t('staffPos.availableReadyText')}
+                                                {isMaintenance
+                                                    ? t('staffPos.maintenanceBodyText')
+                                                    : t('staffPos.availableReadyText')}
                                             </p>
                                             <p className="text-[11px] text-muted-foreground mt-0.5">
                                                 {t('staffPos.seatsFull', { count: table.capacity || 4 })} •{' '}
@@ -1436,7 +1442,7 @@ const ActiveTableOrders = ({
                     setSelectedOrderForReceipt(null);
                 }}
                 order={selectedOrderForReceipt}
-                cashierName={t('staffPos.posStaff')}
+                cashierName={user?.name || t('staffPos.posStaff')}
                 onPaymentSuccess={onReload}
             />
 

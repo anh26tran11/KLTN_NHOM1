@@ -14,6 +14,7 @@ cartRouter.post('/add-to-cart-item', auth, addToCartItemController)
 cartRouter.get('/get-cart-item', auth, getCartItemController)
 cartRouter.put('/update-cart-item', auth, updateCartItemQtyController)
 cartRouter.delete('/delete-cart-item', auth, deleteCartItemQtyController)
+cartRouter.post('/clear-cart', auth, clearCartController)
 cartRouter.delete('/clear-cart', auth, clearCartController)
 
 export default cartRouter

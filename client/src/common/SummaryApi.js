@@ -179,7 +179,7 @@ const SummaryApi = {
     },
     clear_cart: {
         url: '/api/cart/clear-cart',
-        method: 'delete'
+        method: 'post'
     },
 
     // Order

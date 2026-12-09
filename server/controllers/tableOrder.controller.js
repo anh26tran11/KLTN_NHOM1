@@ -1178,9 +1178,9 @@ export async function updateKitchenItemStatus(request, response) {
                 success: false
             });
         }
-        if (status === 'pending' && user.role !== 'MANAGER') {
+        if (status === 'pending' && !['CHEF', 'MANAGER'].includes(user.role)) {
             return response.status(403).json({
-                message: 'Chỉ quản lý mới có quyền đưa món về trạng thái chờ',
+                message: 'Chỉ đầu bếp hoặc quản lý mới có quyền đưa món về trạng thái chờ',
                 error: true,
                 success: false
             });
@@ -1223,11 +1223,19 @@ export async function updateKitchenItemStatus(request, response) {
                 });
             }
             if (ITEM_STATUS_ORDER[status] < ITEM_STATUS_ORDER[previousStatus]) {
-                return response.status(400).json({
-                    message: `Không thể chuyển ngược trạng thái món từ "${previousStatus}" về "${status}"`,
-                    error: true,
-                    success: false
-                });
+                // PB14 AC #3: Cho phép Đầu bếp hoàn tác 1 bước trong bếp (cooking -> pending, done -> cooking) khi món chưa phục vụ & đơn chưa thanh toán
+                const isChefKitchenUndo =
+                    user.role === 'CHEF' &&
+                    tableOrder.status !== 'paid' &&
+                    ((previousStatus === 'cooking' && status === 'pending') ||
+                        (previousStatus === 'done' && status === 'cooking'));
+                if (!isChefKitchenUndo) {
+                    return response.status(400).json({
+                        message: `Không thể chuyển ngược trạng thái món từ "${previousStatus}" về "${status}"`,
+                        error: true,
+                        success: false
+                    });
+                }
             }
         }
 

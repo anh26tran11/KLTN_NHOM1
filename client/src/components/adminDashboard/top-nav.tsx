@@ -68,11 +68,11 @@ export function TopNav({ onToggleMobileMenu }: TopNavProps) {
                                 ? getDefaultWorkspaceByRole(user?.role)
                                 : '/'
                         }
-                        className="flex items-center gap-1.5 font-semibold text-sm"
+                        className="flex items-center gap-1.5 font-semibold text-sm shrink-0"
                     >
-                        <img src={logoLight} alt="RestoHub logo" width={24} height={24} className="dark:hidden object-contain" />
-                        <img src={logo} alt="RestoHub logo" width={24} height={24} className="hidden dark:block object-contain" />
-                        <span className="font-bold tracking-tight">RestoHub</span>
+                        <img src={logoLight} alt="RestoHub logo" width={24} height={24} className="dark:hidden object-contain shrink-0" />
+                        <img src={logo} alt="RestoHub logo" width={24} height={24} className="hidden dark:block object-contain shrink-0" />
+                        <span className="hidden min-[420px]:inline font-bold tracking-tight">RestoHub</span>
                     </Link>
                 </div>
 

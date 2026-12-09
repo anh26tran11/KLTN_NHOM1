@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Axios from '../utils/Axios';
 import { pricewithDiscount } from '../utils/PriceWithDiscount';
@@ -21,7 +21,8 @@ const CheckoutPage = () => {
     const { t, localize } = useLanguage();
     const tRef = useRef(t);
     tRef.current = t;
-    const { reloadAfterPayment } = useGlobalContext();
+    const { reloadAfterPayment, fetchCartItem, fetchOrder } = useGlobalContext();
+    const dispatch = useDispatch();
     const [showConfirmModal, setShowConfirmModal] = useState({
         show: false,
         type: '',
@@ -793,11 +794,13 @@ const CheckoutPage = () => {
                           }),
                     { icon: '🍳', duration: 5000 }
                 );
-                // Dọn dẹp đúng các dòng giỏ hàng đã chọn
-                const selectedCartItemIds = items.map((i) => i.cartItemId).filter(Boolean);
-                const selectedProductIds = items.map((i) => i.productId);
-                if (reloadAfterPayment) {
-                    reloadAfterPayment(selectedProductIds, selectedCartItemIds);
+                // Backend customerPlaceTableOrder đã xóa đúng các cartItemId vừa đặt; chỉ cần đồng bộ lại Redux
+                localStorage.removeItem('checkoutSelectedItems');
+                if (fetchCartItem) {
+                    await fetchCartItem();
+                }
+                if (fetchOrder) {
+                    dispatch(fetchOrder());
                 }
                 // Điều hướng tới MyOrders để theo dõi tiến độ món ăn
                 navigate('/dashboard/my-orders', {

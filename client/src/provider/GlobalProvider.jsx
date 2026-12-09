@@ -273,7 +273,7 @@ const GlobalProvider = ({ children }) => {
                     ? { selectedCartItemIds }
                     : finalSelectedProductIds && finalSelectedProductIds.length > 0
                     ? { selectedProductIds: finalSelectedProductIds }
-                    : {};
+                    : { clearAll: true };
 
             const response = await Axios({
                 ...SummaryApi.clear_cart,

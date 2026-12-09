@@ -803,7 +803,7 @@ const BillPage = () => {
                     <table className="w-full text-left text-xs sm:text-sm">
                         <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[11px] font-bold">
                             <tr>
-                                <th className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
+                                <th className="px-3 xl:px-4 py-3 whitespace-nowrap">
                                     <button
                                         type="button"
                                         onClick={() => handleSort('orderId')}
@@ -813,13 +813,13 @@ const BillPage = () => {
                                         <ArrowUpDown size={12} />
                                     </button>
                                 </th>
-                                <th className="px-4 py-3.5 whitespace-nowrap">
+                                <th className="px-3 xl:px-4 py-3 whitespace-nowrap">
                                     {t('adminBills.columns.customer')}
                                 </th>
-                                <th className="px-4 py-3.5 whitespace-nowrap">
+                                <th className="px-3 xl:px-4 py-3 whitespace-nowrap">
                                     {t('adminBills.columns.items')}
                                 </th>
-                                <th className="px-4 py-3.5 text-right whitespace-nowrap">
+                                <th className="px-3 xl:px-4 py-3 text-right whitespace-nowrap">
                                     <button
                                         type="button"
                                         onClick={() => handleSort('totalAmt')}
@@ -829,10 +829,10 @@ const BillPage = () => {
                                         <ArrowUpDown size={12} />
                                     </button>
                                 </th>
-                                <th className="px-4 py-3.5 text-center whitespace-nowrap">
+                                <th className="px-3 xl:px-4 py-3 text-center whitespace-nowrap">
                                     {t('adminBills.columns.status')}
                                 </th>
-                                <th className="px-4 py-3.5 whitespace-nowrap">
+                                <th className="px-3 xl:px-4 py-3 whitespace-nowrap">
                                     <button
                                         type="button"
                                         onClick={() => handleSort('createdAt')}
@@ -842,7 +842,7 @@ const BillPage = () => {
                                         <ArrowUpDown size={12} />
                                     </button>
                                 </th>
-                                <th className="px-4 sm:px-5 py-3.5 text-right whitespace-nowrap">
+                                <th className="sticky right-0 bg-muted/95 backdrop-blur-xs px-3 xl:px-4 py-3 text-right whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
                                     {t('adminBills.columns.action')}
                                 </th>
                             </tr>
@@ -906,11 +906,11 @@ const BillPage = () => {
                                             className="hover:bg-muted/30 transition-colors"
                                         >
                                             {/* Order ID & Table */}
-                                            <td className="px-4 sm:px-5 py-3.5 align-middle whitespace-nowrap">
+                                            <td className="px-3 xl:px-4 py-3 align-middle whitespace-nowrap">
                                                 <div className="space-y-1">
                                                     <div
                                                         title={order.orderId}
-                                                        className="font-mono font-bold text-xs text-primary max-w-[150px] truncate"
+                                                        className="font-mono font-bold text-xs text-primary max-w-[130px] truncate"
                                                     >
                                                         {order.orderId}
                                                     </div>
@@ -927,7 +927,7 @@ const BillPage = () => {
                                             </td>
 
                                             {/* Customer */}
-                                            <td className="px-4 py-3.5 align-middle min-w-[140px]">
+                                            <td className="px-3 xl:px-4 py-3 align-middle min-w-[115px] max-w-[155px]">
                                                 <div className="space-y-0.5">
                                                     <p className="font-semibold text-foreground text-xs sm:text-sm line-clamp-1">
                                                         {getCustomerName(order.customer)}
@@ -958,7 +958,7 @@ const BillPage = () => {
                                             </td>
 
                                             {/* Dishes List */}
-                                            <td className="px-4 py-3.5 align-middle min-w-[260px] max-w-[340px]">
+                                            <td className="px-3 xl:px-4 py-3 align-middle min-w-[180px] max-w-[240px]">
                                                 <div className="space-y-1.5">
                                                     <div className="flex items-center justify-between gap-2">
                                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 whitespace-nowrap">
@@ -1043,7 +1043,7 @@ const BillPage = () => {
                                             </td>
 
                                             {/* Total Amount */}
-                                            <td className="px-4 py-3.5 align-middle text-right whitespace-nowrap">
+                                            <td className="px-3 xl:px-4 py-3 align-middle text-right whitespace-nowrap">
                                                 <div className="space-y-0.5">
                                                     <div className="font-bold text-sm text-orange-600 dark:text-orange-400">
                                                         {DisplayPriceInVND(
@@ -1077,7 +1077,7 @@ const BillPage = () => {
                                             </td>
 
                                             {/* Status */}
-                                            <td className="px-4 py-3.5 align-middle text-center whitespace-nowrap">
+                                            <td className="px-3 xl:px-4 py-3 align-middle text-center whitespace-nowrap">
                                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                                     <CheckCircle2 size={12} />
                                                     {t('adminBills.paidStatus')}
@@ -1085,7 +1085,7 @@ const BillPage = () => {
                                             </td>
 
                                             {/* Date & Time */}
-                                            <td className="px-4 py-3.5 align-middle whitespace-nowrap text-xs">
+                                            <td className="px-3 xl:px-4 py-3 align-middle whitespace-nowrap text-xs">
                                                 <div className="font-medium text-foreground">
                                                     {format(
                                                         new Date(
@@ -1107,7 +1107,7 @@ const BillPage = () => {
                                             </td>
 
                                             {/* Actions */}
-                                            <td className="px-4 sm:px-5 py-3.5 align-middle text-right whitespace-nowrap">
+                                            <td className="sticky right-0 bg-card px-3 xl:px-4 py-3 align-middle text-right whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
                                                 <Button
                                                     type="button"
                                                     size="sm"

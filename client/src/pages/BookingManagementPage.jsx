@@ -358,11 +358,20 @@ const BookingManagementPage = () => {
         },
         {
             key: 'bookingDate',
-            label: t('adminBookings.columns.bookingDate'),
+            label: `${t('adminBookings.columns.bookingDate')} / ${t('adminBookings.columns.bookingTime')}`,
             type: 'string',
             sortable: true,
+            format: (value, row) => (
+                <div className="flex flex-col leading-tight whitespace-nowrap">
+                    <span className="font-medium text-foreground">{value}</span>
+                    {row?.bookingTime && (
+                        <span className="text-xs font-semibold text-primary mt-0.5">
+                            {row.bookingTime}
+                        </span>
+                    )}
+                </div>
+            ),
         },
-        { key: 'bookingTime', label: t('adminBookings.columns.bookingTime'), type: 'string', sortable: true },
         {
             key: 'status',
             label: t('adminBookings.columns.status'),
@@ -409,40 +418,40 @@ const BookingManagementPage = () => {
             sortable: false,
             format: (value, row) =>
                 row ? (
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-1.5 whitespace-nowrap">
                         <button
-                            className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl hover:bg-blue-200 transition-colors"
+                            className="p-1.5 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-200 transition-colors cursor-pointer"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 openDetailsModal(row);
                             }}
                             title={t('adminBookings.actions.viewDetails')}
                         >
-                            <LuEye size={18} />
+                            <LuEye size={16} />
                         </button>
                         {row.status === 'pending' && (
                             <button
-                                className="p-2 bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-xl hover:bg-green-200 transition-colors"
+                                className="p-1.5 bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-lg hover:bg-green-200 transition-colors cursor-pointer"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     openConfirmActionModal(row, 'confirm');
                                 }}
                                 title={t('adminBookings.actions.confirm')}
                             >
-                                <LuCheck size={18} />
+                                <LuCheck size={16} />
                             </button>
                         )}
                         {(row.status === 'pending' ||
                             row.status === 'confirmed') && (
                             <button
-                                className="p-2 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-200 transition-colors"
+                                className="p-1.5 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg hover:bg-red-200 transition-colors cursor-pointer"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     openConfirmActionModal(row, 'cancel');
                                 }}
                                 title={t('adminBookings.actions.cancel')}
                             >
-                                <LuX size={18} />
+                                <LuX size={16} />
                             </button>
                         )}
                     </div>
@@ -780,7 +789,7 @@ const BookingManagementPage = () => {
             </div>
 
             {/* Desktop Booking Table */}
-            <div className="hidden md:block w-full overflow-hidden rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs">
+            <div className="hidden md:block w-full overflow-hidden rounded-xl border border-border/80 bg-card p-3 sm:p-4 shadow-xs">
                 <DynamicTable
                     data={filteredData}
                     columns={columns}

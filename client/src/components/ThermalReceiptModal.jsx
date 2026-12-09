@@ -75,6 +75,12 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
 
     const memo = getSepayPaymentCode();
 
+    const detectInitialPaidVia = (ord) => {
+        if (!ord || !(ord.payment_status === 'Đã thanh toán' || ord.status === 'paid')) return null;
+        const pm = String(ord.paymentMethod || ord.payment_method || ord.rawOrders?.[0]?.paymentMethod || '').toLowerCase();
+        return pm === 'cash' || pm.includes('tiền mặt') ? 'cash' : 'sepay';
+    };
+
     // Trạng thái thanh toán tự động Realtime (all hooks strictly above early return)
     const [isPaid, setIsPaid] = useState(
         Boolean(order && (order.payment_status === 'Đã thanh toán' || order.status === 'paid'))
@@ -82,7 +88,8 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
     const [isCancelled, setIsCancelled] = useState(
         Boolean(order && (order.status === 'cancelled' || order.payment_status === 'Đã hủy' || order.payment_status === 'Hoàn tiền'))
     );
-    const [autoPaidSuccess, setAutoPaidSuccess] = useState(false);
+    const [paidVia, setPaidVia] = useState(() => detectInitialPaidVia(order));
+    const [justPaidVia, setJustPaidVia] = useState(null);
     const [modalOpenTime, setModalOpenTime] = useState(() => new Date());
     const [confirmingCash, setConfirmingCash] = useState(false);
     const pollIntervalRef = useRef(null);
@@ -105,6 +112,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
     const orderDocCancelled = Boolean(
         order && (order.status === 'cancelled' || order.payment_status === 'Đã hủy' || order.payment_status === 'Hoàn tiền')
     );
+    const initialPaidVia = detectInitialPaidVia(order);
 
     // Lấy cấu hình ngân hàng từ Backend (không hardcode STK/chủ TK trên Frontend)
     const {
@@ -133,7 +141,8 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
             assignedMemoKeyRef.current = null;
             setIsPaid(orderDocPaid);
             setIsCancelled(orderDocCancelled);
-            setAutoPaidSuccess(false);
+            setPaidVia(initialPaidVia);
+            setJustPaidVia(null);
             if (open) {
                 setModalOpenTime(new Date());
             }
@@ -143,11 +152,12 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
         if (orderDocPaid) {
             paidHandledRef.current = true;
             setIsPaid(true);
+            setPaidVia((prev) => prev || initialPaidVia);
         }
         if (orderDocCancelled) {
             setIsCancelled(true);
         }
-    }, [open, orderKey, orderDocPaid, orderDocCancelled]);
+    }, [open, orderKey, orderDocPaid, orderDocCancelled, initialPaidVia]);
 
     // 1. Tự động lưu mã paymentId (RSH...) vào database cho cả OrderModel và TableOrderModel ngay khi mở bill
     useEffect(() => {
@@ -245,7 +255,8 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
             clearGraceTimer();
             abortPendingStatusRequest();
             setIsPaid(true);
-            setAutoPaidSuccess(true);
+            setPaidVia('sepay');
+            setJustPaidVia('sepay');
             toast.success(`🎉 ${tRef.current('staffPos.receipt.autoPaidToast', { orderId: displayOrderId })}`, {
                 duration: 6000,
                 icon: '💰'
@@ -407,7 +418,8 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
                 statusAbortRef.current = null;
             }
             setIsPaid(true);
-            setAutoPaidSuccess(true);
+            setPaidVia('cash');
+            setJustPaidVia('cash');
             toast.success(t('staffPos.receipt.cashConfirmedToast', { orderId: displayOrderId }));
             onPaymentSuccessRef.current && onPaymentSuccessRef.current();
         } catch (err) {
@@ -440,12 +452,23 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
     const formattedTimeOut = format(timeOutDate, 'dd/MM/yyyy HH:mm:ss', { locale: dateLocale });
 
     // Tên khách hàng & SĐT
-    const rawCustomerName = order.customer?.name || order.userId?.name || order.customerContact?.name || '';
+    const rawCustomerName =
+        order.customer?.name ||
+        order.userId?.name ||
+        order.customerContact?.name ||
+        order.customerName ||
+        '';
     const customerName =
         !rawCustomerName || rawCustomerName === 'Khách vãng lai'
             ? t('staffPos.receipt.defaultGuest')
             : rawCustomerName;
-    const customerPhone = order.customer?.mobile || order.userId?.mobile || order.customerContact?.phone || '';
+    const customerPhone =
+        order.customer?.mobile ||
+        order.userId?.mobile ||
+        order.customerContact?.phone ||
+        order.customerPhone ||
+        '';
+    const isCashPaid = paidVia === 'cash';
     const amountInWords = numberToCurrencyWords(totalWithVAT, language);
 
     // Hàm gọi in bill nhiệt K80
@@ -609,11 +632,11 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
 
                 <div class="info-row" style="font-size: 11.5px;">
                     <span>${escHtml(t('staffPos.receipt.statusLabel'))}</span>
-                    <strong>${isPaid ? `✓ ${escHtml(t('staffPos.receipt.statusPaid'))}` : `⏳ ${escHtml(t('staffPos.receipt.statusPendingPrint'))}`}</strong>
+                    <strong>${isPaid ? `✓ ${escHtml(isCashPaid ? t('staffPos.receipt.statusPaidCash') : t('staffPos.receipt.statusPaid'))}` : `⏳ ${escHtml(t('staffPos.receipt.statusPendingPrint'))}`}</strong>
                 </div>
                 <div class="info-row" style="font-size: 11.5px;">
                     <span>${escHtml(t('staffPos.receipt.methodLabel'))}</span>
-                    <span>${escHtml(isPaid ? t('staffPos.receipt.methodPaid') : t('staffPos.receipt.methodPending'))}</span>
+                    <span>${escHtml(isPaid ? (isCashPaid ? t('staffPos.receipt.methodPaidCash') : t('staffPos.receipt.methodPaid')) : t('staffPos.receipt.methodPending'))}</span>
                 </div>
 
                 ${!isPaid ? (qrUrl && paymentConfig ? `
@@ -639,8 +662,8 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
                 </div>
                 `) : `
                 <div style="margin-top: 10px; padding: 6px; border: 1px solid #22c55e; border-radius: 4px; text-align: center; color: #15803d; font-weight: bold;">
-                    ✓ ${escHtml(t('staffPos.receipt.paidBoxTitlePrint'))}<br>
-                    <span style="font-size: 10px; font-weight: normal;">${escHtml(t('staffPos.receipt.paidBoxSubPrint'))}</span>
+                    ✓ ${escHtml(isCashPaid ? t('staffPos.receipt.paidBoxTitlePrintCash') : t('staffPos.receipt.paidBoxTitlePrint'))}<br>
+                    <span style="font-size: 10px; font-weight: normal;">${escHtml(isCashPaid ? t('staffPos.receipt.paidBoxSubPrintCash') : t('staffPos.receipt.paidBoxSubPrint'))}</span>
                 </div>
                 `}
 
@@ -679,11 +702,15 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
                     </div>
                 </DialogHeader>
 
-                {/* Banner thông báo Realtime nếu vừa nhận thanh toán tự động */}
-                {autoPaidSuccess && (
+                {/* Banner thông báo khi vừa thanh toán xong (phân biệt SePay vs Tiền mặt) */}
+                {justPaidVia && (
                     <div className="bg-green-500/15 border border-green-500/30 text-green-700 dark:text-green-400 p-2.5 rounded-xl text-xs font-bold flex items-center gap-2 animate-bounce my-1">
                         <Sparkles className="h-4 w-4 shrink-0 text-green-600" />
-                        <span>{t('staffPos.receipt.autoPaidBanner')}</span>
+                        <span>
+                            {justPaidVia === 'cash'
+                                ? t('staffPos.receipt.cashPaidBanner')
+                                : t('staffPos.receipt.autoPaidBanner')}
+                        </span>
                     </div>
                 )}
 
@@ -837,7 +864,7 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
                                 {isPaid ? (
                                     <>
                                         <CheckCircle2 size={15} className="text-green-600 animate-pulse" />
-                                        <span>✓ {t('staffPos.receipt.statusPaid')}</span>
+                                        <span>✓ {isCashPaid ? t('staffPos.receipt.statusPaidCash') : t('staffPos.receipt.statusPaid')}</span>
                                     </>
                                 ) : (
                                     <>
@@ -889,7 +916,9 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
                                     <CheckCircle2 size={16} /> {t('staffPos.receipt.paidBoxTitlePreview')}
                                 </div>
                                 <p className="text-[10px] text-green-700 mt-1">
-                                    {t('staffPos.receipt.paidBoxSubPreview')}
+                                    {isCashPaid
+                                        ? t('staffPos.receipt.paidBoxSubPreviewCash')
+                                        : t('staffPos.receipt.paidBoxSubPreview')}
                                 </p>
                             </div>
                         )}

@@ -28,7 +28,7 @@ export const routePermissions = {
     '/dashboard/product': ['MANAGER'],
 
     // Restaurant Management
-    '/dashboard/table': ['MANAGER'],
+    '/dashboard/table': ['MANAGER', 'WAITER'],
     // Staff operations (Waiters & Cashiers consolidated)
     '/dashboard/table-orders': ['MANAGER', 'WAITER', 'CASHIER'],
     '/dashboard/booking': ['MANAGER', 'WAITER', 'CASHIER'],

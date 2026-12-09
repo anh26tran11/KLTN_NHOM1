@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useSelector } from 'react-redux';
+import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import SummaryApi from '../common/SummaryApi';
 import Axios from '../utils/Axios';
@@ -55,6 +57,9 @@ const TIME_SLOTS = [
 
 const TableManagementPage = () => {
     const { t } = useLanguage();
+    const user = useSelector((state) => state.user);
+    const isManager = user?.role === 'MANAGER';
+    const [updatingStatusId, setUpdatingStatusId] = useState(null);
     const translateLocation = useCallback(
         (loc) => {
             if (!loc || loc === 'Chưa xác định') {
@@ -200,7 +205,34 @@ const TableManagementPage = () => {
         }
     };
 
+    const handleQuickStatusChange = async (tableId, nextStatus) => {
+        if (!tableId || !nextStatus || updatingStatusId === tableId) return;
+        try {
+            setUpdatingStatusId(tableId);
+            const response = await Axios({
+                ...SummaryApi.update_table_status,
+                data: { _id: tableId, status: nextStatus },
+            });
+            if (response.data?.success) {
+                toast.success(response.data.message);
+                fetchTables();
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        } finally {
+            setUpdatingStatusId(null);
+        }
+    };
+
     const getTimeSlotStatusBadge = (statusForTime, isAvailable) => {
+        if (statusForTime === 'maintenance') {
+            return (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                    {t('adminTables.status.slotMaintenance')}
+                </span>
+            );
+        }
         if (isAvailable || statusForTime === 'available') {
             return (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -413,7 +445,41 @@ const TableManagementPage = () => {
             label: t('adminTables.columns.status'),
             type: 'string',
             sortable: true,
-            format: (value) => getStatusBadge(value),
+            format: (value, row) =>
+                row?._id ? (
+                    <div
+                        className="flex items-center gap-2"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <Select
+                            value={value || 'available'}
+                            disabled={updatingStatusId === row._id}
+                            onValueChange={(nextStatus) =>
+                                handleQuickStatusChange(row._id, nextStatus)
+                            }
+                        >
+                            <SelectTrigger className="h-8 w-[140px] rounded-xl text-xs font-medium bg-background border-border/80">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="available" className="text-xs">
+                                    {t('adminTables.status.available')}
+                                </SelectItem>
+                                <SelectItem value="occupied" className="text-xs">
+                                    {t('adminTables.status.occupied')}
+                                </SelectItem>
+                                <SelectItem value="reserved" className="text-xs">
+                                    {t('adminTables.status.reserved')}
+                                </SelectItem>
+                                <SelectItem value="maintenance" className="text-xs">
+                                    {t('adminTables.status.maintenance')}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                ) : (
+                    getStatusBadge(value)
+                ),
         },
         {
             key: 'location',
@@ -428,42 +494,46 @@ const TableManagementPage = () => {
             type: 'string',
             sortable: true,
         },
-        {
-            key: 'action',
-            label: t('adminTables.columns.action'),
-            type: 'string',
-            sortable: false,
-            format: (value, row) =>
-                row ? (
-                    <div className="flex items-center gap-1.5">
-                        <button
-                            type="button"
-                            title={t('adminTables.editTableTitle')}
-                            aria-label={t('adminTables.editTableTitle')}
-                            className="p-2 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 rounded-xl transition-colors cursor-pointer"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                openEditModal(row);
-                            }}
-                        >
-                            <LuPencil size={15} />
-                        </button>
-                        <button
-                            type="button"
-                            title={t('adminTables.deleteTableTitle')}
-                            aria-label={t('adminTables.deleteTableTitle')}
-                            className="p-2 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 rounded-xl transition-colors cursor-pointer"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenConfirmBoxDelete(true);
-                                setDeleteTable(row);
-                            }}
-                        >
-                            <LuTrash size={15} />
-                        </button>
-                    </div>
-                ) : null,
-        },
+        ...(isManager
+            ? [
+                  {
+                      key: 'action',
+                      label: t('adminTables.columns.action'),
+                      type: 'string',
+                      sortable: false,
+                      format: (value, row) =>
+                          row ? (
+                              <div className="flex items-center gap-1.5">
+                                  <button
+                                      type="button"
+                                      title={t('adminTables.editTableTitle')}
+                                      aria-label={t('adminTables.editTableTitle')}
+                                      className="p-2 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 rounded-xl transition-colors cursor-pointer"
+                                      onClick={(e) => {
+                                          e.stopPropagation();
+                                          openEditModal(row);
+                                      }}
+                                  >
+                                      <LuPencil size={15} />
+                                  </button>
+                                  <button
+                                      type="button"
+                                      title={t('adminTables.deleteTableTitle')}
+                                      aria-label={t('adminTables.deleteTableTitle')}
+                                      className="p-2 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 rounded-xl transition-colors cursor-pointer"
+                                      onClick={(e) => {
+                                          e.stopPropagation();
+                                          setOpenConfirmBoxDelete(true);
+                                          setDeleteTable(row);
+                                      }}
+                                  >
+                                      <LuTrash size={15} />
+                                  </button>
+                              </div>
+                          ) : null,
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -484,7 +554,7 @@ const TableManagementPage = () => {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
+                <div className={`grid ${isManager ? 'grid-cols-2' : 'grid-cols-1'} sm:flex sm:items-center gap-2.5 w-full sm:w-auto shrink-0`}>
                     <Button
                         type="button"
                         variant="outline"
@@ -497,14 +567,16 @@ const TableManagementPage = () => {
                         />
                         <span>{t('adminTables.refresh')}</span>
                     </Button>
-                    <Button
-                        type="button"
-                        onClick={() => setOpenAddTable(true)}
-                        className="w-full sm:w-auto h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 flex items-center justify-center gap-1.5 sm:gap-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold shadow-xs cursor-pointer transition-all"
-                    >
-                        <Plus className="w-4 h-4" />
-                        <span>{t('adminTables.addTable')}</span>
-                    </Button>
+                    {isManager && (
+                        <Button
+                            type="button"
+                            onClick={() => setOpenAddTable(true)}
+                            className="w-full sm:w-auto h-10 px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 flex items-center justify-center gap-1.5 sm:gap-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold shadow-xs cursor-pointer transition-all"
+                        >
+                            <Plus className="w-4 h-4" />
+                            <span>{t('adminTables.addTable')}</span>
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -700,30 +772,59 @@ const TableManagementPage = () => {
                                             {getMobileStatusPill(row.status)}
                                         </div>
 
-                                        <div className="pt-2.5 border-t border-border/60 flex items-center justify-end gap-2">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => openEditModal(row)}
-                                                className="h-8 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
+                                        <div className="pt-2.5 border-t border-border/60 flex items-center justify-between gap-2">
+                                            <Select
+                                                value={row.status || 'available'}
+                                                disabled={updatingStatusId === row._id}
+                                                onValueChange={(nextStatus) =>
+                                                    handleQuickStatusChange(row._id, nextStatus)
+                                                }
                                             >
-                                                <LuPencil className="w-3.5 h-3.5" />
-                                                <span>{t('adminTables.editBtn')}</span>
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => {
-                                                    setOpenConfirmBoxDelete(true);
-                                                    setDeleteTable(row);
-                                                }}
-                                                className="h-8 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold border-rose-500/30 bg-background hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
-                                            >
-                                                <LuTrash className="w-3.5 h-3.5" />
-                                                <span>{t('adminTables.deleteBtn')}</span>
-                                            </Button>
+                                                <SelectTrigger className="h-8 w-[135px] rounded-xl text-xs font-medium bg-background border-border/80">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="available" className="text-xs">
+                                                        {t('adminTables.status.available')}
+                                                    </SelectItem>
+                                                    <SelectItem value="occupied" className="text-xs">
+                                                        {t('adminTables.status.occupiedShort')}
+                                                    </SelectItem>
+                                                    <SelectItem value="reserved" className="text-xs">
+                                                        {t('adminTables.status.reserved')}
+                                                    </SelectItem>
+                                                    <SelectItem value="maintenance" className="text-xs">
+                                                        {t('adminTables.status.maintenance')}
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            {isManager && (
+                                                <div className="flex items-center gap-2">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => openEditModal(row)}
+                                                        className="h-8 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
+                                                    >
+                                                        <LuPencil className="w-3.5 h-3.5" />
+                                                        <span>{t('adminTables.editBtn')}</span>
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => {
+                                                            setOpenConfirmBoxDelete(true);
+                                                            setDeleteTable(row);
+                                                        }}
+                                                        className="h-8 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold border-rose-500/30 bg-background hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                                    >
+                                                        <LuTrash className="w-3.5 h-3.5" />
+                                                        <span>{t('adminTables.deleteBtn')}</span>
+                                                    </Button>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 ))}
@@ -955,11 +1056,14 @@ const TableManagementPage = () => {
                         ) : (
                             <div className="space-y-2.5">
                                 {filteredTimeSlotMobileData.map((row) => {
-                                    const badgeStatus = row.isAvailable
-                                        ? 'available'
-                                        : row.statusForTime === 'reserved'
-                                          ? 'reserved'
-                                          : 'occupied';
+                                    const badgeStatus =
+                                        row.statusForTime === 'maintenance'
+                                            ? 'maintenance'
+                                            : row.isAvailable
+                                              ? 'available'
+                                              : row.statusForTime === 'reserved'
+                                                ? 'reserved'
+                                                : 'occupied';
                                     return (
                                         <div
                                             key={row._id || row.id}
@@ -1041,14 +1145,14 @@ const TableManagementPage = () => {
 
             {loading && <Loading />}
 
-            {openAddTable && (
+            {isManager && openAddTable && (
                 <UploadTableModel
                     close={() => setOpenAddTable(false)}
                     fetchData={fetchTables}
                 />
             )}
 
-            {openEdit && (
+            {isManager && openEdit && (
                 <EditTableModel
                     close={() => setOpenEdit(false)}
                     fetchData={fetchTables}
@@ -1056,7 +1160,7 @@ const TableManagementPage = () => {
                 />
             )}
 
-            {openConfirmBoxDelete && (
+            {isManager && openConfirmBoxDelete && (
                 <ConfirmBox
                     close={() => setOpenConfirmBoxDelete(false)}
                     cancel={() => setOpenConfirmBoxDelete(false)}
