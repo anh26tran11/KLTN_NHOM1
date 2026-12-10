@@ -67,8 +67,11 @@ interface ColumnConfig {
     key: string;
     label: string;
     type?: DataType;
-    format?: (value: any) => string;
+    format?: (value: any, row?: Record<string, any>) => any;
     sortable?: boolean;
+    width?: string;
+    headerClassName?: string;
+    cellClassName?: string;
 }
 
 // Propiedades del componente DynamicTable
@@ -81,6 +84,8 @@ interface DynamicTableProps {
     sortable?: boolean;
     filterable?: boolean;
     groupable?: boolean;
+    fixedLayout?: boolean;
+    tableClassName?: string;
 }
 
 interface FilterRule {
@@ -103,6 +108,8 @@ export default function DynamicTable({
     sortable = true,
     filterable = true,
     groupable = true,
+    fixedLayout = false,
+    tableClassName = '',
 }: DynamicTableProps) {
     const { t, language } = useLanguage();
     const resolvedSearchPlaceholder = searchPlaceholder || t('dynamicTable.searchPlaceholder');
@@ -890,17 +897,35 @@ export default function DynamicTable({
 
             {/* Table */}
             <div className="rounded-xl border border-border/80 overflow-x-auto w-full min-w-0 shadow-xs">
-                <Table className="bg-background/50 min-w-full">
+                <Table
+                    className={`bg-background/50 min-w-full ${
+                        fixedLayout ? 'table-fixed' : ''
+                    } ${tableClassName}`.trim()}
+                >
+                    {autoDetectedColumns.some((col) => Boolean(col.width)) && (
+                        <colgroup>
+                            {autoDetectedColumns.map((column) => (
+                                <col
+                                    key={column.key}
+                                    style={
+                                        column.width
+                                            ? { width: column.width }
+                                            : undefined
+                                    }
+                                />
+                            ))}
+                        </colgroup>
+                    )}
                     <TableHeader>
                         <TableRow>
                             {autoDetectedColumns.map((column) => (
                                 <TableHead
                                     key={column.key}
-                                    className={
+                                    className={`${
                                         column.sortable && sortable
                                             ? 'cursor-pointer select-none'
                                             : ''
-                                    }
+                                    } ${column.headerClassName || ''}`.trim()}
                                     onClick={() =>
                                         column.sortable &&
                                         sortable &&
@@ -1050,6 +1075,7 @@ export default function DynamicTable({
                                         return (
                                             <TableCell
                                                 key={`${rowIndex}-${column.key}`}
+                                                className={column.cellClassName || ''}
                                             >
                                                 {column.format
                                                     ? column.format(

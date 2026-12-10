@@ -38,6 +38,30 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/context/LanguageContext';
 
+const SubCategoryThumb = ({ src, alt, onPreview, sizeClass = 'w-12 h-12' }) => {
+    const [failed, setFailed] = useState(false);
+
+    if (!src || failed) {
+        return (
+            <div
+                className={`${sizeClass} rounded-xl border border-border/60 bg-muted/40 flex items-center justify-center text-muted-foreground shrink-0`}
+            >
+                <Tags className="w-5 h-5 opacity-60" />
+            </div>
+        );
+    }
+
+    return (
+        <img
+            src={src}
+            alt={alt}
+            className={`${sizeClass} object-cover rounded-xl hover:scale-105 transition-transform cursor-pointer border border-border shadow-xs shrink-0`}
+            onClick={() => onPreview(src)}
+            onError={() => setFailed(true)}
+        />
+    );
+};
+
 const formatSubCategoryRows = (rawData = []) =>
     rawData.map((item, index) => {
         const dateObj = item.createdAt ? new Date(item.createdAt) : null;
@@ -258,28 +282,27 @@ const SubCategoryPage = () => {
             label: t('adminCatalog.common.index'),
             type: 'number',
             sortable: true,
+            width: '72px',
+            cellClassName: 'tabular-nums',
         },
         {
             key: 'image',
             label: t('adminCatalog.common.image'),
             type: 'string',
             sortable: false,
+            width: '104px',
             format: (value, row) => {
                 if (!row) return '—';
-                return row.image ? (
-                    <img
+                return (
+                    <SubCategoryThumb
+                        key={row.image || row._id}
                         src={row.image}
                         alt={
                             localize(row, 'name') ||
                             t('adminCatalog.common.image')
                         }
-                        className="w-12 h-12 object-cover rounded-xl hover:scale-105 transition-transform cursor-pointer border border-border shadow-xs"
-                        onClick={() => setImageURL(row.image)}
+                        onPreview={setImageURL}
                     />
-                ) : (
-                    <span className="text-xs text-muted-foreground">
-                        {t('adminCatalog.common.none')}
-                    </span>
                 );
             },
         },
@@ -288,13 +311,22 @@ const SubCategoryPage = () => {
             label: t('adminCatalog.subCategory.colName'),
             type: 'string',
             sortable: true,
-            format: (value, row) => (row ? localize(row, 'name') : value),
+            cellClassName: 'truncate font-medium',
+            format: (value, row) => {
+                const name = row ? localize(row, 'name') : value;
+                return (
+                    <span title={name} className="block truncate">
+                        {name}
+                    </span>
+                );
+            },
         },
         {
             key: 'category',
             label: t('adminCatalog.subCategory.colParentCategory'),
             type: 'string',
             sortable: false,
+            cellClassName: 'whitespace-normal',
             format: (value, row) => {
                 if (
                     !row ||
@@ -329,12 +361,15 @@ const SubCategoryPage = () => {
             label: t('adminCatalog.common.createdAt'),
             type: 'string',
             sortable: true,
+            width: '176px',
+            cellClassName: 'tabular-nums whitespace-nowrap',
         },
         {
             key: 'action',
             label: t('adminCatalog.common.actions'),
             type: 'string',
             sortable: false,
+            width: '260px',
             format: (value, row) => {
                 if (!row) return null;
                 if (activeTab === 'deleted') {
@@ -378,7 +413,7 @@ const SubCategoryPage = () => {
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="h-8 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                            className="h-8 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setOpenEdit(true);
@@ -394,14 +429,15 @@ const SubCategoryPage = () => {
                             variant="outline"
                             aria-label={t('adminCatalog.subCategory.deleteTitle')}
                             title={t('adminCatalog.subCategory.deleteTitle')}
-                            className="h-8 w-8 p-0 has-[>svg]:px-0 rounded-lg border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+                            className="h-8 px-2.5 rounded-lg text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setOpenConfirmBoxDelete(true);
                                 setDeleteSubCategory(row);
                             }}
                         >
-                            <Trash2 size={14} />
+                            <Trash2 size={13} />
+                            {t('adminCatalog.common.delete')}
                         </Button>
                     </div>
                 );
@@ -583,29 +619,13 @@ const SubCategoryPage = () => {
                                     key={item._id || item.id}
                                     className="p-3 rounded-2xl border border-border/80 bg-card shadow-xs flex flex-row items-center gap-3"
                                 >
-                                    {item.image ? (
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setImageURL(item.image)
-                                            }
-                                            aria-label={t(
-                                                'adminCatalog.subCategory.viewImageAria',
-                                                { name: itemDisplayName }
-                                            )}
-                                            className="w-14 h-14 rounded-xl overflow-hidden border border-border/60 bg-muted/40 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        >
-                                            <img
-                                                src={item.image}
-                                                alt={itemDisplayName}
-                                                className="w-full h-full object-cover"
-                                            />
-                                        </button>
-                                    ) : (
-                                        <div className="w-14 h-14 rounded-xl border border-border/60 bg-muted/40 shrink-0 flex items-center justify-center text-muted-foreground">
-                                            <Tags className="w-5 h-5 opacity-60" />
-                                        </div>
-                                    )}
+                                    <SubCategoryThumb
+                                        key={item.image || item._id}
+                                        src={item.image}
+                                        alt={itemDisplayName}
+                                        onPreview={setImageURL}
+                                        sizeClass="w-14 h-14"
+                                    />
 
                                     <div className="min-w-0 flex-1 space-y-1">
                                         <h3
@@ -765,6 +785,8 @@ const SubCategoryPage = () => {
                             searchable={false}
                             filterable={false}
                             groupable={false}
+                            fixedLayout={true}
+                            tableClassName="min-w-[860px]"
                         />
                     </div>
                 )}
