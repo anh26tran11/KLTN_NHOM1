@@ -427,13 +427,18 @@ export function emitTableOrderUpdated(orderData) {
     if (orderData?.bookingId || orderData?.tableId) {
         const publicOrder = orderData?.status === "cancelled" ? null : orderData;
         findMatchingBookingForTableOrder(orderData)
-            .then((booking) => {
+            .then((result) => {
+                const booking = result?.booking;
                 if (!booking) return;
                 if (booking.shareCode && booking.shareEnabled !== false) {
                     emitPublicTrackingUpdated(booking, publicOrder);
                 }
                 const bookingUserId = booking.userId?._id || booking.userId;
-                if (bookingUserId && String(bookingUserId) !== String(customerUserId || "")) {
+                if (
+                    result.isOwnershipMatch &&
+                    bookingUserId &&
+                    String(bookingUserId) !== String(customerUserId || "")
+                ) {
                     ioInstance.to(`user:${bookingUserId}`).emit("table_order:updated", orderData);
                 }
             })

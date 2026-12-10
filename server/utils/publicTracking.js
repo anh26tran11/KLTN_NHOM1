@@ -90,6 +90,57 @@ export function selectMatchingBookingForTableOrder(
 }
 
 /**
+ * Read-only matcher for public `/track/:code` live dish progress display (strictly PII-free).
+ * Handles guest bookings (`userId: null`), group-dining orders placed by another table guest,
+ * and guests seated outside the strict deposit-deduction window, while preventing collisions
+ * when multiple confirmed bookings share the same table on the same day.
+ */
+export function selectTrackingBookingForTableOrder(
+    tableOrder,
+    candidateBookings = [],
+    { nowMinutesVN = getVietnamNowParts().nowMinutesVN, linkedBookingIds = new Set(), customerEmail = "" } = {}
+) {
+    const strictMatch = selectMatchingBookingForTableOrder(tableOrder, candidateBookings, {
+        nowMinutesVN,
+        linkedBookingIds,
+        customerEmail,
+    });
+    if (strictMatch?.booking) {
+        return { ...strictMatch, isOwnershipMatch: strictMatch.matchType !== "slot" };
+    }
+
+    if (!tableOrder || !Array.isArray(candidateBookings) || candidateBookings.length === 0) {
+        return null;
+    }
+
+    const refMinutesVN = tableOrder.createdAt
+        ? getVietnamNowParts(new Date(tableOrder.createdAt)).nowMinutesVN
+        : nowMinutesVN;
+
+    const available = candidateBookings
+        .filter((cand) => cand && cand.status === "confirmed" && !linkedBookingIds.has(String(cand._id)))
+        .map((cand) => ({
+            cand,
+            timeDiff: Math.abs(refMinutesVN - parseTimeToMinutes(cand.bookingTime)),
+        }))
+        .sort((a, b) => a.timeDiff - b.timeDiff);
+
+    if (available.length === 0) return null;
+
+    // Single unlinked confirmed booking on this table today -> unambiguously maps to the active table session
+    if (available.length === 1) {
+        return { booking: available[0].cand, matchType: "table_today", isOwnershipMatch: false };
+    }
+
+    // Multiple confirmed bookings on this table today -> match only the closest within the active slot window
+    if (available[0].timeDiff <= STAFF_LINK_WINDOW_MINUTES) {
+        return { booking: available[0].cand, matchType: "table_slot", isOwnershipMatch: false };
+    }
+
+    return null;
+}
+
+/**
  * STRICT WHITELIST projection for public /track/:code responses & Socket.IO broadcasts.
  * NEVER exposes phone, email, full customerName, cancelTokenHash, paymentIntentId,
  * refundId, userId, cancelledByUserId, or free-text specialRequests.
@@ -203,7 +254,7 @@ export async function loadActiveTableOrderForBooking(bookingOrId) {
             ...(tableNumVal ? [{ tableNumber: tableNumVal }] : []),
         ],
     })
-        .select(`${TRACKING_ORDER_SELECT} userId customerPhone`)
+        .select(`${TRACKING_ORDER_SELECT} userId customerPhone createdAt`)
         .sort({ createdAt: -1 })
         .lean();
 
@@ -228,7 +279,7 @@ export async function loadActiveTableOrderForBooking(bookingOrId) {
         .lean();
     const linkedIds = new Set(linkedOrders.map((o) => String(o.bookingId)));
 
-    const matched = selectMatchingBookingForTableOrder(activeOnTable, sameDayConfirmed, {
+    const matched = selectTrackingBookingForTableOrder(activeOnTable, sameDayConfirmed, {
         nowMinutesVN,
         linkedBookingIds: linkedIds,
     });
@@ -241,16 +292,17 @@ export async function loadActiveTableOrderForBooking(bookingOrId) {
 }
 
 /**
- * Finds the confirmed today booking corresponding to an unlinked TableOrder so Socket.IO
+ * Finds the confirmed today booking corresponding to a TableOrder so Socket.IO
  * can push real-time dish progress to `/track/:code`.
  */
 export async function findMatchingBookingForTableOrder(tableOrder) {
     if (!tableOrder) return null;
 
     if (tableOrder.bookingId) {
-        return BookingModel.findById(tableOrder.bookingId)
+        const booking = await BookingModel.findById(tableOrder.bookingId)
             .populate("tableId", "tableNumber capacity location")
             .lean();
+        return booking ? { booking, isOwnershipMatch: true } : null;
     }
 
     if (!tableOrder.tableId) return null;
@@ -278,10 +330,12 @@ export async function findMatchingBookingForTableOrder(tableOrder) {
         .lean();
     const linkedIds = new Set(linkedOrders.map((o) => String(o.bookingId)));
 
-    const matched = selectMatchingBookingForTableOrder(tableOrder, sameDayConfirmed, {
+    const matched = selectTrackingBookingForTableOrder(tableOrder, sameDayConfirmed, {
         nowMinutesVN,
         linkedBookingIds: linkedIds,
     });
 
-    return matched?.booking || null;
+    return matched?.booking
+        ? { booking: matched.booking, isOwnershipMatch: Boolean(matched.isOwnershipMatch) }
+        : null;
 }
