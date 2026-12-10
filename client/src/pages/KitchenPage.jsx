@@ -590,7 +590,7 @@ export default function KitchenPage() {
                         return (
                             <div
                                 key={item.itemId}
-                                className={`rounded-2xl border-2 shadow-xs hover:shadow-md p-3.5 sm:p-5 flex flex-col justify-between transition-all bg-card ${
+                                className={`min-w-0 rounded-2xl border-2 shadow-xs hover:shadow-md p-3.5 sm:p-4 flex flex-col justify-between transition-all bg-card ${
                                     isLate
                                         ? 'border-rose-600/80 dark:border-rose-500/80 shadow-rose-500/10'
                                         : item.status === 'pending'
@@ -602,7 +602,7 @@ export default function KitchenPage() {
                             >
                                 <div className="space-y-3 sm:space-y-4">
                                     {/* Card Header: Prominent Table Badge + Late Badge + Status Badge */}
-                                    <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                                    <div className="flex items-center justify-between gap-1.5 sm:gap-2 flex-wrap">
                                         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
                                             <span className="font-extrabold sm:font-black text-xs sm:text-sm px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full sm:rounded-xl bg-foreground text-background shrink-0 shadow-xs tracking-wide">
                                                 {t('staffKitchen.tableBadge', { table: item.tableNumber })}
@@ -751,7 +751,7 @@ export default function KitchenPage() {
                                     {item.status === 'pending' && (
                                         <Button
                                             type="button"
-                                            className="w-full h-11 sm:h-[52px] bg-primary hover:bg-primary/90 text-primary-foreground font-bold sm:font-extrabold flex items-center justify-center gap-2 rounded-xl shadow-xs cursor-pointer text-sm sm:text-base tracking-wide"
+                                            className="w-full h-11 sm:h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold sm:font-extrabold flex items-center justify-center gap-2 rounded-xl shadow-xs cursor-pointer text-sm sm:text-[15px] tracking-wide"
                                             disabled={isUpdating}
                                             onClick={() =>
                                                 handleUpdateStatus(
@@ -773,7 +773,7 @@ export default function KitchenPage() {
                                     )}
 
                                     {item.status === 'cooking' && (
-                                        <div className="flex items-center gap-2 sm:gap-2.5">
+                                        <div className="flex flex-wrap items-center gap-2">
                                             <Button
                                                 type="button"
                                                 variant="outline"
@@ -788,15 +788,15 @@ export default function KitchenPage() {
                                                     )
                                                 }
                                                 title={t('staffKitchen.actions.revertPendingTitle')}
-                                                className="h-11 sm:h-[52px] px-3.5 sm:px-4 has-[>svg]:px-3.5 sm:has-[>svg]:px-4 rounded-xl font-bold text-xs sm:text-sm cursor-pointer shrink-0"
+                                                className="h-11 sm:h-12 px-2.5 sm:px-3 has-[>svg]:px-2.5 sm:has-[>svg]:px-3 gap-1.5 rounded-xl font-bold text-xs sm:text-[13px] cursor-pointer shrink-0"
                                             >
-                                                <RotateCcw className="size-4 sm:size-[18px]" />
+                                                <RotateCcw className="size-3.5 sm:size-4" />
                                                 <span>{t('staffKitchen.actions.backToPending')}</span>
                                             </Button>
 
                                             <Button
                                                 type="button"
-                                                className="flex-1 h-11 sm:h-[52px] bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-2 font-bold sm:font-extrabold text-sm sm:text-base shadow-sm tracking-wide rounded-xl cursor-pointer"
+                                                className="flex-1 shrink min-w-[128px] h-11 sm:h-12 px-2.5 sm:px-3 has-[>svg]:px-2.5 sm:has-[>svg]:px-3 bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm shadow-sm rounded-xl cursor-pointer"
                                                 disabled={isUpdating}
                                                 onClick={() =>
                                                     handleUpdateStatus(
@@ -808,8 +808,8 @@ export default function KitchenPage() {
                                                     )
                                                 }
                                             >
-                                                <CheckCircle2 className="size-4 sm:size-5" />
-                                                <span>
+                                                <CheckCircle2 className="size-4" />
+                                                <span className="truncate">
                                                     {isUpdating
                                                         ? t('staffKitchen.actions.saving')
                                                         : t('staffKitchen.actions.markDone')}
@@ -819,9 +819,9 @@ export default function KitchenPage() {
                                     )}
 
                                     {item.status === 'done' && (
-                                        <div className="flex items-center justify-between gap-2 min-h-11 sm:min-h-12 px-3 sm:px-3.5 py-2 bg-emerald-500/15 rounded-xl border border-emerald-500/30">
-                                            <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-emerald-700 dark:text-emerald-400 font-bold min-w-0">
-                                                <CheckCircle2 className="size-4 sm:size-5 shrink-0" />
+                                        <div className="flex flex-wrap items-center justify-between gap-2 min-h-11 sm:min-h-12 px-2.5 sm:px-3 py-2 bg-emerald-500/15 rounded-xl border border-emerald-500/30">
+                                            <div className="flex items-center gap-1.5 text-xs sm:text-[13px] text-emerald-700 dark:text-emerald-400 font-bold min-w-0">
+                                                <CheckCircle2 className="size-4 shrink-0" />
                                                 <span className="leading-snug truncate">
                                                     {t('staffKitchen.actions.notifiedWaiter')}
                                                 </span>
@@ -840,7 +840,7 @@ export default function KitchenPage() {
                                                     )
                                                 }
                                                 title={t('staffKitchen.actions.revertCookingTitle')}
-                                                className="h-8 sm:h-9 px-2.5 sm:px-3 has-[>svg]:px-2.5 rounded-lg text-xs font-bold cursor-pointer shrink-0 bg-card hover:bg-muted"
+                                                className="h-8 px-2.5 has-[>svg]:px-2 gap-1 rounded-lg text-xs font-bold cursor-pointer shrink-0 bg-card hover:bg-muted"
                                             >
                                                 <RotateCcw className="size-3.5" />
                                                 <span>{t('staffKitchen.actions.cookAgain')}</span>
