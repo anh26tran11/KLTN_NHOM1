@@ -70,7 +70,12 @@ function hasWholePhrase(normHaystack, normPhrase) {
     return ` ${normHaystack} `.includes(` ${normPhrase} `);
 }
 
-export function selectRelevantKnowledgeDocs(docs = [], queryText = "", maxDocs = 6) {
+export function selectRelevantKnowledgeDocs(
+    docs = [],
+    queryText = "",
+    maxDocs = 6,
+    { requireKeywordMatch = false } = {}
+) {
     if (!Array.isArray(docs) || docs.length === 0) return [];
     const normQuery = normStr(queryText);
     const tokens = normQuery
@@ -82,22 +87,28 @@ export function selectRelevantKnowledgeDocs(docs = [], queryText = "", maxDocs =
             `${doc.title || ""} ${doc.content || ""} ${(doc.keywords || []).join(" ")} ${doc.i18n?.en?.title || ""} ${doc.i18n?.en?.content || ""}`
         );
         let matchScore = 0;
+        let keywordMatches = 0;
         for (const tok of tokens) {
             if (hasWholePhrase(hay, tok)) matchScore += 3;
         }
         for (const kw of doc.keywords || []) {
             const nkw = normStr(kw);
-            if (nkw && hasWholePhrase(normQuery, nkw)) matchScore += 10;
+            if (nkw && hasWholePhrase(normQuery, nkw)) {
+                matchScore += 10;
+                keywordMatches += 1;
+            }
         }
         return {
             doc,
             matchScore,
+            keywordMatches,
             priority: Number(doc.priority || 5),
         };
     });
 
-    scored.sort((a, b) => b.matchScore - a.matchScore || b.priority - a.priority);
-    return scored.slice(0, maxDocs).map((s) => s.doc);
+    const candidates = requireKeywordMatch ? scored.filter((s) => s.keywordMatches > 0) : scored;
+    candidates.sort((a, b) => b.matchScore - a.matchScore || b.priority - a.priority);
+    return candidates.slice(0, maxDocs).map((s) => s.doc);
 }
 
 export function formatKnowledgeContextForPrompt(docs = [], lang = "vi", queryText = "") {

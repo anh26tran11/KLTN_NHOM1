@@ -713,6 +713,41 @@ async function sendWithModelFallback(message, formattedHistory, now = new Date()
     throw lastError;
 }
 
+export function buildQuotaFallbackReply({
+    matchedKbDoc = null,
+    topKbDoc = null,
+    toolResults = {},
+    isDefaultMenu = false,
+    sources = [],
+    lang = "vi",
+} = {}) {
+    const toolFallback = buildToolFallbackAnswer(toolResults);
+    const formatKb = (doc) =>
+        `📘 ${localizeField(doc, "title", lang)}\n${localizeField(doc, "content", lang)}`;
+
+    if (matchedKbDoc) {
+        const kbBlock = formatKb(matchedKbDoc);
+        // Drop catch-all default menu_lookup so keyword-matched KB policy isn't buried under unrelated dishes
+        if (isDefaultMenu) {
+            return { text: kbBlock, sources: [] };
+        }
+        return {
+            text: toolFallback ? `${kbBlock}\n\n${toolFallback}` : kbBlock,
+            sources,
+        };
+    }
+
+    if (toolFallback) {
+        return { text: toolFallback, sources };
+    }
+
+    if (topKbDoc) {
+        return { text: formatKb(topKbDoc), sources };
+    }
+
+    return { text: null, sources };
+}
+
 /**
  * Pipeline lai 2 tầng nhẹ (chỉ 1 lượt LLM):
  * Tầng 0 (0ms, 0 quota): Guardrail bảo mật -> Đồng hồ VN UTC+7 -> FAQ chính sách tĩnh
@@ -750,7 +785,9 @@ export async function generateAiReplyDetailed(message, history = [], options = {
     // Load active KnowledgeDoc from RAM cache (isActive: true, isDeleted: false)
     const activeKbDocs = await getActiveKnowledgeDocs().catch(() => []);
     const kbContext = formatKnowledgeContextForPrompt(activeKbDocs, safeLang, text);
-    const topKbDoc = selectRelevantKnowledgeDocs(activeKbDocs, text, 1)[0] || null;
+    const matchedKbDoc =
+        selectRelevantKnowledgeDocs(activeKbDocs, text, 1, { requireKeywordMatch: true })[0] || null;
+    const topKbDoc = matchedKbDoc || selectRelevantKnowledgeDocs(activeKbDocs, text, 1)[0] || null;
     const hasCustomKbDocs = activeKbDocs.length > 0;
 
     // Tầng 0b: Trả lời chính xác ngày/giờ/mở cửa theo giờ Việt Nam UTC+7 (0ms, 0 token)
@@ -851,17 +888,21 @@ export async function generateAiReplyDetailed(message, history = [], options = {
             shouldSkipError(error) ||
             error?.code === "AI_NOT_CONFIGURED" ||
             /timed out|quota|429|503/i.test(String(error?.message || ""));
-        let fallbackText = isQuotaOrUnavailable ? buildToolFallbackAnswer(toolResults) : null;
-        if (!fallbackText && isQuotaOrUnavailable && topKbDoc) {
-            const kbTitle = localizeField(topKbDoc, "title", safeLang);
-            const kbBody = localizeField(topKbDoc, "content", safeLang);
-            fallbackText = `📘 ${kbTitle}\n${kbBody}`;
-        }
-        if (fallbackText) {
+        const fallbackRes = isQuotaOrUnavailable
+            ? buildQuotaFallbackReply({
+                  matchedKbDoc,
+                  topKbDoc,
+                  toolResults,
+                  isDefaultMenu: Boolean(plan.isDefaultMenu),
+                  sources,
+                  lang: safeLang,
+              })
+            : { text: null, sources };
+        if (fallbackRes.text) {
             console.warn(`[Chat] LLM unavailable (${error?.status || error?.code || "err"}), served live DB/KB fallback`);
             return {
-                text: removeMarkdownAsterisks(fallbackText),
-                sources,
+                text: removeMarkdownAsterisks(fallbackRes.text),
+                sources: fallbackRes.sources,
                 meta: {
                     path: "db_fallback",
                     tools: plan.tools,

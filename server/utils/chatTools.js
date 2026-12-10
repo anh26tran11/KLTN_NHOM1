@@ -99,6 +99,7 @@ export function planChatTools(text, { hasUser = false } = {}) {
     if (!norm || PURE_CHITCHAT_RE.test(norm)) {
         return {
             tools: [],
+            isDefaultMenu: false,
             excludeSeen: false,
             priceMode: "relevance",
             maxPrice: null,
@@ -150,12 +151,14 @@ export function planChatTools(text, { hasUser = false } = {}) {
     }
 
     // Default lightweight menu context when intent isn't covered by policy/clock/other tools
-    if (tools.length === 0) {
+    const isDefaultMenu = tools.length === 0;
+    if (isDefaultMenu) {
         tools.push("menu_lookup");
     }
 
     return {
         tools,
+        isDefaultMenu,
         excludeSeen,
         priceMode,
         maxPrice,
