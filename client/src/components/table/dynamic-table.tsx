@@ -1085,7 +1085,7 @@ export default function DynamicTable({
                                     setCurrentPage(1);
                                 }}
                             >
-                                <SelectTrigger className="w-[65px] h-8 text-xs font-semibold bg-background">
+                                <SelectTrigger className="w-auto min-w-[72px] h-8 px-2.5 gap-1.5 text-xs font-semibold tabular-nums bg-background">
                                     <SelectValue placeholder={currentPageSize} />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1101,7 +1101,7 @@ export default function DynamicTable({
                             </Select>
                             <span className="text-muted-foreground">{t('dynamicTable.perPage')}</span>
                         </div>
-                        <div className="text-xs text-muted-foreground ml-auto sm:ml-2">
+                        <div className="text-xs text-muted-foreground tabular-nums ml-auto sm:ml-2">
                             {(currentPage - 1) * currentPageSize + 1} -{' '}
                             {Math.min(
                                 currentPage * currentPageSize,
@@ -1114,7 +1114,7 @@ export default function DynamicTable({
                         <Button
                             variant="outline"
                             size="icon"
-                            className="h-8 w-8"
+                            className="h-8 w-8 cursor-pointer"
                             onClick={() => handlePageChange(1)}
                             disabled={currentPage === 1}
                             title={t('dynamicTable.firstPage')}
@@ -1124,7 +1124,7 @@ export default function DynamicTable({
                         <Button
                             variant="outline"
                             size="icon"
-                            className="h-8 w-8"
+                            className="h-8 w-8 cursor-pointer"
                             onClick={() => handlePageChange(currentPage - 1)}
                             disabled={currentPage === 1}
                             title={t('dynamicTable.prevPage')}
@@ -1139,7 +1139,7 @@ export default function DynamicTable({
                                     handlePageChange(Number.parseInt(value))
                                 }
                             >
-                                <SelectTrigger className="w-14 h-8 text-xs font-semibold bg-background">
+                                <SelectTrigger className="w-auto min-w-[60px] h-8 px-2.5 gap-1.5 text-xs font-semibold tabular-nums bg-background">
                                     <SelectValue placeholder={currentPage} />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1154,7 +1154,7 @@ export default function DynamicTable({
                                 </SelectContent>
                             </Select>
 
-                            <span className="text-xs text-muted-foreground px-1">
+                            <span className="text-xs text-muted-foreground px-1 tabular-nums whitespace-nowrap">
                                 / {totalPages}
                             </span>
                         </div>
@@ -1162,7 +1162,7 @@ export default function DynamicTable({
                         <Button
                             variant="outline"
                             size="icon"
-                            className="h-8 w-8"
+                            className="h-8 w-8 cursor-pointer"
                             onClick={() => handlePageChange(currentPage + 1)}
                             disabled={currentPage === totalPages}
                             title={t('dynamicTable.nextPage')}
@@ -1172,7 +1172,7 @@ export default function DynamicTable({
                         <Button
                             variant="outline"
                             size="icon"
-                            className="h-8 w-8"
+                            className="h-8 w-8 cursor-pointer"
                             onClick={() => handlePageChange(totalPages)}
                             disabled={currentPage === totalPages}
                             title={t('dynamicTable.lastPage')}
