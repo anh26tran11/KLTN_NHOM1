@@ -793,15 +793,56 @@ const Profile = () => {
                                                                     {t('profile.bookings.specialNote', { note: b.specialRequests })}
                                                                 </p>
                                                             )}
-                                                            {b.depositAmount > 0 && (
-                                                                <p className="text-muted-foreground flex flex-wrap items-center gap-1">
-                                                                    <CreditCard size={12} />
-                                                                    <span>{t('profile.bookings.depositLabel')} <strong className="text-foreground">{b.depositAmount.toLocaleString('vi-VN')}đ</strong></span>
-                                                                    <span className={b.depositPaid ? 'text-emerald-500 font-bold' : 'text-amber-500 font-bold'}>
-                                                                        ({b.depositPaid ? t('profile.bookings.depositPaid') : t('profile.bookings.depositUnpaid')})
-                                                                    </span>
-                                                                </p>
-                                                            )}
+                                                            {b.depositAmount > 0 && (() => {
+                                                                const isCancelledBooking = b.status === 'cancelled';
+                                                                const isRefundedBooking =
+                                                                    Boolean(b.depositRefunded) || b.refundStatus === 'refunded';
+                                                                const isRefundPendingBooking =
+                                                                    isCancelledBooking &&
+                                                                    Boolean(b.depositPaid) &&
+                                                                    !isRefundedBooking &&
+                                                                    b.refundStatus === 'pending_manual';
+
+                                                                let depositLabelText = b.depositPaid
+                                                                    ? t('profile.bookings.depositPaid')
+                                                                    : t('profile.bookings.depositUnpaid');
+                                                                let depositLabelClass = b.depositPaid
+                                                                    ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                                                                    : 'text-amber-600 dark:text-amber-400 font-bold';
+
+                                                                if (isCancelledBooking) {
+                                                                    if (b.depositPaid) {
+                                                                        if (isRefundedBooking) {
+                                                                            depositLabelText = t('profile.bookings.depositRefunded');
+                                                                            depositLabelClass = 'text-sky-600 dark:text-sky-400 font-bold';
+                                                                        } else if (isRefundPendingBooking) {
+                                                                            depositLabelText = t('profile.bookings.depositRefundPending');
+                                                                            depositLabelClass = 'text-amber-600 dark:text-amber-400 font-bold';
+                                                                        } else {
+                                                                            depositLabelText = t('profile.bookings.depositCancelledNonRefundable');
+                                                                            depositLabelClass = 'text-rose-600 dark:text-rose-400 font-bold';
+                                                                        }
+                                                                    } else {
+                                                                        depositLabelText = t('profile.bookings.depositCancelledUnpaid');
+                                                                        depositLabelClass = 'text-muted-foreground font-semibold';
+                                                                    }
+                                                                }
+
+                                                                return (
+                                                                    <p className="text-muted-foreground flex flex-wrap items-center gap-1">
+                                                                        <CreditCard size={12} />
+                                                                        <span>
+                                                                            {t('profile.bookings.depositLabel')}{' '}
+                                                                            <strong className="text-foreground tabular-nums">
+                                                                                {b.depositAmount.toLocaleString('vi-VN')}đ
+                                                                            </strong>
+                                                                        </span>
+                                                                        <span className={depositLabelClass}>
+                                                                            ({depositLabelText})
+                                                                        </span>
+                                                                    </p>
+                                                                );
+                                                            })()}
                                                         </div>
 
                                                         <div className="flex items-center gap-2 self-end sm:self-auto">

@@ -399,6 +399,10 @@ const SummaryApi = {
         url: '/api/booking/cancel',
         method: 'delete'
     },
+    confirm_booking_refund: {
+        url: '/api/booking/confirm-refund',
+        method: 'put'
+    },
     confirm_booking: {
         url: '/api/booking/confirm',
         method: 'patch'

@@ -90,6 +90,8 @@ const BookingManagementPage = () => {
                         status: item.status,
                         depositAmount: item.depositAmount || 0,
                         depositPaid: item.depositPaid,
+                        depositRefunded: Boolean(item.depositRefunded),
+                        refundStatus: item.refundStatus || 'none',
                         specialRequests: item.specialRequests || '',
                         hasPreOrder: item.hasPreOrder,
                         preOrderId: item.preOrderId,
@@ -293,6 +295,50 @@ const BookingManagementPage = () => {
 
     const renderDepositStatus = (booking) => {
         const amount = Number(booking.depositAmount) || 0;
+        const isCancelled = booking.status === 'cancelled';
+        const isRefunded = Boolean(booking.depositRefunded) || booking.refundStatus === 'refunded';
+        const isRefundPending =
+            isCancelled && Boolean(booking.depositPaid) && !isRefunded && booking.refundStatus === 'pending_manual';
+
+        if (isCancelled) {
+            if (booking.depositPaid) {
+                if (isRefunded) {
+                    return (
+                        <span className="font-bold text-sky-700 dark:text-sky-400 text-right tabular-nums">
+                            {amount > 0
+                                ? t('adminBookings.deposit.refundedWithAmount', {
+                                      amount: amount.toLocaleString('vi-VN'),
+                                  })
+                                : t('adminBookings.deposit.refunded')}
+                        </span>
+                    );
+                }
+                if (isRefundPending) {
+                    return (
+                        <span className="font-bold text-amber-700 dark:text-amber-400 text-right tabular-nums">
+                            {amount > 0
+                                ? t('adminBookings.deposit.refundPendingWithAmount', {
+                                      amount: amount.toLocaleString('vi-VN'),
+                                  })
+                                : t('adminBookings.deposit.refundPending')}
+                        </span>
+                    );
+                }
+                return (
+                    <span className="font-semibold text-rose-600 dark:text-rose-400 text-right">
+                        {t('adminBookings.deposit.cancelledNonRefundable')}
+                    </span>
+                );
+            }
+            if (amount > 0 || booking.hasPreOrder) {
+                return (
+                    <span className="font-medium text-muted-foreground text-right">
+                        {t('adminBookings.deposit.cancelledUnpaid')}
+                    </span>
+                );
+            }
+        }
+
         if (booking.depositPaid) {
             return (
                 <span className="font-bold text-emerald-700 dark:text-emerald-400 text-right tabular-nums">
@@ -395,19 +441,43 @@ const BookingManagementPage = () => {
                             {t('adminBookings.deposit.colPreOrder')} {row.preOrderTotal?.toLocaleString('vi-VN')}đ
                         </span>
                     )}
-                    {(value > 0 || row.hasPreOrder) && (
-                        <span
-                            className={`text-xs mt-1 ${
-                                row.depositPaid
-                                    ? 'text-green-600'
-                                    : 'text-yellow-600'
-                            }`}
-                        >
-                            {row.depositPaid
-                                ? t('adminBookings.deposit.paid')
-                                : t('adminBookings.deposit.unpaidLabel')}
-                        </span>
-                    )}
+                    {(value > 0 || row.hasPreOrder) && (() => {
+                        const isRowCancelled = row.status === 'cancelled';
+                        const isRowRefunded =
+                            Boolean(row.depositRefunded) || row.refundStatus === 'refunded';
+                        const isRowRefundPending =
+                            isRowCancelled &&
+                            Boolean(row.depositPaid) &&
+                            !isRowRefunded &&
+                            row.refundStatus === 'pending_manual';
+
+                        let statusText = row.depositPaid
+                            ? t('adminBookings.deposit.paid')
+                            : t('adminBookings.deposit.unpaidLabel');
+                        let statusClass = row.depositPaid
+                            ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                            : 'text-amber-600 dark:text-amber-400 font-medium';
+
+                        if (isRowCancelled) {
+                            if (row.depositPaid) {
+                                if (isRowRefunded) {
+                                    statusText = t('adminBookings.deposit.refunded');
+                                    statusClass = 'text-sky-600 dark:text-sky-400 font-semibold';
+                                } else if (isRowRefundPending) {
+                                    statusText = t('adminBookings.deposit.refundPending');
+                                    statusClass = 'text-amber-600 dark:text-amber-400 font-semibold';
+                                } else {
+                                    statusText = t('adminBookings.deposit.cancelledNonRefundable');
+                                    statusClass = 'text-rose-600 dark:text-rose-400 font-medium';
+                                }
+                            } else {
+                                statusText = t('adminBookings.deposit.cancelledUnpaid');
+                                statusClass = 'text-muted-foreground';
+                            }
+                        }
+
+                        return <span className={`text-xs mt-1 ${statusClass}`}>{statusText}</span>;
+                    })()}
                 </div>
             ),
         },
@@ -813,6 +883,7 @@ const BookingManagementPage = () => {
                     close={() => setOpenViewDetails(false)}
                     data={selectedBooking}
                     fetchData={fetchBookings}
+                    onUpdated={(updated) => setSelectedBooking(updated)}
                 />
             )}
 

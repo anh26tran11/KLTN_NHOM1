@@ -1,16 +1,27 @@
 import React, { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { createPortal } from 'react-dom';
 import { IoClose } from 'react-icons/io5';
 import { format } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
+import { Input } from './ui/input';
 import { Label } from '@radix-ui/react-label';
 import Divider from './Divider';
 import GlareHover from './GlareHover';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import toast from 'react-hot-toast';
-import { Mail, QrCode, CheckCircle2, Clock, Copy } from 'lucide-react';
+import {
+    Mail,
+    QrCode,
+    CheckCircle2,
+    Clock,
+    Copy,
+    RotateCcw,
+    XCircle,
+    Loader2,
+} from 'lucide-react';
 import PaymentQrImage from './PaymentQrImage';
 import BookingShareCard from './BookingShareCard';
 import { useLanguage } from '@/context/LanguageContext';
@@ -33,9 +44,18 @@ const LOCATION_KEY_MAP = {
     'Gần cửa sổ': 'adminTables.locations.windowSeat',
 };
 
-const ViewBookingDetails = ({ close, data }) => {
+const ViewBookingDetails = ({ close, data, fetchData, onUpdated }) => {
     const { t, language, localize } = useLanguage();
+    const user = useSelector((state) => state.user);
+    const isManager = user?.role === 'MANAGER';
+    const [booking, setBooking] = useState(data);
     const [sendingMail, setSendingMail] = useState(false);
+    const [confirmingRefund, setConfirmingRefund] = useState(false);
+    const [refundRefInput, setRefundRefInput] = useState('');
+
+    useEffect(() => {
+        setBooking(data);
+    }, [data]);
 
     const translateLocation = (loc) => {
         if (!loc || loc === 'Chưa xác định') {
@@ -45,8 +65,13 @@ const ViewBookingDetails = ({ close, data }) => {
         return key ? t(key) : loc;
     };
 
-    const depositAmount = Number(data.depositAmount || 500000);
-    const paymentCode = data.paymentIntentId || `RSH${data._id.toString().slice(-6).toUpperCase()}`;
+    const depositAmount = Number(booking.depositAmount || 500000);
+    const refundAmount = Number(booking.depositRefundAmount || depositAmount);
+    const paymentCode = booking.paymentIntentId || `RSH${booking._id.toString().slice(-6).toUpperCase()}`;
+    const isCancelled = booking.status === 'cancelled';
+    const isRefunded = Boolean(booking.depositRefunded) || booking.refundStatus === 'refunded';
+    const isRefundPending = isCancelled && Boolean(booking.depositPaid) && !isRefunded && booking.refundStatus === 'pending_manual';
+    const isCancelledNonRefundable = isCancelled && Boolean(booking.depositPaid) && !isRefunded && !isRefundPending;
 
     const {
         config: paymentConfig,
@@ -54,14 +79,49 @@ const ViewBookingDetails = ({ close, data }) => {
         error: paymentConfigError,
         reload: reloadPaymentConfig,
     } = usePaymentConfig({
-        enabled: !data.depositPaid,
-        initialConfig: data,
+        enabled: !booking.depositPaid && !isCancelled,
+        initialConfig: booking,
     });
 
     const displayBankName = paymentConfig
         ? formatBankDisplayName(paymentConfig.bankCode, paymentConfig.bankName)
         : '';
     const qrUrl = buildVietQRUrl(paymentConfig, depositAmount, paymentCode);
+
+    const handleConfirmRefund = async () => {
+        try {
+            setConfirmingRefund(true);
+            const res = await Axios({
+                ...SummaryApi.confirm_booking_refund,
+                data: {
+                    _id: booking._id,
+                    ...(refundRefInput.trim() ? { refundId: refundRefInput.trim() } : {}),
+                },
+            });
+            if (res.data?.success) {
+                const updated = res.data.data || {
+                    ...booking,
+                    depositRefunded: true,
+                    refundStatus: 'refunded',
+                    refundId: refundRefInput.trim() || booking.refundId,
+                };
+                setBooking(updated);
+                setRefundRefInput('');
+                toast.success(
+                    res.data.message || t('adminBookings.details.toasts.refundConfirmedSuccess')
+                );
+                if (typeof onUpdated === 'function') onUpdated(updated);
+                if (typeof fetchData === 'function') fetchData();
+            }
+        } catch (err) {
+            toast.error(
+                err.response?.data?.message ||
+                    t('adminBookings.details.toasts.refundConfirmedError')
+            );
+        } finally {
+            setConfirmingRefund(false);
+        }
+    };
 
     const handleResendMail = async () => {
         try {
@@ -362,13 +422,43 @@ const ViewBookingDetails = ({ close, data }) => {
                                 </h3>
                             </div>
                             <span
-                                className={`text-xs px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                                    data.depositPaid
+                                className={`text-xs px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 tabular-nums ${
+                                    isCancelled && booking.depositPaid && isRefunded
+                                        ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+                                        : isRefundPending
+                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                        : isCancelled
+                                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                        : booking.depositPaid
                                         ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                                 }`}
                             >
-                                {data.depositPaid ? (
+                                {isCancelled && booking.depositPaid && isRefunded ? (
+                                    <>
+                                        <RotateCcw size={13} />{' '}
+                                        {t('adminBookings.details.depositRefundedBadge', {
+                                            amount: refundAmount.toLocaleString('vi-VN'),
+                                        })}
+                                    </>
+                                ) : isRefundPending ? (
+                                    <>
+                                        <Clock size={13} />{' '}
+                                        {t('adminBookings.details.depositRefundPendingBadge', {
+                                            amount: refundAmount.toLocaleString('vi-VN'),
+                                        })}
+                                    </>
+                                ) : isCancelledNonRefundable ? (
+                                    <>
+                                        <XCircle size={13} />{' '}
+                                        {t('adminBookings.details.depositCancelledNonRefundableBadge')}
+                                    </>
+                                ) : isCancelled ? (
+                                    <>
+                                        <XCircle size={13} />{' '}
+                                        {t('adminBookings.details.depositCancelledUnpaidBadge')}
+                                    </>
+                                ) : booking.depositPaid ? (
                                     <>
                                         <CheckCircle2 size={13} />{' '}
                                         {t('adminBookings.details.depositReceivedBadge', {
@@ -383,8 +473,103 @@ const ViewBookingDetails = ({ close, data }) => {
                             </span>
                         </div>
 
-                        {data.depositPaid ? (
-                            <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+                        {isCancelled && booking.depositPaid && isRefunded ? (
+                            <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-lg p-3 text-xs text-sky-800 dark:text-sky-300 flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="font-bold">
+                                        {t('adminBookings.details.depositRefundedTitle', {
+                                            amount: refundAmount.toLocaleString('vi-VN'),
+                                        })}
+                                    </p>
+                                    {booking.refundId && (
+                                        <p className="text-[11px] opacity-85 mt-0.5 font-mono break-all">
+                                            {t('adminBookings.details.depositRefundedSub', {
+                                                code: booking.refundId,
+                                            })}
+                                        </p>
+                                    )}
+                                </div>
+                                <CheckCircle2 className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
+                            </div>
+                        ) : isRefundPending ? (
+                            <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg p-3.5 text-xs text-amber-900 dark:text-amber-200 space-y-3">
+                                <div className="space-y-1">
+                                    <p className="font-bold">
+                                        {t('adminBookings.details.depositRefundPendingTitle', {
+                                            amount: refundAmount.toLocaleString('vi-VN'),
+                                        })}
+                                    </p>
+                                    <p className="text-[11px] opacity-90 leading-relaxed">
+                                        {t('adminBookings.details.depositRefundPendingDesc')}
+                                    </p>
+                                    <p className="text-[11px] opacity-80 font-mono">
+                                        {t('adminBookings.details.depositReceivedSub', { code: paymentCode })}
+                                    </p>
+                                </div>
+
+                                {isManager ? (
+                                    <div className="pt-2 border-t border-amber-200/80 dark:border-amber-800/80 space-y-2">
+                                        <label className="block text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                                            {t('adminBookings.details.refundRefLabel')}
+                                        </label>
+                                        <div className="flex flex-col sm:flex-row gap-2">
+                                            <Input
+                                                type="text"
+                                                maxLength={100}
+                                                value={refundRefInput}
+                                                onChange={(e) => setRefundRefInput(e.target.value)}
+                                                placeholder={t('adminBookings.details.refundRefPlaceholder')}
+                                                className="h-9 flex-1 bg-background text-foreground text-xs rounded-lg"
+                                            />
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                disabled={confirmingRefund}
+                                                onClick={handleConfirmRefund}
+                                                className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
+                                            >
+                                                {confirmingRefund ? (
+                                                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                                ) : (
+                                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                                )}
+                                                <span>
+                                                    {confirmingRefund
+                                                        ? t('adminBookings.details.confirmingRefundBtn')
+                                                        : t('adminBookings.details.confirmRefundBtn')}
+                                                </span>
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <p className="text-[11px] italic opacity-80 pt-1 border-t border-amber-200/70 dark:border-amber-800/70">
+                                        {t('adminBookings.details.depositRefundPendingStaffNote')}
+                                    </p>
+                                )}
+                            </div>
+                        ) : isCancelledNonRefundable ? (
+                            <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg p-3 text-xs text-rose-800 dark:text-rose-300 flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="font-bold">
+                                        {t('adminBookings.details.depositCancelledNonRefundableTitle')}
+                                    </p>
+                                    <p className="text-[11px] opacity-85 mt-0.5">
+                                        {t('adminBookings.details.depositCancelledNonRefundableDesc', {
+                                            code: paymentCode,
+                                        })}
+                                    </p>
+                                </div>
+                                <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+                            </div>
+                        ) : isCancelled ? (
+                            <div className="bg-muted/60 border border-border rounded-lg p-3 text-xs text-muted-foreground flex items-center gap-2">
+                                <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                                <p className="font-medium">
+                                    {t('adminBookings.details.depositCancelledUnpaidTitle')}
+                                </p>
+                            </div>
+                        ) : booking.depositPaid ? (
+                            <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3">
                                 <div>
                                     <p className="font-bold">
                                         {t('adminBookings.details.depositReceivedTitle', {
@@ -395,7 +580,7 @@ const ViewBookingDetails = ({ close, data }) => {
                                         {t('adminBookings.details.depositReceivedSub', { code: paymentCode })}
                                     </p>
                                 </div>
-                                <span className="text-xl">✅</span>
+                                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                             </div>
                         ) : (
                             <div className="space-y-3 pt-1">
@@ -525,7 +710,7 @@ const ViewBookingDetails = ({ close, data }) => {
                             <Label>{t('adminBookings.details.updatedAt')}</Label>
                             <p>
                                 {format(
-                                    new Date(data.updatedAt),
+                                    new Date(booking.updatedAt || data.updatedAt),
                                     'dd/MM/yyyy HH:mm'
                                 )}
                             </p>

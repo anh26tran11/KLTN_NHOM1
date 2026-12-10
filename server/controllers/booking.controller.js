@@ -1193,6 +1193,125 @@ export async function cancelBookingController(request, response) {
     }
 }
 
+// Confirm manual deposit refund (MANAGER only)
+export async function confirmBookingRefundController(request, response) {
+    try {
+        const body = request.body || {};
+        const targetId = body._id || body.bookingId;
+        const rawRefundId = typeof body.refundId === "string" ? body.refundId.trim() : "";
+
+        if (!isValidObjectIdStr(targetId)) {
+            return response.status(400).json({
+                message: "ID đặt bàn không hợp lệ",
+                error: true,
+                success: false,
+            });
+        }
+
+        if (rawRefundId.length > 100) {
+            return response.status(400).json({
+                message: "Mã tham chiếu hoàn tiền không vượt quá 100 ký tự",
+                error: true,
+                success: false,
+            });
+        }
+
+        const booking = await BookingModel.findById(targetId);
+        if (!booking) {
+            return response.status(404).json({
+                message: "Không tìm thấy đặt bàn",
+                error: true,
+                success: false,
+            });
+        }
+
+        if (booking.status !== "cancelled") {
+            return response.status(400).json({
+                message: "Chỉ có thể xác nhận hoàn tiền cọc cho đơn đặt bàn đã hủy",
+                error: true,
+                success: false,
+            });
+        }
+
+        if (!booking.depositPaid || Number(booking.depositAmount || 0) <= 0) {
+            return response.status(400).json({
+                message: "Đơn đặt bàn này chưa thanh toán tiền cọc",
+                error: true,
+                success: false,
+            });
+        }
+
+        if (booking.depositRefunded === true || booking.refundStatus === "refunded") {
+            return response.status(400).json({
+                message: "Đơn đặt bàn này đã được xác nhận hoàn tiền cọc trước đó",
+                error: true,
+                success: false,
+            });
+        }
+
+        if (booking.refundStatus !== "pending_manual") {
+            return response.status(400).json({
+                message: "Đơn đặt bàn này không thuộc diện chờ hoàn tiền cọc",
+                error: true,
+                success: false,
+            });
+        }
+
+        const fallbackRefundRef = `MANUAL-${String(booking._id).slice(-6).toUpperCase()}`;
+        const finalRefundId = rawRefundId || fallbackRefundRef;
+        const refundAmount = Number(booking.depositRefundAmount || booking.depositAmount || 0);
+
+        const refundedBooking = await BookingModel.findOneAndUpdate(
+            {
+                _id: booking._id,
+                status: "cancelled",
+                depositPaid: true,
+                depositRefunded: { $ne: true },
+                refundStatus: "pending_manual",
+            },
+            {
+                $set: {
+                    refundStatus: "refunded",
+                    depositRefunded: true,
+                    depositRefundAmount: refundAmount,
+                    refundId: finalRefundId,
+                },
+            },
+            { new: true }
+        ).populate("tableId", "tableNumber capacity location");
+
+        if (!refundedBooking) {
+            return response.status(409).json({
+                message: "Đơn đặt bàn đã được xác nhận hoàn tiền cọc trước đó",
+                error: true,
+                success: false,
+            });
+        }
+
+        if (refundedBooking.email) {
+            sendEmailInBackground(
+                {
+                    sendTo: refundedBooking.email,
+                    subject: "Xác nhận đã hoàn tiền cọc đặt bàn - RestoHub Restaurant",
+                    html: bookingEmailTemplate(refundedBooking),
+                },
+                { dedupeKey: `booking_refunded:${refundedBooking._id}`, label: "booking_refunded" }
+            );
+        }
+
+        emitBookingUpdated(refundedBooking);
+
+        return response.status(200).json({
+            message: "Xác nhận đã hoàn tiền cọc thành công",
+            data: refundedBooking,
+            error: false,
+            success: true,
+        });
+    } catch (error) {
+        return handleControllerError(response, error, "Lỗi khi xác nhận hoàn tiền cọc");
+    }
+}
+
 // Confirm booking (staff)
 export async function confirmBookingController(request, response) {
     try {

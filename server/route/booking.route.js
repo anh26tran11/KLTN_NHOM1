@@ -8,6 +8,7 @@ import {
     getBookingByIdController,
     updateBookingController,
     cancelBookingController,
+    confirmBookingRefundController,
     confirmBookingController,
     getAvailableTablesForBookingController,
     getAvailableTimeSlotsController,
@@ -61,6 +62,7 @@ bookingRouter.get('/my-bookings', auth, getMyBookingsController);
 bookingRouter.get('/get/:id', auth, getBookingByIdController);
 bookingRouter.put('/update', auth, requireRole('MANAGER', 'WAITER', 'CASHIER'), updateBookingController);
 bookingRouter.delete('/cancel', auth, cancelBookingController);
+bookingRouter.put('/confirm-refund', auth, requireRole('MANAGER'), confirmBookingRefundController);
 bookingRouter.patch('/confirm', auth, requireRole('MANAGER', 'WAITER', 'CASHIER'), confirmBookingController);
 bookingRouter.post('/available-slots', getAvailableTimeSlotsController);
 bookingRouter.post('/available-tables', getAvailableTablesForBookingController);
