@@ -84,7 +84,8 @@ export const fetchAllOrders = createAsyncThunk(
 
             if (response.data.success) {
                 const orders = response.data.data || [];
-                return { orders, filters };
+                const depositSummary = response.data.depositSummary || null;
+                return { orders, depositSummary, filters };
             }
             throw new Error(
                 translateServerMessage(response.data.message, lang) ||
@@ -99,6 +100,7 @@ export const fetchAllOrders = createAsyncThunk(
 const initialState = {
     data: [],
     allOrders: [],
+    depositSummary: null,
     loading: false,
     error: null,
     filters: {},
@@ -124,6 +126,7 @@ const orderSlice = createSlice({
             .addCase(fetchAllOrders.fulfilled, (state, action) => {
                 state.loading = false;
                 state.allOrders = action.payload.orders;
+                state.depositSummary = action.payload.depositSummary || null;
                 state.filters = action.payload.filters;
             })
             .addCase(fetchAllOrders.rejected, (state, action) => {

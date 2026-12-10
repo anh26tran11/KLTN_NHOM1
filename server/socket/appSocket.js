@@ -12,6 +12,7 @@ import {
     isValidShareCode,
     sanitizePublicTrackingPayload,
     loadActiveTableOrderForBooking,
+    findMatchingBookingForTableOrder,
 } from "../utils/publicTracking.js";
 
 let ioInstance = null;
@@ -422,14 +423,18 @@ export function emitTableOrderUpdated(orderData) {
         }
     }
 
-    // Sync live dish progress to public /track/:code viewers if TableOrder links to a Booking
-    if (orderData?.bookingId) {
-        BookingModel.findById(orderData.bookingId)
-            .populate("tableId", "tableNumber capacity location")
-            .lean()
+    // Sync live dish progress to public /track/:code viewers (direct bookingId OR matching today's confirmed booking)
+    if (orderData?.bookingId || orderData?.tableId) {
+        const publicOrder = orderData?.status === "cancelled" ? null : orderData;
+        findMatchingBookingForTableOrder(orderData)
             .then((booking) => {
-                if (booking?.shareCode && booking.shareEnabled !== false) {
-                    emitPublicTrackingUpdated(booking, orderData);
+                if (!booking) return;
+                if (booking.shareCode && booking.shareEnabled !== false) {
+                    emitPublicTrackingUpdated(booking, publicOrder);
+                }
+                const bookingUserId = booking.userId?._id || booking.userId;
+                if (bookingUserId && String(bookingUserId) !== String(customerUserId || "")) {
+                    ioInstance.to(`user:${bookingUserId}`).emit("table_order:updated", orderData);
                 }
             })
             .catch(() => {});
@@ -468,7 +473,7 @@ export function emitBookingUpdated(bookingData) {
     });
 
     if (bookingData?.shareCode && bookingData.shareEnabled !== false) {
-        loadActiveTableOrderForBooking(bookingData._id)
+        loadActiveTableOrderForBooking(bookingData)
             .then((activeOrder) => emitPublicTrackingUpdated(bookingData, activeOrder))
             .catch(() => emitPublicTrackingUpdated(bookingData, null));
     }
@@ -526,6 +531,8 @@ export function emitBookingDepositPaid(bookingData) {
     }
 
     if (bookingData?.shareCode && bookingData.shareEnabled !== false) {
-        emitPublicTrackingUpdated(bookingData, null);
+        loadActiveTableOrderForBooking(bookingData)
+            .then((activeOrder) => emitPublicTrackingUpdated(bookingData, activeOrder))
+            .catch(() => emitPublicTrackingUpdated(bookingData, null));
     }
 }

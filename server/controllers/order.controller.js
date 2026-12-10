@@ -42,6 +42,7 @@ import {
     emitBookingDepositPaid,
     emitBookingUpdated,
 } from "../socket/appSocket.js";
+import { computeUnappliedDepositSummary } from "../utils/depositRevenue.js";
 import {
     generateStrongCode,
     safeEqual,
@@ -2084,9 +2085,23 @@ export async function getAllOrdersController(request, response) {
             .limit(DEFAULT_UNPAGINATED_LIMIT)
             .populate("userId", "name mobile email");
 
+        let depositSummary = null;
+        if (!search?.trim() && !status?.trim()) {
+            const summary = await computeUnappliedDepositSummary({
+                startDate: parsedStart?.startOfDay || null,
+                endDate: parsedEnd?.endOfDay || null,
+            });
+            depositSummary = {
+                unappliedDepositTotal: summary.unappliedDepositTotal,
+                unappliedDepositCount: summary.unappliedDepositCount,
+                unappliedByDate: summary.unappliedByDate,
+            };
+        }
+
         return response.json({
             message: "Tất cả đơn hàng",
             data: orderlist,
+            ...(depositSummary ? { depositSummary } : {}),
             error: false,
             success: true,
         });

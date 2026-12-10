@@ -1,7 +1,14 @@
 import crypto from "crypto";
+import BookingModel from "../models/booking.model.js";
 import TableOrderModel from "../models/tableOrder.model.js";
+import { getVietnamNowParts, normalizeVNPhone } from "./validation.js";
 
 export const SHARE_CODE_REGEX = /^trk_[A-Za-z0-9_-]{8,32}$/;
+
+const TRACKING_ORDER_SELECT =
+    "_id status subTotal voucherDiscount total updatedAt items.name items.quantity items.status items.cookedAt items.servedAt";
+
+const STAFF_LINK_WINDOW_MINUTES = 240;
 
 export function generateShareCode() {
     return `trk_${crypto.randomBytes(12).toString("base64url")}`;
@@ -9,6 +16,77 @@ export function generateShareCode() {
 
 export function isValidShareCode(code) {
     return typeof code === "string" && SHARE_CODE_REGEX.test(code.trim());
+}
+
+function parseTimeToMinutes(timeStr = "00:00") {
+    const [h, m] = String(timeStr || "00:00").split(":").map(Number);
+    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+/**
+ * Pure matcher that selects the best unlinked confirmed booking for a TableOrder on the same table today.
+ * Prevents cross-user booking hijacking while supporting both customer self-orders and staff POS orders.
+ */
+export function selectMatchingBookingForTableOrder(
+    tableOrder,
+    candidateBookings = [],
+    { nowMinutesVN = getVietnamNowParts().nowMinutesVN, linkedBookingIds = new Set(), customerEmail = "" } = {}
+) {
+    if (!tableOrder || !Array.isArray(candidateBookings) || candidateBookings.length === 0) {
+        return null;
+    }
+
+    const orderUserId = tableOrder.userId?._id
+        ? String(tableOrder.userId._id)
+        : tableOrder.userId
+          ? String(tableOrder.userId)
+          : "";
+    const orderPhone = normalizeVNPhone(tableOrder.customerPhone || "");
+    const cleanCustomerEmail = typeof customerEmail === "string" ? customerEmail.trim().toLowerCase() : "";
+
+    const available = candidateBookings
+        .filter((cand) => cand && cand.status === "confirmed" && !linkedBookingIds.has(String(cand._id)))
+        .map((cand) => ({
+            cand,
+            timeDiff: Math.abs(nowMinutesVN - parseTimeToMinutes(cand.bookingTime)),
+        }))
+        .sort((a, b) => a.timeDiff - b.timeDiff);
+
+    for (const { cand, timeDiff } of available) {
+        const candUserId = cand.userId?._id
+            ? String(cand.userId._id)
+            : cand.userId
+              ? String(cand.userId)
+              : "";
+        const candPhone = normalizeVNPhone(cand.phone || "");
+        const candEmail = typeof cand.email === "string" ? cand.email.trim().toLowerCase() : "";
+
+        const sameUser = Boolean(orderUserId && candUserId && orderUserId === candUserId);
+        const samePhone = Boolean(orderPhone && candPhone && orderPhone === candPhone);
+        const sameEmail = Boolean(cleanCustomerEmail && candEmail && cleanCustomerEmail === candEmail);
+
+        if (orderUserId) {
+            if (candUserId) {
+                if (sameUser) return { booking: cand, matchType: "user" };
+                continue;
+            }
+            // Guest or staff-created booking (cand.userId === null): require phone or verified email match
+            if (samePhone || sameEmail) {
+                return { booking: cand, matchType: samePhone ? "phone" : "email" };
+            }
+            continue;
+        }
+
+        // Staff POS order (tableOrder.userId === null): match by phone or nearest slot within window
+        if (samePhone) {
+            return { booking: cand, matchType: "phone" };
+        }
+        if (timeDiff <= STAFF_LINK_WINDOW_MINUTES) {
+            return { booking: cand, matchType: "slot" };
+        }
+    }
+
+    return null;
 }
 
 /**
@@ -21,11 +99,31 @@ export function sanitizePublicTrackingPayload(booking, activeTableOrder = null) 
 
     const rawId = String(booking._id || "");
     const bookingRefMasked = rawId ? `RSH-${rawId.slice(-6).toUpperCase()}` : "RSH-BOOKING";
-    const tableObj = booking.tableId && typeof booking.tableId === "object" ? booking.tableId : null;
+    const tableObj =
+        booking.tableId &&
+        typeof booking.tableId === "object" &&
+        Object.prototype.hasOwnProperty.call(booking.tableId, "tableNumber")
+            ? booking.tableId
+            : null;
+
+    const computedOrderTotal = activeTableOrder
+        ? activeTableOrder.totalAmount !== undefined
+            ? Number(activeTableOrder.totalAmount) || 0
+            : Math.max(
+                  0,
+                  Number(activeTableOrder.subTotal || 0) - Number(activeTableOrder.voucherDiscount || 0)
+              ) || Math.max(0, Number(activeTableOrder.total || 0))
+        : 0;
 
     const sanitizedOrder = activeTableOrder
         ? {
+              orderCode:
+                  activeTableOrder.orderCode ||
+                  (activeTableOrder._id
+                      ? `ORD-${String(activeTableOrder._id).slice(-6).toUpperCase()}`
+                      : ""),
               status: activeTableOrder.status,
+              totalAmount: Math.max(0, computedOrderTotal),
               updatedAt: activeTableOrder.updatedAt || null,
               items: Array.isArray(activeTableOrder.items)
                   ? activeTableOrder.items.map((it) => ({
@@ -60,13 +158,130 @@ export function sanitizePublicTrackingPayload(booking, activeTableOrder = null) 
     };
 }
 
-export async function loadActiveTableOrderForBooking(bookingId) {
+export async function loadActiveTableOrderForBooking(bookingOrId) {
+    const bookingId =
+        bookingOrId && typeof bookingOrId === "object" && bookingOrId._id
+            ? bookingOrId._id
+            : bookingOrId;
     if (!bookingId) return null;
-    return TableOrderModel.findOne({
+
+    const directOrder = await TableOrderModel.findOne({
         bookingId,
         status: { $in: ["active", "ending", "paid"] },
     })
-        .select("status updatedAt items.name items.quantity items.status items.cookedAt items.servedAt")
+        .select(TRACKING_ORDER_SELECT)
         .sort({ createdAt: -1 })
         .lean();
+
+    if (directOrder) return directOrder;
+
+    // Fallback for unlinked active/ending orders on today's confirmed booking table
+    const bookingDoc = await BookingModel.findById(bookingId)
+        .select("_id status tableId bookingDate bookingTime userId phone email")
+        .populate("tableId", "tableNumber")
+        .lean();
+
+    if (!bookingDoc || bookingDoc.status !== "confirmed" || !bookingDoc.tableId || !bookingDoc.bookingDate) {
+        return null;
+    }
+
+    const { todayStr, nowMinutesVN } = getVietnamNowParts();
+    const bookingDateStr = getVietnamNowParts(new Date(bookingDoc.bookingDate)).todayStr;
+    if (bookingDateStr !== todayStr) return null;
+
+    const tableIdVal = bookingDoc.tableId?._id || bookingDoc.tableId;
+    const tableNumVal =
+        typeof bookingDoc.tableId === "object" && bookingDoc.tableId?.tableNumber
+            ? String(bookingDoc.tableId.tableNumber).trim().toUpperCase()
+            : "";
+
+    const activeOnTable = await TableOrderModel.findOne({
+        bookingId: null,
+        status: { $in: ["active", "ending"] },
+        $or: [
+            { tableId: tableIdVal },
+            ...(tableNumVal ? [{ tableNumber: tableNumVal }] : []),
+        ],
+    })
+        .select(`${TRACKING_ORDER_SELECT} userId customerPhone`)
+        .sort({ createdAt: -1 })
+        .lean();
+
+    if (!activeOnTable) return null;
+
+    const startOfDay = new Date(`${todayStr}T00:00:00.000+07:00`);
+    const endOfDay = new Date(`${todayStr}T23:59:59.999+07:00`);
+
+    const sameDayConfirmed = await BookingModel.find({
+        tableId: tableIdVal,
+        bookingDate: { $gte: startOfDay, $lte: endOfDay },
+        status: "confirmed",
+    })
+        .select("_id status bookingTime userId phone email")
+        .lean();
+
+    const linkedOrders = await TableOrderModel.find({
+        bookingId: { $in: sameDayConfirmed.map((b) => b._id) },
+        status: { $ne: "cancelled" },
+    })
+        .select("bookingId")
+        .lean();
+    const linkedIds = new Set(linkedOrders.map((o) => String(o.bookingId)));
+
+    const matched = selectMatchingBookingForTableOrder(activeOnTable, sameDayConfirmed, {
+        nowMinutesVN,
+        linkedBookingIds: linkedIds,
+    });
+
+    if (matched && String(matched.booking._id) === String(bookingDoc._id)) {
+        return activeOnTable;
+    }
+
+    return null;
+}
+
+/**
+ * Finds the confirmed today booking corresponding to an unlinked TableOrder so Socket.IO
+ * can push real-time dish progress to `/track/:code`.
+ */
+export async function findMatchingBookingForTableOrder(tableOrder) {
+    if (!tableOrder) return null;
+
+    if (tableOrder.bookingId) {
+        return BookingModel.findById(tableOrder.bookingId)
+            .populate("tableId", "tableNumber capacity location")
+            .lean();
+    }
+
+    if (!tableOrder.tableId) return null;
+
+    const { todayStr, nowMinutesVN } = getVietnamNowParts();
+    const startOfDay = new Date(`${todayStr}T00:00:00.000+07:00`);
+    const endOfDay = new Date(`${todayStr}T23:59:59.999+07:00`);
+
+    const sameDayConfirmed = await BookingModel.find({
+        tableId: tableOrder.tableId,
+        bookingDate: { $gte: startOfDay, $lte: endOfDay },
+        status: "confirmed",
+    })
+        .populate("tableId", "tableNumber capacity location")
+        .lean();
+
+    if (sameDayConfirmed.length === 0) return null;
+
+    const linkedOrders = await TableOrderModel.find({
+        bookingId: { $in: sameDayConfirmed.map((b) => b._id) },
+        _id: { $ne: tableOrder._id },
+        status: { $ne: "cancelled" },
+    })
+        .select("bookingId")
+        .lean();
+    const linkedIds = new Set(linkedOrders.map((o) => String(o.bookingId)));
+
+    const matched = selectMatchingBookingForTableOrder(tableOrder, sameDayConfirmed, {
+        nowMinutesVN,
+        linkedBookingIds: linkedIds,
+    });
+
+    return matched?.booking || null;
 }

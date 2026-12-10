@@ -12,6 +12,7 @@ import generatedOtp from '../utils/generatedOtp.js';
 import forgotPasswordTemplate from '../utils/forgotPasswordTemplate.js';
 import welcomeEmailTemplate from '../utils/welcomeEmailTemplate.js';
 import { emitAccountRevoked } from '../socket/appSocket.js';
+import { getOrderGrossRevenue, computeUnappliedDepositSummary } from '../utils/depositRevenue.js';
 import {
     isValidEmail,
     isValidVNPhone,
@@ -1647,16 +1648,40 @@ export async function getCustomerAnalytics(req, res) {
                 customerStats[userId].orderCount += 1;
                 totalGroupedCustomerOrders += 1;
             }
-            customerStats[userId].totalRevenue += order.totalAmt || 0;
+            customerStats[userId].totalRevenue += getOrderGrossRevenue(order);
         });
 
-        const customersArray = Object.values(customerStats).map(({ orderGroups, ...rest }) => rest);
+        // Include retained booking deposits not yet absorbed into paid orders (zero double-counting)
+        const unappliedDeposits = await computeUnappliedDepositSummary({
+            startDate: parsedStart,
+            endDate: parsedEnd,
+            userOnly: true,
+        });
+        for (const [uid, entry] of unappliedDeposits.unappliedByUser.entries()) {
+            if (entry.role && entry.role !== 'USER') continue;
+            if (!customerStats[uid]) {
+                customerStats[uid] = {
+                    userId: entry.userId,
+                    name: entry.name,
+                    email: entry.email,
+                    orderGroups: new Set(),
+                    orderCount: 0,
+                    totalRevenue: 0,
+                    joinedDate: entry.joinedDate,
+                };
+            }
+            customerStats[uid].totalRevenue += entry.amount;
+        }
 
-        const topByOrders = [...customersArray]
+        const customersArray = Object.values(customerStats).map(({ orderGroups, ...rest }) => rest);
+        const orderingCustomers = customersArray.filter((c) => c.orderCount > 0);
+
+        const topByOrders = [...orderingCustomers]
             .sort((a, b) => b.orderCount - a.orderCount)
             .slice(0, 10);
 
         const topByRevenue = [...customersArray]
+            .filter((c) => c.totalRevenue > 0)
             .sort((a, b) => b.totalRevenue - a.totalRevenue)
             .slice(0, 10);
 
@@ -1667,7 +1692,7 @@ export async function getCustomerAnalytics(req, res) {
         };
         const newCustomers = await UserModel.countDocuments(newCustomerQuery);
 
-        const returningCustomers = customersArray.filter((c) => c.orderCount > 1).length;
+        const returningCustomers = orderingCustomers.filter((c) => c.orderCount > 1).length;
 
         const allCustomerUsers = await UserModel.find({ role: 'USER' }).select('createdAt').lean();
         const customerGrowth = {};
@@ -1682,11 +1707,11 @@ export async function getCustomerAnalytics(req, res) {
             data: {
                 summary: {
                     totalCustomers: allCustomerUsers.length,
-                    activeOrderingCustomers: customersArray.length,
+                    activeOrderingCustomers: orderingCustomers.length,
                     newCustomers,
                     returningCustomers,
-                    avgOrdersPerCustomer: customersArray.length > 0
-                        ? Number((totalGroupedCustomerOrders / customersArray.length).toFixed(2))
+                    avgOrdersPerCustomer: orderingCustomers.length > 0
+                        ? Number((totalGroupedCustomerOrders / orderingCustomers.length).toFixed(2))
                         : 0
                 },
                 topByOrders,

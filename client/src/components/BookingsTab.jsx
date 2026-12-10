@@ -13,6 +13,7 @@ import {
     Clock,
     PieChart as PieChartIcon,
     TrendingUp,
+    Wallet,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Bar, Pie, Line } from 'react-chartjs-2';
@@ -21,6 +22,7 @@ import { Card } from '@/components/ui/card';
 import { DateInput } from '@/components/ui/date-input';
 import Axios from '@/utils/Axios';
 import SummaryApi from '@/common/SummaryApi';
+import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
 import { useLanguage } from '@/context/LanguageContext';
 
 const BookingsTab = () => {
@@ -373,8 +375,8 @@ const BookingsTab = () => {
                 )}
             </div>
 
-            {/* 4 Modern KPI Summary Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            {/* 5 Modern KPI Summary Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
                 <div className="bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
                     <div className="space-y-0.5 min-w-0 sm:pr-2">
                         <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
@@ -450,6 +452,33 @@ const BookingsTab = () => {
                     </div>
                     <div className="hidden sm:flex w-11 h-11 rounded-xl bg-rose-500/15 text-rose-500 items-center justify-center shrink-0">
                         <Ban className="w-5 h-5" />
+                    </div>
+                </div>
+
+                <div className="col-span-2 lg:col-span-1 bg-card border border-border/80 rounded-2xl sm:rounded-xl p-3.5 sm:p-5 flex items-center justify-between shadow-xs min-w-0">
+                    <div className="space-y-0.5 min-w-0 sm:pr-2">
+                        <p className="text-xs font-medium sm:font-bold sm:uppercase sm:tracking-wider text-muted-foreground truncate">
+                            {t('adminReports.kpiDepositCollected')}
+                        </p>
+                        <p
+                            className="text-lg min-[390px]:text-xl sm:text-2xl font-extrabold sm:font-bold tabular-nums text-amber-600 dark:text-amber-400 truncate"
+                            title={DisplayPriceInVND(
+                                bookingData?.summary?.totalDepositCollected ?? 0
+                            )}
+                        >
+                            {DisplayPriceInVND(
+                                bookingData?.summary?.totalDepositCollected ?? 0
+                            )}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                            {t('adminReports.kpiDepositCollectedSub', {
+                                count:
+                                    bookingData?.summary?.paidDepositCount || 0,
+                            })}
+                        </p>
+                    </div>
+                    <div className="hidden sm:flex w-11 h-11 rounded-xl bg-amber-500/15 text-amber-500 items-center justify-center shrink-0">
+                        <Wallet className="w-5 h-5" />
                     </div>
                 </div>
             </div>

@@ -15,6 +15,7 @@ import {
     sanitizePublicTrackingPayload,
     loadActiveTableOrderForBooking,
 } from "../utils/publicTracking.js";
+import { isRetainedDepositBooking } from "../utils/depositRevenue.js";
 import {
     isValidEmail,
     normalizeVNPhone,
@@ -1826,7 +1827,7 @@ export async function getBookingReportData(request, response) {
         }
 
         const bookings = await BookingModel.find(query)
-            .select('status bookingTime bookingDate numberOfGuests')
+            .select('status bookingTime bookingDate numberOfGuests depositAmount depositPaid depositRefunded refundStatus')
             .sort({ bookingDate: -1 })
             .lean();
 
@@ -1835,6 +1836,13 @@ export async function getBookingReportData(request, response) {
         const confirmedBookings = bookings.filter(b => b.status === 'confirmed').length;
         const pendingBookings = bookings.filter(b => b.status === 'pending').length;
         const completedBookings = bookings.filter(b => b.status === 'completed').length;
+
+        const paidDepositBookings = bookings.filter((b) => isRetainedDepositBooking(b));
+        const totalDepositCollected = paidDepositBookings.reduce(
+            (sum, b) => sum + Math.max(0, Number(b.depositAmount) || 0),
+            0
+        );
+        const paidDepositCount = paidDepositBookings.length;
 
         const cancellationRate = totalBookings > 0
             ? ((cancelledBookings / totalBookings) * 100).toFixed(2)
@@ -1884,7 +1892,9 @@ export async function getBookingReportData(request, response) {
                     cancelledBookings,
                     completedBookings,
                     cancellationRate: parseFloat(cancellationRate),
-                    avgPartySize: parseFloat(avgPartySize)
+                    avgPartySize: parseFloat(avgPartySize),
+                    totalDepositCollected,
+                    paidDepositCount
                 },
                 peakHours,
                 bookingsByDate: Object.values(bookingsByDate).sort((a, b) => a.date.localeCompare(b.date)),
@@ -1937,7 +1947,7 @@ export async function getPublicBookingTrackingController(request, response) {
             });
         }
 
-        const activeTableOrder = await loadActiveTableOrderForBooking(booking._id);
+        const activeTableOrder = await loadActiveTableOrderForBooking(booking);
         const safePayload = sanitizePublicTrackingPayload(booking, activeTableOrder);
 
         return response.status(200).json({
@@ -1995,7 +2005,7 @@ export async function toggleBookingShareController(request, response) {
         await booking.save();
 
         if (nextEnabled) {
-            const activeOrder = await loadActiveTableOrderForBooking(booking._id);
+            const activeOrder = await loadActiveTableOrderForBooking(booking);
             emitPublicTrackingUpdated(booking, activeOrder);
         } else {
             emitPublicTrackingRevoked(booking.shareCode);

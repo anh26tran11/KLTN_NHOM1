@@ -556,7 +556,8 @@ export default function PublicTrackingPage() {
                                 {activeOrder.totalAmount > 0 && (
                                     <div className="flex items-center justify-between text-sm pt-1 px-1">
                                         <span className="text-muted-foreground font-medium">
-                                            {t('tracking.kdsEstTotal')} ({activeOrder.orderCode})
+                                            {t('tracking.kdsEstTotal')}
+                                            {activeOrder.orderCode ? ` (${activeOrder.orderCode})` : ''}
                                         </span>
                                         <span className="font-extrabold text-primary text-base">
                                             {DisplayPriceInVND(activeOrder.totalAmount)}

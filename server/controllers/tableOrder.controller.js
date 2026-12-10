@@ -17,6 +17,7 @@ import {
 } from '../utils/orderStateMachine.js';
 import { generateVietQR, getPublicPaymentConfig } from '../config/sepay.js';
 import { emitKitchenNewOrder, emitDishReady, emitTableOrderUpdated, emitNotification, emitBookingUpdated } from '../socket/appSocket.js';
+import { selectMatchingBookingForTableOrder } from '../utils/publicTracking.js';
 import {
     isValidObjectIdStr,
     parseStrictInt,
@@ -196,34 +197,32 @@ function allocateProportionalAmounts(capacities, totalToAllocate) {
     return shares;
 }
 
-// Helper: verify/auto-link confirmed paid-deposit booking & recalculate voucher + deposit + total
+// Helper: verify/auto-link confirmed booking & recalculate voucher + deposit + total
 async function recalculateTableOrderTotals(tableOrder, session = null) {
     tableOrder.subTotal = (tableOrder.items || []).reduce(
         (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1),
         0
     );
 
-    // Re-verify existing linked booking first; clear if cancelled/refunded/unpaid
+    // Re-verify existing linked booking first; keep confirmed bookings linked, deduct deposit only when paid & unrefunded
     if (tableOrder.bookingId) {
         const linkedQuery = BookingModel.findById(tableOrder.bookingId)
             .select('status depositPaid depositRefunded depositAmount');
         if (session) linkedQuery.session(session);
         const linkedBooking = await linkedQuery;
 
-        if (
-            !linkedBooking ||
-            linkedBooking.status !== 'confirmed' ||
-            linkedBooking.depositPaid !== true ||
-            linkedBooking.depositRefunded === true
-        ) {
+        if (!linkedBooking || linkedBooking.status !== 'confirmed') {
             tableOrder.bookingId = null;
             tableOrder.depositAmount = 0;
         } else {
-            tableOrder.depositAmount = Math.max(0, Number(linkedBooking.depositAmount ?? 0));
+            tableOrder.depositAmount =
+                linkedBooking.depositPaid === true && linkedBooking.depositRefunded !== true
+                    ? Math.max(0, Number(linkedBooking.depositAmount ?? 0))
+                    : 0;
         }
     }
 
-    // Auto-link today's confirmed paid-deposit booking strictly without cross-user deposit theft
+    // Auto-link today's confirmed booking without cross-user hijacking (supports both customer self-orders and staff POS orders)
     if (!tableOrder.bookingId && tableOrder.tableId) {
         const { todayStr, nowMinutesVN } = getVietnamNowParts();
         const startOfDay = new Date(`${todayStr}T00:00:00.000+07:00`);
@@ -232,61 +231,54 @@ async function recalculateTableOrderTotals(tableOrder, session = null) {
         const candQuery = BookingModel.find({
             tableId: tableOrder.tableId,
             bookingDate: { $gte: startOfDay, $lte: endOfDay },
-            status: 'confirmed',
-            depositPaid: true,
-            depositRefunded: { $ne: true }
+            status: 'confirmed'
         });
         if (session) candQuery.session(session);
         const candidateBookings = await candQuery;
 
-        for (const cand of candidateBookings) {
-            const alreadyLinkedQuery = TableOrderModel.exists({
-                bookingId: cand._id,
+        if (candidateBookings.length > 0) {
+            const linkedOrdersQuery = TableOrderModel.find({
+                bookingId: { $in: candidateBookings.map((c) => c._id) },
                 _id: { $ne: tableOrder._id },
                 status: { $ne: 'cancelled' }
-            });
-            if (session) alreadyLinkedQuery.session(session);
-            if (await alreadyLinkedQuery) continue;
+            }).select('bookingId');
+            if (session) linkedOrdersQuery.session(session);
+            const linkedOrders = await linkedOrdersQuery.lean();
+            const linkedBookingIds = new Set(linkedOrders.map((o) => String(o.bookingId)));
 
-            if (cand.userId && tableOrder.userId && cand.userId.toString() !== tableOrder.userId.toString()) {
-                continue;
+            let customerEmail = '';
+            if (tableOrder.userId && candidateBookings.some((c) => !c.userId && c.email)) {
+                const userQuery = UserModel.findById(tableOrder.userId).select('email verify_email');
+                if (session) userQuery.session(session);
+                const customerDoc = await userQuery.lean();
+                if (customerDoc?.verify_email === true && customerDoc.email) {
+                    customerEmail = customerDoc.email;
+                }
             }
 
-            const sameUser = Boolean(
-                tableOrder.userId && cand.userId && tableOrder.userId.toString() === cand.userId.toString()
-            );
+            const matched = selectMatchingBookingForTableOrder(tableOrder, candidateBookings, {
+                nowMinutesVN,
+                linkedBookingIds,
+                customerEmail
+            });
 
-            if (tableOrder.userId) {
-                // Customer-initiated order: require exact userId ownership match
-                if (!sameUser) continue;
+            if (matched?.booking) {
+                const cand = matched.booking;
                 tableOrder.bookingId = cand._id;
-                tableOrder.depositAmount = Math.max(0, Number(cand.depositAmount ?? 0));
+                tableOrder.depositAmount =
+                    cand.depositPaid === true && cand.depositRefunded !== true
+                        ? Math.max(0, Number(cand.depositAmount ?? 0))
+                        : 0;
                 if (!tableOrder.customerName && cand.customerName) {
                     tableOrder.customerName = cand.customerName;
-                    tableOrder.customerPhone = cand.phone || '';
                 }
-                break;
-            }
-
-            // Walk-in staff order (tableOrder.userId === null): never steal/overwrite another user's identity
-            const orderPhone = normalizeVNPhone(tableOrder.customerPhone || '');
-            const candPhone = normalizeVNPhone(cand.phone || '');
-            const samePhone = Boolean(orderPhone && candPhone && orderPhone === candPhone);
-            const [bh, bm] = String(cand.bookingTime || '00:00').split(':').map(Number);
-            const bMins = (Number.isFinite(bh) ? bh : 0) * 60 + (Number.isFinite(bm) ? bm : 0);
-
-            if (samePhone || (!cand.userId && Math.abs(nowMinutesVN - bMins) <= 240)) {
-                tableOrder.bookingId = cand._id;
-                tableOrder.depositAmount = Math.max(0, Number(cand.depositAmount ?? 0));
-                if (samePhone) {
-                    if (!tableOrder.customerName && cand.customerName) {
-                        tableOrder.customerName = cand.customerName;
+                if (tableOrder.userId) {
+                    if (!tableOrder.customerPhone && cand.phone) {
+                        tableOrder.customerPhone = cand.phone;
                     }
-                    if (!tableOrder.userId && cand.userId) {
-                        tableOrder.userId = cand.userId;
-                    }
+                } else if (matched.matchType === 'phone' && !tableOrder.userId && cand.userId) {
+                    tableOrder.userId = cand.userId;
                 }
-                break;
             }
         }
     }
@@ -971,7 +963,7 @@ export async function confirmTableOrderPayment(request, response) {
                     { _id: claimedOrder.bookingId, status: 'confirmed' },
                     { $set: { status: 'completed' } },
                     { session, new: true }
-                );
+                ).populate('tableId', 'tableNumber capacity location');
             }
 
             // Explicitly record orderHistory (even when totalEarnedPoints === 0) & deduplicate points by finalPaymentId
@@ -1538,8 +1530,24 @@ export async function getCustomerActiveDishes(request, response) {
                 query.userId = userId;
             }
         } else {
-            // Regular USER: only see their own active tableOrder (prevent cross-table IDOR)
-            query.userId = userId;
+            // Regular USER: only see their own active tableOrders or ones linked to their own confirmed bookings
+            const myConfirmedBookings = await BookingModel.find({
+                userId,
+                status: 'confirmed'
+            })
+                .select('_id')
+                .lean();
+            const myBookingIds = myConfirmedBookings.map((b) => b._id);
+
+            if (myBookingIds.length > 0) {
+                query.$or = [
+                    { userId },
+                    { bookingId: { $in: myBookingIds } }
+                ];
+            } else {
+                query.userId = userId;
+            }
+
             if (orderId) {
                 query._id = orderId;
             } else if (tableId) {
@@ -1549,51 +1557,56 @@ export async function getCustomerActiveDishes(request, response) {
             }
         }
 
-        const activeOrder = await TableOrderModel.findOne(query)
+        const activeOrders = await TableOrderModel.find(query)
             .sort({ createdAt: -1 })
-            .populate('items.productId', 'name image price');
+            .populate('items.productId', 'name i18n image price');
 
-        if (!activeOrder) {
+        if (!activeOrders || activeOrders.length === 0) {
             return response.status(200).json({
                 message: 'Không có đơn món nào đang hoạt động',
                 data: null,
+                activeOrders: [],
                 error: false,
                 success: true
             });
         }
 
-        const dishes = activeOrder.items.map((item) => ({
-            itemId: item._id,
-            productId: item.productId?._id || item.productId,
-            name: item.name,
-            image: item.productId?.image || [],
-            price: item.price,
-            quantity: item.quantity,
-            selectedOptions: item.selectedOptions || [],
-            status: item.status || 'pending',
-            notes: item.notes || '',
-            addedAt: item.addedAt,
-            cookedAt: item.cookedAt,
-            servedAt: item.servedAt
-        }));
+        const formatOrderPayload = (ord) => ({
+            orderId: ord._id,
+            tableId: ord.tableId,
+            tableNumber: ord.tableNumber,
+            orderStatus: ord.status,
+            paymentRequest: ord.paymentRequest,
+            subTotal: ord.subTotal,
+            total: ord.total,
+            depositAmount: ord.depositAmount || 0,
+            voucherDiscount: ord.voucherDiscount || 0,
+            voucherCode: ord.voucherCode || '',
+            createdAt: ord.createdAt,
+            updatedAt: ord.updatedAt,
+            items: (ord.items || []).map((item) => ({
+                itemId: item._id,
+                productId: item.productId?._id || item.productId,
+                name: item.name,
+                i18n: item.productId?.i18n || undefined,
+                image: item.productId?.image || [],
+                price: item.price,
+                quantity: item.quantity,
+                selectedOptions: item.selectedOptions || [],
+                status: item.status || 'pending',
+                notes: item.notes || '',
+                addedAt: item.addedAt,
+                cookedAt: item.cookedAt,
+                servedAt: item.servedAt
+            }))
+        });
+
+        const formattedOrders = activeOrders.map(formatOrderPayload);
 
         return response.status(200).json({
             message: 'Lấy tiến độ món ăn thành công',
-            data: {
-                orderId: activeOrder._id,
-                tableId: activeOrder.tableId,
-                tableNumber: activeOrder.tableNumber,
-                orderStatus: activeOrder.status,
-                paymentRequest: activeOrder.paymentRequest,
-                subTotal: activeOrder.subTotal,
-                total: activeOrder.total,
-                depositAmount: activeOrder.depositAmount || 0,
-                voucherDiscount: activeOrder.voucherDiscount || 0,
-                voucherCode: activeOrder.voucherCode || '',
-                createdAt: activeOrder.createdAt,
-                updatedAt: activeOrder.updatedAt,
-                items: dishes
-            },
+            data: formattedOrders[0],
+            activeOrders: formattedOrders,
             error: false,
             success: true
         });
@@ -1647,17 +1660,27 @@ export async function customerPlaceTableOrder(request, response) {
             ]
         });
 
-        // Fail closed for non-staff on ANY existing TableOrder (including walk-in orders where userId === null)
-        if (
-            tableOrder &&
-            !callerIsStaff &&
-            (!tableOrder.userId || !userId || tableOrder.userId.toString() !== userId.toString())
-        ) {
-            return response.status(403).json({
-                message: 'Bàn này đang phục vụ khách khác. Vui lòng liên hệ nhân viên để được hỗ trợ.',
-                error: true,
-                success: false
-            });
+        // Fail closed for non-staff on ANY existing TableOrder not owned by caller (allows orders linked to caller's own confirmed booking)
+        if (tableOrder && !callerIsStaff) {
+            const directOwner = Boolean(
+                tableOrder.userId && userId && tableOrder.userId.toString() === userId.toString()
+            );
+            const bookingOwner = Boolean(
+                !directOwner &&
+                userId &&
+                tableOrder.bookingId &&
+                (await BookingModel.exists({ _id: tableOrder.bookingId, userId, status: 'confirmed' }))
+            );
+            if (!directOwner && !bookingOwner) {
+                return response.status(403).json({
+                    message: 'Bàn này đang phục vụ khách khác. Vui lòng liên hệ nhân viên để được hỗ trợ.',
+                    error: true,
+                    success: false
+                });
+            }
+            if (bookingOwner && !tableOrder.userId) {
+                tableOrder.userId = userId;
+            }
         }
 
         // Prevent non-staff from placing an order on a reserved table without owning today's reservation
@@ -1982,16 +2005,24 @@ export async function customerRequestPayment(request, response) {
             });
         }
 
-        // Fail closed for non-staff on ANY order not owned by caller (including walk-in orders where userId === null)
-        if (
-            !callerIsStaff &&
-            (!tableOrder.userId || !userId || tableOrder.userId.toString() !== userId.toString())
-        ) {
-            return response.status(403).json({
-                message: 'Bàn này đang phục vụ khách khác. Vui lòng liên hệ nhân viên để được hỗ trợ.',
-                error: true,
-                success: false
-            });
+        // Fail closed for non-staff on ANY order not owned by caller (allows orders linked to caller's own confirmed booking)
+        if (!callerIsStaff) {
+            const directOwner = Boolean(
+                tableOrder.userId && userId && tableOrder.userId.toString() === userId.toString()
+            );
+            const bookingOwner = Boolean(
+                !directOwner &&
+                userId &&
+                tableOrder.bookingId &&
+                (await BookingModel.exists({ _id: tableOrder.bookingId, userId, status: 'confirmed' }))
+            );
+            if (!directOwner && !bookingOwner) {
+                return response.status(403).json({
+                    message: 'Bàn này đang phục vụ khách khác. Vui lòng liên hệ nhân viên để được hỗ trợ.',
+                    error: true,
+                    success: false
+                });
+            }
         }
 
         tableOrder.paymentRequest = {

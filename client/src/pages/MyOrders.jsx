@@ -77,6 +77,7 @@ const MyOrders = () => {
 
     // Tiến độ món ăn đơn bàn đang hoạt động
     const [activeTableOrder, setActiveTableOrder] = useState(null);
+    const [activeTableOrders, setActiveTableOrders] = useState([]);
     const [openPaymentModal, setOpenPaymentModal] = useState(false);
     const [requestingPayment, setRequestingPayment] = useState(false);
 
@@ -87,9 +88,16 @@ const MyOrders = () => {
             const res = await Axios({
                 ...SummaryApi.get_customer_active_dishes,
             });
-            if (res.data.success && res.data.data) {
-                setActiveTableOrder(res.data.data);
+            if (res.data.success) {
+                const list = Array.isArray(res.data.activeOrders)
+                    ? res.data.activeOrders
+                    : res.data.data
+                      ? [res.data.data]
+                      : [];
+                setActiveTableOrders(list);
+                setActiveTableOrder(res.data.data || list[0] || null);
             } else {
+                setActiveTableOrders([]);
                 setActiveTableOrder(null);
             }
         } catch (e) {
@@ -195,14 +203,21 @@ const MyOrders = () => {
                     }),
                     { icon: '🔔', duration: 6000 }
                 );
-                setActiveTableOrder((prev) => ({
-                    ...prev,
-                    paymentRequest: {
-                        requested: true,
-                        requestedAt: new Date(),
-                        preference: 'any',
-                    },
-                }));
+                const updatedPaymentReq = {
+                    requested: true,
+                    requestedAt: new Date(),
+                    preference: 'any',
+                };
+                setActiveTableOrder((prev) =>
+                    prev ? { ...prev, paymentRequest: updatedPaymentReq } : prev
+                );
+                setActiveTableOrders((prev) =>
+                    prev.map((o) =>
+                        String(o.orderId) === String(activeTableOrder.orderId)
+                            ? { ...o, paymentRequest: updatedPaymentReq }
+                            : o
+                    )
+                );
                 setOpenPaymentModal(false);
             }
         } catch (error) {
@@ -263,34 +278,85 @@ const MyOrders = () => {
         toast.success(t('orders.toastCopiedCode', { code }));
     };
 
+    // Đồng bộ các món đang gọi tại bàn vào danh sách bộ lọc bên dưới (Tất cả / Đang xử lý / Tìm kiếm)
+    const activeOrderEntries = useMemo(() => {
+        const list = [];
+        activeTableOrders.forEach((tbl) => {
+            const items = Array.isArray(tbl?.items) ? tbl.items : [];
+            items.forEach((item, idx) => {
+                const qty = Number(item?.quantity) || 1;
+                const unitPrice = Number(item?.price) || 0;
+                list.push({
+                    _id: `active-${tbl.orderId || tbl._id || 'tbl'}-${item.itemId || idx}`,
+                    isActiveTableItem: true,
+                    tableNumber: tbl.tableNumber || '',
+                    paymentRequested: Boolean(tbl.paymentRequest?.requested),
+                    orderId: tbl.tableNumber
+                        ? t('orders.tableLabel', { table: tbl.tableNumber })
+                        : `TB-${String(tbl.orderId || '').slice(-6).toUpperCase()}`,
+                    productId: item.productId,
+                    product_details: {
+                        name: item.name,
+                        i18n: item.i18n,
+                        image: Array.isArray(item.image)
+                            ? item.image
+                            : item.image
+                              ? [item.image]
+                              : [],
+                    },
+                    quantity: qty,
+                    totalAmt: unitPrice * qty,
+                    notes: item.notes || '',
+                    payment_status: tbl.paymentRequest?.requested
+                        ? 'Đã gọi thanh toán'
+                        : 'Chờ thanh toán',
+                    isPaid: false,
+                    status: item.status || 'pending',
+                    createdAt: item.addedAt || tbl.createdAt,
+                });
+            });
+        });
+        return list;
+    }, [activeTableOrders, t]);
+
+    const allDisplayOrders = useMemo(
+        () => [...activeOrderEntries, ...orders],
+        [activeOrderEntries, orders]
+    );
+
     const stats = useMemo(() => {
         let paidCount = 0;
         let cancelledCount = 0;
         let pendingCount = 0;
         let totalSpent = 0;
 
-        orders.forEach((order) => {
+        allDisplayOrders.forEach((order) => {
             if (isCancelledOrder(order)) {
                 cancelledCount += 1;
             } else if (isPaidOrder(order)) {
                 paidCount += 1;
-                totalSpent += Number(order?.totalAmt) || 0;
+                totalSpent +=
+                    (Number(order?.totalAmt) || 0) +
+                    (Number(order?.depositAmount) || 0);
             } else {
                 pendingCount += 1;
             }
         });
 
         return {
-            total: orders.length,
+            total: allDisplayOrders.length,
             paidCount,
             pendingCount,
             cancelledCount,
             totalSpent,
         };
-    }, [orders]);
+    }, [allDisplayOrders]);
 
     const getPaymentStatusLabel = useCallback(
         (order) => {
+            if (order?.paymentRequested) {
+                return t('orders.paymentRequestedBadge');
+            }
             const ps =
                 typeof order?.payment_status === 'string'
                     ? order.payment_status.trim()
@@ -316,7 +382,7 @@ const MyOrders = () => {
     );
 
     const filteredOrders = useMemo(() => {
-        return orders.filter((order) => {
+        return allDisplayOrders.filter((order) => {
             if (activeTab === 'paid' && !isPaidOrder(order)) return false;
             if (
                 activeTab === 'pending' &&
@@ -332,6 +398,8 @@ const MyOrders = () => {
                 const q = searchTerm.trim().toLowerCase();
                 const fields = [
                     order?.orderId,
+                    order?.tableNumber,
+                    order?.notes,
                     order?.product_details?.name,
                     localize(order?.product_details, 'name'),
                     order?.payment_status,
@@ -341,7 +409,7 @@ const MyOrders = () => {
             }
             return true;
         });
-    }, [orders, activeTab, searchTerm, localize, getPaymentStatusLabel]);
+    }, [allDisplayOrders, activeTab, searchTerm, localize, getPaymentStatusLabel]);
 
     const hasFilters = activeTab !== 'all' || Boolean(searchTerm.trim());
 
@@ -354,6 +422,13 @@ const MyOrders = () => {
                         {t('orders.kitchenStatus.pending')}
                     </span>
                 );
+            case 'cooking':
+                return (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 animate-pulse">
+                        <Flame className="w-3 h-3" />{' '}
+                        {t('orders.liveDishStatus.cooking')}
+                    </span>
+                );
             case 'processing':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/25">
@@ -361,11 +436,25 @@ const MyOrders = () => {
                         {t('orders.kitchenStatus.processing')}
                     </span>
                 );
+            case 'done':
+                return (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
+                        <Sparkles className="w-3 h-3" />{' '}
+                        {t('orders.liveDishStatus.done')}
+                    </span>
+                );
             case 'shipped':
                 return (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25">
                         <Sparkles className="w-3 h-3" />{' '}
                         {t('orders.kitchenStatus.shipped')}
+                    </span>
+                );
+            case 'served':
+                return (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                        <CheckCircle2 className="w-3 h-3" />{' '}
+                        {t('orders.liveDishStatus.served')}
                     </span>
                 );
             case 'delivered':
@@ -811,17 +900,25 @@ const MyOrders = () => {
                         return (
                             <Card
                                 key={order._id || index}
-                                className="border border-border/80 bg-card rounded-xl p-4 sm:p-5 shadow-xs hover:border-primary/40 transition-all flex flex-col justify-between gap-3.5"
+                                className={`border bg-card rounded-xl p-4 sm:p-5 shadow-xs hover:border-primary/40 transition-all flex flex-col justify-between gap-3.5 ${
+                                    order.isActiveTableItem
+                                        ? 'border-primary/40'
+                                        : 'border-border/80'
+                                }`}
                             >
                                 {/* Top Header: Order Code + Timestamp */}
                                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/60">
                                     <div className="flex items-center gap-2 min-w-0">
                                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/25 text-xs font-semibold">
-                                            <Receipt className="w-3.5 h-3.5 shrink-0" />
+                                            {order.isActiveTableItem ? (
+                                                <Utensils className="w-3.5 h-3.5 shrink-0" />
+                                            ) : (
+                                                <Receipt className="w-3.5 h-3.5 shrink-0" />
+                                            )}
                                             <span className="font-mono font-bold truncate max-w-[160px]">
                                                 {order?.orderId || 'N/A'}
                                             </span>
-                                            {order?.orderId && (
+                                            {order?.orderId && !order.isActiveTableItem && (
                                                 <button
                                                     type="button"
                                                     onClick={() =>
@@ -838,6 +935,11 @@ const MyOrders = () => {
                                                 </button>
                                             )}
                                         </span>
+                                        {order.isActiveTableItem && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                                                {t('orders.liveServingBadge')}
+                                            </span>
+                                        )}
                                     </div>
 
                                     <span className="text-xs text-muted-foreground">
@@ -889,6 +991,13 @@ const MyOrders = () => {
                                         <p className="text-primary font-bold text-base sm:text-lg">
                                             {DisplayPriceInVND(order?.totalAmt)}
                                         </p>
+                                        {order.isActiveTableItem && order.notes && (
+                                            <p className="text-xs italic text-amber-500 truncate">
+                                                {t('orders.noteLabel', {
+                                                    note: order.notes,
+                                                })}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
 
