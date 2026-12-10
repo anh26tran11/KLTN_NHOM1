@@ -17,7 +17,7 @@ import {
 } from '../utils/orderStateMachine.js';
 import { generateVietQR, getPublicPaymentConfig } from '../config/sepay.js';
 import { emitKitchenNewOrder, emitDishReady, emitTableOrderUpdated, emitNotification, emitBookingUpdated } from '../socket/appSocket.js';
-import { selectMatchingBookingForTableOrder } from '../utils/publicTracking.js';
+import { selectMatchingBookingForTableOrder, completeMatchingBookingForPaidTableOrder } from '../utils/publicTracking.js';
 import {
     isValidObjectIdStr,
     parseStrictInt,
@@ -958,13 +958,7 @@ export async function confirmTableOrderPayment(request, response) {
                 throw stockErr;
             }
 
-            if (claimedOrder.bookingId) {
-                completedBooking = await BookingModel.findOneAndUpdate(
-                    { _id: claimedOrder.bookingId, status: 'confirmed' },
-                    { $set: { status: 'completed' } },
-                    { session, new: true }
-                ).populate('tableId', 'tableNumber capacity location');
-            }
+            completedBooking = await completeMatchingBookingForPaidTableOrder(claimedOrder, session);
 
             // Explicitly record orderHistory (even when totalEarnedPoints === 0) & deduplicate points by finalPaymentId
             if (customerUserId) {

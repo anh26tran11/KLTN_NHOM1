@@ -9,6 +9,7 @@ const TRACKING_ORDER_SELECT =
     "_id status subTotal voucherDiscount total updatedAt items.name items.quantity items.status items.cookedAt items.servedAt";
 
 const STAFF_LINK_WINDOW_MINUTES = 240;
+const TRACKING_EARLY_WINDOW_MINUTES = 120;
 
 export function generateShareCode() {
     return `trk_${crypto.randomBytes(12).toString("base64url")}`;
@@ -119,20 +120,26 @@ export function selectTrackingBookingForTableOrder(
 
     const available = candidateBookings
         .filter((cand) => cand && cand.status === "confirmed" && !linkedBookingIds.has(String(cand._id)))
-        .map((cand) => ({
-            cand,
-            timeDiff: Math.abs(refMinutesVN - parseTimeToMinutes(cand.bookingTime)),
-        }))
+        .map((cand) => {
+            const delta = refMinutesVN - parseTimeToMinutes(cand.bookingTime);
+            return {
+                cand,
+                delta,
+                timeDiff: Math.abs(delta),
+            };
+        })
+        // Exclude future slots more than 2 hours ahead so a morning walk-in never matches an evening booking
+        .filter((entry) => entry.delta >= -TRACKING_EARLY_WINDOW_MINUTES)
         .sort((a, b) => a.timeDiff - b.timeDiff);
 
     if (available.length === 0) return null;
 
-    // Single unlinked confirmed booking on this table today -> unambiguously maps to the active table session
+    // Single qualifying unlinked confirmed booking on this table today -> unambiguously maps to the table session
     if (available.length === 1) {
         return { booking: available[0].cand, matchType: "table_today", isOwnershipMatch: false };
     }
 
-    // Multiple confirmed bookings on this table today -> match only the closest within the active slot window
+    // Multiple qualifying bookings on this table today -> match only the closest within the active slot window
     if (available[0].timeDiff <= STAFF_LINK_WINDOW_MINUTES) {
         return { booking: available[0].cand, matchType: "table_slot", isOwnershipMatch: false };
     }
@@ -188,10 +195,15 @@ export function sanitizePublicTrackingPayload(booking, activeTableOrder = null) 
           }
         : null;
 
+    const effectiveStatus =
+        booking.status === "confirmed" && activeTableOrder?.status === "paid"
+            ? "completed"
+            : booking.status || "pending";
+
     return {
         shareCode: booking.shareCode || null,
         bookingRef: bookingRefMasked,
-        status: booking.status || "pending",
+        status: effectiveStatus,
         bookingDate: booking.bookingDate || null,
         bookingTime: booking.bookingTime || "",
         numberOfGuests: Number(booking.numberOfGuests || 0),
@@ -226,9 +238,9 @@ export async function loadActiveTableOrderForBooking(bookingOrId) {
 
     if (directOrder) return directOrder;
 
-    // Fallback for unlinked active/ending orders on today's confirmed booking table
+    // Fallback for unlinked active/ending/paid orders on today's confirmed booking table
     const bookingDoc = await BookingModel.findById(bookingId)
-        .select("_id status tableId bookingDate bookingTime userId phone email")
+        .select("_id status tableId bookingDate bookingTime userId phone email createdAt")
         .populate("tableId", "tableNumber")
         .lean();
 
@@ -246,22 +258,38 @@ export async function loadActiveTableOrderForBooking(bookingOrId) {
             ? String(bookingDoc.tableId.tableNumber).trim().toUpperCase()
             : "";
 
-    const activeOnTable = await TableOrderModel.findOne({
+    const startOfDay = new Date(`${todayStr}T00:00:00.000+07:00`);
+    const endOfDay = new Date(`${todayStr}T23:59:59.999+07:00`);
+    const tableFilter = [
+        { tableId: tableIdVal },
+        ...(tableNumVal ? [{ tableNumber: tableNumVal }] : []),
+    ];
+
+    let candidateOrder = await TableOrderModel.findOne({
         bookingId: null,
         status: { $in: ["active", "ending"] },
-        $or: [
-            { tableId: tableIdVal },
-            ...(tableNumVal ? [{ tableNumber: tableNumVal }] : []),
-        ],
+        $or: tableFilter,
     })
         .select(`${TRACKING_ORDER_SELECT} userId customerPhone createdAt`)
         .sort({ createdAt: -1 })
         .lean();
 
-    if (!activeOnTable) return null;
+    if (!candidateOrder) {
+        const minOrderDate = bookingDoc.createdAt && new Date(bookingDoc.createdAt) > startOfDay
+            ? new Date(bookingDoc.createdAt)
+            : startOfDay;
+        candidateOrder = await TableOrderModel.findOne({
+            bookingId: null,
+            status: "paid",
+            createdAt: { $gte: minOrderDate, $lte: endOfDay },
+            $or: tableFilter,
+        })
+            .select(`${TRACKING_ORDER_SELECT} userId customerPhone createdAt`)
+            .sort({ createdAt: -1 })
+            .lean();
+    }
 
-    const startOfDay = new Date(`${todayStr}T00:00:00.000+07:00`);
-    const endOfDay = new Date(`${todayStr}T23:59:59.999+07:00`);
+    if (!candidateOrder) return null;
 
     const sameDayConfirmed = await BookingModel.find({
         tableId: tableIdVal,
@@ -279,16 +307,80 @@ export async function loadActiveTableOrderForBooking(bookingOrId) {
         .lean();
     const linkedIds = new Set(linkedOrders.map((o) => String(o.bookingId)));
 
-    const matched = selectTrackingBookingForTableOrder(activeOnTable, sameDayConfirmed, {
+    const matched = selectTrackingBookingForTableOrder(candidateOrder, sameDayConfirmed, {
         nowMinutesVN,
         linkedBookingIds: linkedIds,
     });
 
     if (matched && String(matched.booking._id) === String(bookingDoc._id)) {
-        return activeOnTable;
+        return candidateOrder;
     }
 
     return null;
+}
+
+/**
+ * Marks the linked (or matching same-day confirmed) booking as `completed` when a TableOrder is paid.
+ * Runs AFTER payment totals & OrderModel records are finalized so it never alters billed deposit amounts.
+ */
+export async function completeMatchingBookingForPaidTableOrder(paidOrder, session = null) {
+    if (!paidOrder) return null;
+
+    if (paidOrder.bookingId) {
+        const q = BookingModel.findOneAndUpdate(
+            { _id: paidOrder.bookingId, status: "confirmed" },
+            { $set: { status: "completed" } },
+            { ...(session ? { session } : {}), new: true }
+        ).populate("tableId", "tableNumber capacity location");
+        return q;
+    }
+
+    if (!paidOrder.tableId) return null;
+
+    const { todayStr, nowMinutesVN } = getVietnamNowParts();
+    const startOfDay = new Date(`${todayStr}T00:00:00.000+07:00`);
+    const endOfDay = new Date(`${todayStr}T23:59:59.999+07:00`);
+
+    const candQuery = BookingModel.find({
+        tableId: paidOrder.tableId,
+        bookingDate: { $gte: startOfDay, $lte: endOfDay },
+        status: "confirmed",
+    });
+    if (session) candQuery.session(session);
+    const sameDayConfirmed = await candQuery.lean();
+    if (sameDayConfirmed.length === 0) return null;
+
+    const linkedQuery = TableOrderModel.find({
+        bookingId: { $in: sameDayConfirmed.map((b) => b._id) },
+        _id: { $ne: paidOrder._id },
+        status: { $ne: "cancelled" },
+    }).select("bookingId");
+    if (session) linkedQuery.session(session);
+    const linkedOrders = await linkedQuery.lean();
+    const linkedIds = new Set(linkedOrders.map((o) => String(o.bookingId)));
+
+    const matched = selectTrackingBookingForTableOrder(paidOrder, sameDayConfirmed, {
+        nowMinutesVN,
+        linkedBookingIds: linkedIds,
+    });
+    if (!matched?.booking?._id) return null;
+
+    const completedBooking = await BookingModel.findOneAndUpdate(
+        { _id: matched.booking._id, status: "confirmed" },
+        { $set: { status: "completed" } },
+        { ...(session ? { session } : {}), new: true }
+    ).populate("tableId", "tableNumber capacity location");
+
+    if (!completedBooking) return null;
+
+    await TableOrderModel.updateOne(
+        { _id: paidOrder._id, bookingId: null },
+        { $set: { bookingId: completedBooking._id } },
+        session ? { session } : undefined
+    );
+    paidOrder.bookingId = completedBooking._id;
+
+    return completedBooking;
 }
 
 /**

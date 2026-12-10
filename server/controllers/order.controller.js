@@ -43,6 +43,7 @@ import {
     emitBookingUpdated,
 } from "../socket/appSocket.js";
 import { computeUnappliedDepositSummary } from "../utils/depositRevenue.js";
+import { completeMatchingBookingForPaidTableOrder } from "../utils/publicTracking.js";
 import {
     generateStrongCode,
     safeEqual,
@@ -2514,13 +2515,10 @@ export async function handleSePayWebhook(request, response) {
                         }
                     }
 
-                    if (tableOrder.bookingId) {
-                        await BookingModel.updateOne(
-                            { _id: tableOrder.bookingId, status: { $ne: "cancelled" } },
-                            { $set: { status: "completed" } },
-                            { session: dbSession }
-                        );
-                    }
+                    const completedBooking = await completeMatchingBookingForPaidTableOrder(
+                        claimedTableOrder,
+                        dbSession
+                    );
 
                     await awardOrderPoints(createdOrders, dbSession);
 
@@ -2550,6 +2548,7 @@ export async function handleSePayWebhook(request, response) {
                     emailData = {
                         type: "table_order",
                         tableOrder: claimedTableOrder,
+                        completedBooking: completedBooking || null,
                         userId: customerUserId,
                     };
                     return;
@@ -2758,10 +2757,13 @@ export async function handleSePayWebhook(request, response) {
             });
         }
 
-        // Populate booking.tableId ('tableNumber') for email templates and socket broadcasts
+        // Populate booking.tableId ('tableNumber capacity location') for email templates and socket broadcasts
         let populatedBooking = null;
         if (emailData.type === "booking_deposit" || emailData.type === "booking_with_preorder") {
-            populatedBooking = await BookingModel.findById(emailData.bookingId).populate("tableId", "tableNumber");
+            populatedBooking = await BookingModel.findById(emailData.bookingId).populate(
+                "tableId",
+                "tableNumber capacity location"
+            );
         }
 
         // Emit realtime Socket.IO events & staff notifications immediately after commit
@@ -2773,6 +2775,9 @@ export async function handleSePayWebhook(request, response) {
             if ((isBookingDeposit || isBookingPreorder) && populatedBooking) {
                 emitBookingDepositPaid(populatedBooking);
                 emitBookingUpdated(populatedBooking);
+            }
+            if (isTableOrder && emailData.completedBooking) {
+                emitBookingUpdated(emailData.completedBooking);
             }
             if (isTableOrder && emailData.tableOrder) {
                 emitTableOrderUpdated(emailData.tableOrder);
