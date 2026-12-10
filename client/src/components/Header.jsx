@@ -136,28 +136,28 @@ export default function Header() {
         <>
             <header className="sticky top-0 z-50 p-2 sm:p-4 text-foreground font-semibold">
                 <div className="max-w-7xl mx-auto w-full">
-                    <div className="flex h-14 sm:h-16 items-center justify-between gap-2 px-3 lg:px-4 xl:px-6 liquid-glass-header rounded-full">
+                    <div className="flex h-14 sm:h-16 items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 lg:px-4 xl:px-6 liquid-glass-header rounded-full min-w-0">
                         {/* Brand Logo */}
                         <Link
                             to="/"
                             onClick={scrollToTop}
-                            className="flex items-center gap-2 hover:opacity-90 transition-opacity shrink-0"
+                            className="flex items-center gap-1.5 sm:gap-2 hover:opacity-90 transition-opacity shrink-0 min-w-0"
                         >
                             <img
                                 src={logoLight}
                                 alt="RestoHub logo"
                                 width={26}
                                 height={26}
-                                className="h-6 w-6 object-contain dark:hidden"
+                                className="h-6 w-6 object-contain dark:hidden shrink-0"
                             />
                             <img
                                 src={logo}
                                 alt="RestoHub logo"
                                 width={26}
                                 height={26}
-                                className="h-6 w-6 object-contain hidden dark:block"
+                                className="h-6 w-6 object-contain hidden dark:block shrink-0"
                             />
-                            <span className="font-bold text-base lg:text-lg tracking-wide text-foreground whitespace-nowrap">
+                            <span className="font-bold text-sm sm:text-base lg:text-lg tracking-wide text-foreground whitespace-nowrap">
                                 RestoHub
                             </span>
                         </Link>
@@ -356,30 +356,37 @@ export default function Header() {
                             </div>
                         </div>
                         {/* Mobile Nav */}
-                        <div className="flex items-center gap-1 sm:gap-1.5 md:hidden">
-                            <LanguageToggle compact />
+                        <div className="flex items-center gap-0.5 sm:gap-1.5 md:hidden shrink-0">
+                            <div className="hidden sm:flex items-center">
+                                <LanguageToggle compact />
+                            </div>
                             <button
+                                type="button"
                                 onClick={() => navigate('/search')}
-                                className="p-2 rounded-full hover:bg-muted/80 text-foreground transition-colors cursor-pointer"
+                                className="h-9 w-9 inline-flex items-center justify-center rounded-full hover:bg-muted/80 text-foreground transition-colors cursor-pointer shrink-0"
                                 title={t('header.searchTooltip')}
                                 aria-label={t('header.searchTooltip')}
                             >
                                 <FaSearch size={15} />
                             </button>
                             <button
+                                type="button"
                                 onClick={() => navigate('/cart')}
-                                className="relative p-2 rounded-full hover:bg-muted/80 text-foreground transition-colors cursor-pointer"
+                                className="relative h-9 w-9 inline-flex items-center justify-center rounded-full hover:bg-muted/80 text-foreground transition-colors cursor-pointer shrink-0"
                                 title={t('header.cartTooltip')}
+                                aria-label={t('header.cartTooltip')}
                             >
                                 <FaCartPlus size={17} />
                                 {cartItem && cartItem[0] && (
-                                    <span className="absolute -top-0.5 -right-0.5 bg-orange-600 text-white text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow-xs animate-in zoom-in-50">
+                                    <span className="absolute top-0.5 right-0.5 bg-orange-600 text-white text-[10px] font-black min-w-4 h-4 px-1 rounded-full flex items-center justify-center shadow-xs animate-in zoom-in-50">
                                         {totalQty}
                                     </span>
                                 )}
                             </button>
                             <NotificationBell enableRealtime={false} />
-                            <ThemeToggle />
+                            <div className="hidden sm:flex items-center">
+                                <ThemeToggle />
+                            </div>
                             <Sheet
                                 open={isMobileMenuOpen}
                                 onOpenChange={setIsMobileMenuOpen}
@@ -388,7 +395,7 @@ export default function Header() {
                                     <Button
                                         variant="outline"
                                         size="icon"
-                                        className="border-border bg-card/80 hover:bg-muted text-foreground rounded-full h-9 w-9"
+                                        className="border-border bg-card/80 hover:bg-muted text-foreground rounded-full h-9 w-9 shrink-0"
                                     >
                                         <Menu className="h-5 w-5" />
                                         <span className="sr-only">
@@ -398,7 +405,7 @@ export default function Header() {
                                 </SheetTrigger>
                                 <SheetContent
                                     side="right"
-                                    className="liquid-glass border-border p-0 w-72 flex flex-col"
+                                    className="liquid-glass border-border p-0 w-72 max-w-[85vw] flex flex-col"
                                 >
                                     <div className="flex items-center gap-2 px-5 py-4 border-b border-border/60">
                                         <Link
@@ -467,6 +474,10 @@ export default function Header() {
                                             );
                                         })}
                                     </nav>
+                                    <div className="sm:hidden px-4 pt-3 mt-3 border-t border-border/60 flex items-center justify-between gap-3">
+                                        <LanguageToggle />
+                                        <ThemeToggle />
+                                    </div>
                                     <div className="mt-auto border-t border-border/60 p-4">
                                         <div className="flex items-center justify-center w-full gap-5">
                                             {user?._id ? (
