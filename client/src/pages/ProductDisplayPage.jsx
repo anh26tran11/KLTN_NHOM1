@@ -153,7 +153,7 @@ const ProductDisplayPage = () => {
         pricewithDiscount(data.price, data.discount) + optionsExtra;
     const displayOriginalPrice = (Number(data.price) || 0) + optionsExtra;
 
-    const addConfiguredItemToCart = async ({ redirect = false } = {}) => {
+    const addConfiguredItemToCart = async () => {
         if (!user?._id) {
             navigate('/login');
             return;
@@ -207,9 +207,6 @@ const ProductDisplayPage = () => {
             if (response.data.success) {
                 toast.success(t('product.addedToCart'));
                 await fetchCart();
-                if (redirect) {
-                    navigate('/cart');
-                }
             } else {
                 toast.error(response.data.message);
             }
@@ -621,53 +618,27 @@ const ProductDisplayPage = () => {
                                 {t('product.outOfStock')}
                             </p>
                         ) : (
-                            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 mt-2 max-w-md">
-                                <div className="flex-1 min-w-[140px]">
-                                    <Button
-                                        type="button"
-                                        onClick={() =>
-                                            addConfiguredItemToCart({
-                                                redirect: false,
-                                            })
-                                        }
-                                        disabled={
-                                            addingToCart ||
-                                            loading ||
-                                            !data?._id ||
-                                            data?.stock <= 0
-                                        }
-                                        className="w-full h-10 px-3 sm:px-4 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
-                                    >
-                                        {addingToCart ? (
-                                            <Loading />
-                                        ) : (
-                                            <span className="flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
-                                                <ShoppingCart className="w-4 h-4 shrink-0" />
-                                                <span>{t('product.addToCart')}</span>
-                                            </span>
-                                        )}
-                                    </Button>
-                                </div>
-                                <div className="flex-1 min-w-[140px]">
-                                    <Button
-                                        type="button"
-                                        onClick={() =>
-                                            addConfiguredItemToCart({
-                                                redirect: true,
-                                            })
-                                        }
-                                        disabled={
-                                            addingToCart ||
-                                            loading ||
-                                            !data?._id ||
-                                            data?.stock <= 0
-                                        }
-                                        className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground px-6
-                                rounded-xl font-bold shadow-xs text-center text-sm cursor-pointer"
-                                    >
-                                        {addingToCart ? <Loading /> : t('product.orderNow')}
-                                    </Button>
-                                </div>
+                            <div className="mt-2 w-full sm:max-w-[240px]">
+                                <Button
+                                    type="button"
+                                    onClick={addConfiguredItemToCart}
+                                    disabled={
+                                        addingToCart ||
+                                        loading ||
+                                        !data?._id ||
+                                        data?.stock <= 0
+                                    }
+                                    className="w-full h-10 px-4 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
+                                >
+                                    {addingToCart ? (
+                                        <Loading />
+                                    ) : (
+                                        <span className="flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+                                            <ShoppingCart className="w-4 h-4 shrink-0" />
+                                            <span>{t('product.addToCart')}</span>
+                                        </span>
+                                    )}
+                                </Button>
                             </div>
                         )}
                     </div>
