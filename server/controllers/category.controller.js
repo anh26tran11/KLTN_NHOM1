@@ -400,13 +400,13 @@ export const hardDeleteCategoryController = async (req, res) => {
         }
 
         const [checkProduct, checkSubCategory] = await Promise.all([
-            ProductModel.countDocuments({ category: { $in: [_id] } }),
-            SubCategoryModel.countDocuments({ category: { $in: [_id] } })
+            ProductModel.countDocuments({ category: { $in: [_id] }, isDeleted: { $ne: true } }),
+            SubCategoryModel.countDocuments({ category: { $in: [_id] }, isDeleted: { $ne: true } })
         ]);
 
         if (checkProduct > 0 || checkSubCategory > 0) {
             return res.status(400).json({
-                message: "Danh mục đang được sử dụng bởi sản phẩm hoặc loại sản phẩm, không thể xóa vĩnh viễn",
+                message: `Không thể xóa vĩnh viễn danh mục đang có ${checkSubCategory} loại sản phẩm và ${checkProduct} sản phẩm đang hoạt động`,
                 error: true,
                 success: false
             });
@@ -420,6 +420,18 @@ export const hardDeleteCategoryController = async (req, res) => {
                 success: false
             });
         }
+
+        // Remove dangling category ID from already soft-deleted records
+        await Promise.all([
+            ProductModel.updateMany(
+                { category: _id, isDeleted: true },
+                { $pull: { category: _id } }
+            ),
+            SubCategoryModel.updateMany(
+                { category: _id, isDeleted: true },
+                { $pull: { category: _id } }
+            ),
+        ]);
 
         clearProductCache();
 
