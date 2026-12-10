@@ -3,13 +3,12 @@ import { format } from 'date-fns';
 import SummaryApi from '../common/SummaryApi';
 import Axios from '../utils/Axios';
 import AxiosToastError from '../utils/AxiosToastError';
-import { LuEye, LuCheck, LuX } from 'react-icons/lu';
+import { LuEye, LuX } from 'react-icons/lu';
 import {
     CalendarCheck,
     RefreshCw,
     Search,
     Eye,
-    Check,
     X,
     ChevronLeft,
     ChevronRight,
@@ -52,7 +51,6 @@ const BookingManagementPage = () => {
     const [selectedBooking, setSelectedBooking] = useState(null);
 
     const [openConfirmBox, setOpenConfirmBox] = useState(false);
-    const [confirmAction, setConfirmAction] = useState(null);
     const [actionBooking, setActionBooking] = useState(null);
 
     const fetchBookings = async () => {
@@ -215,27 +213,9 @@ const BookingManagementPage = () => {
         setOpenViewDetails(true);
     };
 
-    const openConfirmActionModal = (booking, action) => {
+    const openCancelModal = (booking) => {
         setActionBooking(booking);
-        setConfirmAction(action);
         setOpenConfirmBox(true);
-    };
-
-    const handleConfirmBooking = async () => {
-        try {
-            const response = await Axios({
-                ...SummaryApi.confirm_booking,
-                data: { _id: actionBooking._id },
-            });
-
-            if (response.data.success) {
-                successAlert(response.data.message);
-                fetchBookings();
-                setOpenConfirmBox(false);
-            }
-        } catch (error) {
-            AxiosToastError(error);
-        }
     };
 
     const handleCancelBooking = async () => {
@@ -499,25 +479,13 @@ const BookingManagementPage = () => {
                         >
                             <LuEye size={16} />
                         </button>
-                        {row.status === 'pending' && (
-                            <button
-                                className="p-1.5 bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-lg hover:bg-green-200 transition-colors cursor-pointer"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    openConfirmActionModal(row, 'confirm');
-                                }}
-                                title={t('adminBookings.actions.confirm')}
-                            >
-                                <LuCheck size={16} />
-                            </button>
-                        )}
                         {(row.status === 'pending' ||
                             row.status === 'confirmed') && (
                             <button
                                 className="p-1.5 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg hover:bg-red-200 transition-colors cursor-pointer"
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    openConfirmActionModal(row, 'cancel');
+                                    openCancelModal(row);
                                 }}
                                 title={t('adminBookings.actions.cancel')}
                             >
@@ -731,83 +699,35 @@ const BookingManagementPage = () => {
 
                                 {/* Action footer */}
                                 <div className="border-t border-border/60 pt-2.5 mt-2.5">
-                                    {booking.status === 'pending' ? (
-                                        <div className="grid grid-cols-3 gap-2">
+                                    <div className="flex items-center justify-end gap-2">
+                                        {(booking.status === 'pending' ||
+                                            booking.status === 'confirmed') && (
                                             <Button
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={() =>
-                                                    openDetailsModal(booking)
+                                                    openCancelModal(booking)
                                                 }
-                                                className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
-                                            >
-                                                <Eye className="w-3.5 h-3.5" />
-                                                <span>{t('adminBookings.actions.detailsShort')}</span>
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                onClick={() =>
-                                                    openConfirmActionModal(
-                                                        booking,
-                                                        'confirm'
-                                                    )
-                                                }
-                                                className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs cursor-pointer"
-                                            >
-                                                <Check className="w-3.5 h-3.5" />
-                                                <span>{t('adminBookings.actions.confirm')}</span>
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() =>
-                                                    openConfirmActionModal(
-                                                        booking,
-                                                        'cancel'
-                                                    )
-                                                }
-                                                className="h-9 w-full px-2 has-[>svg]:px-2 rounded-xl text-xs font-semibold gap-1.5 border-rose-500/30 bg-background hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                                className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold gap-1.5 border-rose-500/30 bg-background hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
                                             >
                                                 <X className="w-3.5 h-3.5" />
                                                 <span>{t('adminBookings.actions.cancel')}</span>
                                             </Button>
-                                        </div>
-                                    ) : (
-                                        <div className="flex items-center justify-end gap-2">
-                                            {booking.status === 'confirmed' && (
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        openConfirmActionModal(
-                                                            booking,
-                                                            'cancel'
-                                                        )
-                                                    }
-                                                    className="h-9 px-3 has-[>svg]:px-3 rounded-xl text-xs font-semibold gap-1.5 border-rose-500/30 bg-background hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 cursor-pointer"
-                                                >
-                                                    <X className="w-3.5 h-3.5" />
-                                                    <span>{t('adminBookings.actions.cancel')}</span>
-                                                </Button>
-                                            )}
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() =>
-                                                    openDetailsModal(booking)
-                                                }
-                                                className="h-9 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs font-semibold gap-1.5 border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
-                                            >
-                                                <Eye className="w-3.5 h-3.5" />
-                                                <span>{t('adminBookings.actions.viewDetails')}</span>
-                                            </Button>
-                                        </div>
-                                    )}
+                                        )}
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                openDetailsModal(booking)
+                                            }
+                                            className="h-9 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs font-semibold gap-1.5 border-border/80 bg-background hover:bg-muted text-foreground cursor-pointer"
+                                        >
+                                            <Eye className="w-3.5 h-3.5" />
+                                            <span>{t('adminBookings.actions.viewDetails')}</span>
+                                        </Button>
+                                    </div>
                                 </div>
                             </div>
                         ))}
@@ -891,28 +811,14 @@ const BookingManagementPage = () => {
                 <ConfirmBox
                     close={() => setOpenConfirmBox(false)}
                     cancel={() => setOpenConfirmBox(false)}
-                    confirm={
-                        confirmAction === 'confirm'
-                            ? handleConfirmBooking
-                            : handleCancelBooking
-                    }
-                    title={
-                        confirmAction === 'confirm'
-                            ? t('adminBookings.confirmModal.confirmTitle')
-                            : t('adminBookings.confirmModal.cancelTitle')
-                    }
+                    confirm={handleCancelBooking}
+                    title={t('adminBookings.confirmModal.cancelTitle')}
                     message={
-                        confirmAction === 'confirm'
-                            ? t('adminBookings.confirmModal.confirmMessage')
-                            : actionBooking?.depositPaid
+                        actionBooking?.depositPaid
                             ? t('adminBookings.confirmModal.cancelWithDepositMessage')
                             : t('adminBookings.confirmModal.cancelMessage')
                     }
-                    confirmText={
-                        confirmAction === 'confirm'
-                            ? t('adminBookings.confirmModal.confirmBtn')
-                            : t('adminBookings.confirmModal.cancelBookingBtn')
-                    }
+                    confirmText={t('adminBookings.confirmModal.cancelBookingBtn')}
                     cancelText={t('adminBookings.confirmModal.closeBtn')}
                 />
             )}

@@ -1344,6 +1344,14 @@ export async function confirmBookingController(request, response) {
             });
         }
 
+        if (Number(booking.depositAmount || 0) > 0 && !booking.depositPaid) {
+            return response.status(400).json({
+                message: "Đơn đặt bàn có yêu cầu đặt cọc sẽ tự động xác nhận ngay khi khách thanh toán cọc thành công",
+                error: true,
+                success: false
+            });
+        }
+
         const { todayStr: todayVN, nowMinutesVN } = getVietnamNowParts();
         const bookingDateStr = getVietnamNowParts(new Date(booking.bookingDate)).todayStr;
         const bookingMins = parseTimeToMinutes(booking.bookingTime);
