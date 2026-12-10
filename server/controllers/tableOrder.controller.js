@@ -602,7 +602,7 @@ export async function endTableOrder(request, response) {
                         endedBy: request.userId,
                         paymentId: candidateCode,
                         paymentQrUrl: candidateQrUrl,
-                        paymentMethod: 'qr',
+                        paymentMethod: null,
                     },
                 },
                 { new: true }
@@ -664,7 +664,7 @@ export async function endTableOrder(request, response) {
                         endedBy: request.userId,
                         paymentId: paymentCode,
                         paymentQrUrl: qrUrl,
-                        paymentMethod: 'qr',
+                        paymentMethod: null,
                     },
                 },
                 { new: true }
@@ -683,7 +683,7 @@ export async function endTableOrder(request, response) {
 
         const paymentConfig = getPublicPaymentConfig();
         return response.status(200).json({
-            message: `Đã kết thúc đơn Bàn ${updatedOrder.tableNumber}. Vui lòng đưa mã QR cho khách thanh toán.`,
+            message: `Đã tạo hóa đơn Bàn ${updatedOrder.tableNumber}. Khách có thể thanh toán tiền mặt hoặc quét mã VietQR.`,
             error: false,
             success: true,
             data: {

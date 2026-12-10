@@ -78,6 +78,11 @@ export default {
                 methodAny: 'Bất kỳ',
                 methodCash: 'Tiền mặt',
                 methodQr: 'Mã VietQR',
+                supportedMethodsTitle: 'Hỗ trợ linh hoạt cả 2 hình thức thanh toán',
+                supportedMethodsDesc:
+                    'Nhân viên sẽ in hóa đơn mang tới bàn — bạn có thể thanh toán tiền mặt trực tiếp hoặc quét mã VietQR trên hóa đơn.',
+                cashOption: 'Tiền mặt tại bàn',
+                qrOption: 'Quét mã VietQR',
                 sending: 'Đang gửi…',
                 submit: 'Gửi yêu cầu thanh toán',
             },
@@ -375,6 +380,11 @@ export default {
                 methodAny: 'Any',
                 methodCash: 'Cash',
                 methodQr: 'VietQR',
+                supportedMethodsTitle: 'Both payment methods supported',
+                supportedMethodsDesc:
+                    'Our staff will bring the receipt to your table — you can pay in cash or scan the VietQR code printed on the bill.',
+                cashOption: 'Cash at table',
+                qrOption: 'Scan VietQR',
                 sending: 'Sending…',
                 submit: 'Send Payment Request',
             },

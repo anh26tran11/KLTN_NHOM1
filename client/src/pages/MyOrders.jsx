@@ -78,7 +78,6 @@ const MyOrders = () => {
     // Tiến độ món ăn đơn bàn đang hoạt động
     const [activeTableOrder, setActiveTableOrder] = useState(null);
     const [openPaymentModal, setOpenPaymentModal] = useState(false);
-    const [paymentPreference, setPaymentPreference] = useState('any');
     const [requestingPayment, setRequestingPayment] = useState(false);
 
     const fetchActiveTable = useCallback(async () => {
@@ -186,7 +185,7 @@ const MyOrders = () => {
                 data: {
                     orderId: activeTableOrder.orderId,
                     tableNumber: activeTableOrder.tableNumber,
-                    preference: paymentPreference,
+                    preference: 'any',
                 },
             });
             if (res.data.success) {
@@ -201,7 +200,7 @@ const MyOrders = () => {
                     paymentRequest: {
                         requested: true,
                         requestedAt: new Date(),
-                        preference: paymentPreference,
+                        preference: 'any',
                     },
                 }));
                 setOpenPaymentModal(false);
@@ -585,13 +584,6 @@ const MyOrders = () => {
                                     table: activeTableOrder.tableNumber,
                                 })}
                             </span>
-                            <Button
-                                variant="ghost"
-                                onClick={() => setOpenPaymentModal(true)}
-                                className="text-xs h-8 px-2.5 underline font-semibold shrink-0 hover:bg-amber-500/20 cursor-pointer"
-                            >
-                                {t('orders.changeMethod')}
-                            </Button>
                         </div>
                     )}
 
@@ -1011,63 +1003,33 @@ const MyOrders = () => {
                                 </span>
                             </div>
 
-                            <div>
-                                <label className="block text-xs sm:text-sm font-semibold text-foreground mb-2">
-                                    {t('orders.paymentModal.methodLabel')}
-                                </label>
-                                <div className="grid grid-cols-3 gap-2 text-xs">
-                                    {[
-                                        {
-                                            key: 'any',
-                                            label: t(
-                                                'orders.paymentModal.methodAny'
-                                            ),
-                                            icon: Sparkles,
-                                            iconColor: 'text-amber-500',
-                                        },
-                                        {
-                                            key: 'cash',
-                                            label: t(
-                                                'orders.paymentModal.methodCash'
-                                            ),
-                                            icon: Banknote,
-                                            iconColor: 'text-emerald-500',
-                                        },
-                                        {
-                                            key: 'qr',
-                                            label: t(
-                                                'orders.paymentModal.methodQr'
-                                            ),
-                                            icon: QrCode,
-                                            iconColor: 'text-sky-500',
-                                        },
-                                    ].map((opt) => {
-                                        const Icon = opt.icon;
-                                        const active =
-                                            paymentPreference === opt.key;
-                                        return (
-                                            <button
-                                                key={opt.key}
-                                                type="button"
-                                                onClick={() =>
-                                                    setPaymentPreference(
-                                                        opt.key
-                                                    )
-                                                }
-                                                className={`p-3 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
-                                                    active
-                                                        ? 'border-primary bg-primary/10 text-primary font-semibold'
-                                                        : 'border-border hover:border-primary/40 font-medium'
-                                                }`}
-                                            >
-                                                <Icon
-                                                    className={`w-4 h-4 ${opt.iconColor}`}
-                                                />
-                                                <span>{opt.label}</span>
-                                            </button>
-                                        );
-                                    })}
+                            <div className="rounded-xl border border-border bg-muted/25 p-3.5 space-y-2.5">
+                                <p className="text-xs sm:text-sm font-semibold text-foreground">
+                                    {t(
+                                        'orders.paymentModal.supportedMethodsTitle'
+                                    )}
+                                </p>
+                                <div className="grid grid-cols-2 gap-2 text-xs">
+                                    <div className="p-2.5 rounded-lg border border-border bg-background flex items-center justify-center gap-2 font-medium text-foreground">
+                                        <Banknote className="w-4 h-4 text-emerald-500 shrink-0" />
+                                        <span>
+                                            {t(
+                                                'orders.paymentModal.cashOption'
+                                            )}
+                                        </span>
+                                    </div>
+                                    <div className="p-2.5 rounded-lg border border-border bg-background flex items-center justify-center gap-2 font-medium text-foreground">
+                                        <QrCode className="w-4 h-4 text-sky-500 shrink-0" />
+                                        <span>
+                                            {t('orders.paymentModal.qrOption')}
+                                        </span>
+                                    </div>
                                 </div>
+                                <p className="text-xs text-muted-foreground leading-relaxed">
+                                    {t(
+                                        'orders.paymentModal.supportedMethodsDesc'
+                                    )}
+                                </p>
                             </div>
 
                             <div className="flex justify-end gap-2.5 pt-2 border-t border-border/60">
