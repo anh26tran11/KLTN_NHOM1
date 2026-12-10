@@ -134,7 +134,7 @@ function formatDurationVN(totalMinutes) {
     return `${m} phút`;
 }
 
-function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "", lang = "vi", knowledgeContext = "") {
+export function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "", lang = "vi", knowledgeContext = "") {
     const ctx = getVietnamTimeContext(now);
     const calendarLines = ctx.next7Days
         .map((d) => {
@@ -150,11 +150,9 @@ function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "", lang =
         })
         .join("\n");
 
-    const openLine = ctx.isOpen
-        ? `ĐANG MỞ CỬA (còn ${formatDurationVN(ctx.minutesUntilClose)} đến ${ctx.closeTimeStr})`
-        : `ĐÃ ĐÓNG CỬA (mở lại ${ctx.openTimeStr}${ctx.nowMinutesVN >= RESTAURANT_CLOSE_MINUTES ? ` ngày mai ${ctx.tomorrow.dateFormatted}` : ` hôm nay ${ctx.today.dateFormatted}`})`;
-
-    const kbSection = knowledgeContext ? `\n\n${knowledgeContext}\n(ƯU TIÊN TUYỆT ĐỐI thông tin mới nhất trong KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT nếu khác với chính sách mặc định.)` : "";
+    const kbSection = knowledgeContext
+        ? `\n\n${knowledgeContext}\n(CHỈ sử dụng các chính sách/quy định có trong KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT ở trên.)`
+        : `\n\n[KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT]\n(Hiện chưa có tài liệu chính sách nào được kích hoạt.)`;
 
     const liveSection = liveToolContext
         ? `\n\nDỮ LIỆU THỰC TẾ TỪ HỆ THỐNG (BẮT BUỘC CHỈ DÙNG DỮ LIỆU NÀY, KHÔNG TỰ BỊA):\n${liveToolContext}`
@@ -162,16 +160,15 @@ function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "", lang =
 
     const langRule =
         lang === "en"
-            ? "\n\nLANGUAGE REQUIREMENT: The customer selected English (EN). Respond strictly in natural, polite English (2–6 concise lines, no * or ** markdown). Keep currency in VND (e.g., 500,000 VND) and voucher codes unchanged."
+            ? "\n\nLANGUAGE REQUIREMENT: The customer selected English (EN). Respond strictly in natural, polite English (2–6 concise lines, no * or ** markdown). Keep currency in VND (e.g., 100,000 VND) and voucher codes unchanged."
             : "";
 
     return `${SYSTEM_PROMPT}
 
 THỜI GIAN THỰC (UTC+7):
-- Hiện tại: ${ctx.timeFormatted} (${ctx.period}), ${ctx.today.weekday} ${ctx.today.dateFormatted} | Trạng thái: ${openLine}.
+- Hiện tại: ${ctx.timeFormatted} (${ctx.period}), ${ctx.today.weekday} ${ctx.today.dateFormatted}.
 - Lịch 7 ngày:
-${calendarLines}
-- Giờ mở cửa: ${ctx.openTimeStr}–${ctx.closeTimeStr} | Đặt bàn trực tuyến: Ca trưa ${ctx.lunchWindowStr}, Ca tối ${ctx.dinnerWindowStr}.${kbSection}${liveSection}${langRule}`;
+${calendarLines}${kbSection}${liveSection}${langRule}`;
 }
 
 function hasTimeOrScheduleIntent(text) {
@@ -438,15 +435,10 @@ const MODEL_FALLBACK_CHAIN = [
     "gemini-2.0-flash",
 ];
 
-const SYSTEM_PROMPT = `Bạn là trợ lý AI của RestoHub (nhà hàng phục vụ tại chỗ — Dine-in).
-
-CHÍNH SÁCH CỐT LÕI (chỉ nhắc đúng ý khách hỏi):
-1. Đặt bàn trước: Vào mục "Đặt bàn trước", chọn ngày giờ, số khách (tối đa 10 người/lần; trên 10 người bấm "Kết nối với Quản lý"), chọn bàn và cọc qua SePay (VietQR). Không nhận gọi món trước.
-2. Dùng bữa: Chỉ phục vụ tại chỗ (Dine-in), không giao hàng, không mang về, không quét QR tại bàn.
-3. Thanh toán: Tiền mặt tại quầy hoặc SePay (VietQR); áp dụng mã voucher tại bước thanh toán.
-4. Theo dõi món: Mục "Tài khoản → Đơn món & Tiến độ món".
+const SYSTEM_PROMPT = `Bạn là trợ lý AI của nhà hàng RestoHub.
 
 QUY TẮC BẮT BUỘC:
+- CHÍNH SÁCH & QUY ĐỊNH NHÀ HÀNG (giờ mở cửa, phục vụ tại chỗ/giao hàng/mang về, đặt bàn/đặt cọc/hủy bàn, thanh toán, theo dõi món, phòng riêng, ưu đãi đặc biệt...): CHỈ trả lời dựa trên mục KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT. Tuyệt đối không tự suy diễn, không tự bịa và không dùng kiến thức nền ngoài kho tri thức; nếu mục này không có thông tin về chính sách khách hỏi, hãy lịch sự báo hiện chưa có thông tin và gợi ý khách bấm "Chat quản lý" để được hỗ trợ trực tiếp.
 - Chỉ sử dụng dữ liệu trong mục DỮ LIỆU THỰC TẾ TỪ HỆ THỐNG khi nêu tên món, giá, đánh giá, voucher, số bàn trống hay trạng thái đơn/đặt bàn. Không tự bịa món hoặc giá.
 - Hiểu đúng ngữ nghĩa tự nhiên của khách hàng khi hỏi món: "ăn no / chắc bụng / đói bụng" nghĩa là muốn món chính ăn no (cơm, mì, lẩu, sườn nướng...), TUYỆT ĐỐI không hiểu "no" là tên món ăn; tương tự "ăn vui miệng / ăn vặt / nhâm nhi / lai rai" là món nhâm nhi, khai vị nhẹ hoặc tráng miệng (như khoai tây, gỏi cuốn, bánh flan, kem, trái cây); "ăn nhẹ / thanh đạm" là salad, gỏi cuốn, súp; "ấm bụng" là súp, lẩu; "cho trẻ em / không cay" là món dịu vị không cay.
 - Khi có cả thực đơn và voucher cho câu hỏi nhóm/ngân sách, hãy nêu ngắn gọn tổng tạm tính và mã voucher giảm lợi nhất nếu đủ điều kiện đơn tối thiểu.
@@ -750,9 +742,9 @@ export function buildQuotaFallbackReply({
 
 /**
  * Pipeline lai 2 tầng nhẹ (chỉ 1 lượt LLM):
- * Tầng 0 (0ms, 0 quota): Guardrail bảo mật -> Đồng hồ VN UTC+7 -> FAQ chính sách tĩnh
- * Tầng 1 (~20ms, 0 LLM): Intent Router -> Live MongoDB Lookup (Menu/Voucher/Bàn trống/Đơn cá nhân)
- * Tầng 2 (1 lượt LLM): Gemini tổng hợp từ dữ liệu live + Product Cards + Smart Fallback khi 429/503
+ * Tầng 0 (0ms, 0 quota): Guardrail bảo mật
+ * Tầng 1 (~20ms, 0 LLM): Intent Router -> Live MongoDB Lookup (Menu/Voucher/Bàn trống/Đơn cá nhân) + KnowledgeDoc đang bật
+ * Tầng 2 (1 lượt LLM): Gemini tổng hợp từ dữ liệu live + Kho tri thức động + Smart Fallback khi 429/503
  */
 export async function generateAiReplyDetailed(message, history = [], options = {}) {
     const { now = new Date(), user = null, forceLlmFailure = false, lang = "vi" } = options;
@@ -783,53 +775,12 @@ export async function generateAiReplyDetailed(message, history = [], options = {
     }
 
     // Load active KnowledgeDoc from RAM cache (isActive: true, isDeleted: false)
+    // Policies are managed exclusively through active KnowledgeDocs (never revive hardcoded FAQ/opening-hour fallbacks)
     const activeKbDocs = await getActiveKnowledgeDocs().catch(() => []);
     const kbContext = formatKnowledgeContextForPrompt(activeKbDocs, safeLang, text);
     const matchedKbDoc =
         selectRelevantKnowledgeDocs(activeKbDocs, text, 1, { requireKeywordMatch: true })[0] || null;
     const topKbDoc = matchedKbDoc || selectRelevantKnowledgeDocs(activeKbDocs, text, 1)[0] || null;
-    const hasCustomKbDocs = activeKbDocs.length > 0;
-
-    // Tầng 0b: Trả lời chính xác ngày/giờ/mở cửa theo giờ Việt Nam UTC+7 (0ms, 0 token)
-    // Skip hardcoded opening hours answer if Manager manages dynamic KnowledgeDoc policy or user is in EN
-    const directTimeAnswer = safeLang === "vi" && !hasCustomKbDocs ? answerDirectDateTimeQuery(text, now) : null;
-    if (directTimeAnswer) {
-        console.log("[Chat] Served by: VN system clock handler");
-        return {
-            text: removeMarkdownAsterisks(directTimeAnswer),
-            sources: [],
-            meta: {
-                path: "clock",
-                tools: [],
-                blocked: false,
-                fallback: false,
-                llmCalls: 0,
-                dbLatencyMs: 0,
-                llmLatencyMs: 0,
-                usage: { promptTokens: 0, outputTokens: 0, totalTokens: 0 },
-            },
-        };
-    }
-
-    // Tầng 0c: FAQ chính sách tĩnh (chỉ dùng khi chưa có kho tri thức động KnowledgeDoc & ngôn ngữ VI)
-    const faqAnswer = safeLang === "vi" && !hasCustomKbDocs ? checkFAQ(text) : null;
-    if (faqAnswer) {
-        console.log("[Chat] Served by: local FAQ");
-        return {
-            text: removeMarkdownAsterisks(faqAnswer),
-            sources: [],
-            meta: {
-                path: "faq",
-                tools: [],
-                blocked: false,
-                fallback: false,
-                llmCalls: 0,
-                dbLatencyMs: 0,
-                llmLatencyMs: 0,
-                usage: { promptTokens: 0, outputTokens: 0, totalTokens: 0 },
-            },
-        };
-    }
 
     // Tầng 1: Intent Router + Live MongoDB Lookup (0 LLM calls)
     const dbStart = Date.now();
