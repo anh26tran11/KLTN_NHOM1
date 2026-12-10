@@ -1026,13 +1026,26 @@ export async function confirmTableOrderPayment(request, response) {
         }
         emitTableOrderUpdated(claimedOrder);
 
+        const depositSurplus = Math.max(
+            0,
+            (Number(claimedOrder.depositAmount) || 0) -
+                Math.max(0, (Number(claimedOrder.subTotal) || 0) - (Number(claimedOrder.voucherDiscount) || 0))
+        );
+
         try {
             const paymentNotification = await NotificationModel.create({
                 title: `Bàn ${claimedOrder.tableNumber} đã thanh toán!`,
-                message: `Đơn hàng Bàn ${claimedOrder.tableNumber} đã hoàn tất thanh toán (${claimedOrder.total.toLocaleString('vi-VN')}đ) bởi nhân viên ${staffUser.name}.`,
+                message:
+                    depositSurplus > 0
+                        ? `Đơn hàng Bàn ${claimedOrder.tableNumber} đã hoàn tất thanh toán (hoàn cọc thừa ${depositSurplus.toLocaleString('vi-VN')}đ cho khách) bởi nhân viên ${staffUser.name}.`
+                        : `Đơn hàng Bàn ${claimedOrder.tableNumber} đã hoàn tất thanh toán (${claimedOrder.total.toLocaleString('vi-VN')}đ) bởi nhân viên ${staffUser.name}.`,
                 type: 'PAYMENT',
                 targetRole: 'ALL_STAFF',
-                metadata: { tableNumber: claimedOrder.tableNumber, total: claimedOrder.total }
+                metadata: {
+                    tableNumber: claimedOrder.tableNumber,
+                    total: claimedOrder.total,
+                    depositSurplus,
+                }
             });
             emitNotification(paymentNotification);
         } catch (notifErr) {
@@ -1040,10 +1053,14 @@ export async function confirmTableOrderPayment(request, response) {
         }
 
         return response.status(200).json({
-            message: `Xác nhận thanh toán thành công cho Bàn ${claimedOrder.tableNumber}!`,
+            message:
+                depositSurplus > 0
+                    ? `Đã xác nhận hoàn cọc thừa ${depositSurplus.toLocaleString('vi-VN')}đ và đóng Bàn ${claimedOrder.tableNumber}!`
+                    : `Xác nhận thanh toán thành công cho Bàn ${claimedOrder.tableNumber}!`,
             error: false,
             success: true,
-            data: claimedOrder
+            data: claimedOrder,
+            depositSurplus,
         });
     } catch (error) {
         return handleControllerError(response, error, 'Lỗi khi xác nhận thanh toán');

@@ -328,10 +328,25 @@ export async function loadActiveTableOrderForBooking(bookingOrId) {
 export async function completeMatchingBookingForPaidTableOrder(paidOrder, session = null) {
     if (!paidOrder) return null;
 
+    const afterVoucher = Math.max(
+        0,
+        (Number(paidOrder.subTotal) || 0) - (Number(paidOrder.voucherDiscount) || 0)
+    );
+    const depositSurplus = Math.max(0, (Number(paidOrder.depositAmount) || 0) - afterVoucher);
+    const completionSet = {
+        status: "completed",
+        ...(depositSurplus > 0
+            ? {
+                  depositRefundAmount: depositSurplus,
+                  refundId: `COUNTER-CHANGE-${String(paidOrder._id || "").slice(-6).toUpperCase()}`,
+              }
+            : {}),
+    };
+
     if (paidOrder.bookingId) {
         const q = BookingModel.findOneAndUpdate(
             { _id: paidOrder.bookingId, status: "confirmed" },
-            { $set: { status: "completed" } },
+            { $set: completionSet },
             { ...(session ? { session } : {}), new: true }
         ).populate("tableId", "tableNumber capacity location");
         return q;
@@ -369,7 +384,7 @@ export async function completeMatchingBookingForPaidTableOrder(paidOrder, sessio
 
     const completedBooking = await BookingModel.findOneAndUpdate(
         { _id: matched.booking._id, status: "confirmed" },
-        { $set: { status: "completed" } },
+        { $set: completionSet },
         { ...(session ? { session } : {}), new: true }
     ).populate("tableId", "tableNumber capacity location");
 

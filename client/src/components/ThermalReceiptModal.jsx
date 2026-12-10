@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Printer, QrCode, CheckCircle2, Clock, Sparkles } from 'lucide-react';
+import { Printer, QrCode, CheckCircle2, Clock, Sparkles, Banknote } from 'lucide-react';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
 import { numberToCurrencyWords } from '../utils/numberToVietnameseWords';
 import { format } from 'date-fns';
@@ -34,7 +34,9 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
     const subTotal = order?.subTotal || order?.items?.reduce((s, it) => s + (it.subTotalAmt || (it.price * it.quantity) || it.totalAmt || 0), 0) || 0;
     const discount = order?.discountAmt ?? order?.voucherDiscount ?? 0;
     const depositAmt = order?.depositAmount || 0;
-    const taxableAmt = Math.max(0, subTotal - discount - depositAmt);
+    const billAfterDiscount = Math.max(0, subTotal - discount);
+    const depositSurplus = Math.max(0, depositAmt - billAfterDiscount);
+    const taxableAmt = Math.max(0, billAfterDiscount - depositAmt);
     const vatAmt = order?.vatAmt !== undefined ? order.vatAmt : 0;
     const totalWithVAT = order?.totalAmt !== undefined ? order.totalAmt : (taxableAmt + vatAmt);
 
@@ -420,7 +422,22 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
             setIsPaid(true);
             setPaidVia('cash');
             setJustPaidVia('cash');
-            toast.success(t('staffPos.receipt.cashConfirmedToast', { orderId: displayOrderId }));
+            if (depositSurplus > 0) {
+                toast.success(
+                    t('staffPos.receipt.surplusConfirmedToast', {
+                        amount: DisplayPriceInVND(depositSurplus),
+                        orderId: displayOrderId,
+                    })
+                );
+            } else if (totalWithVAT <= 0) {
+                toast.success(
+                    t('staffPos.receipt.zeroConfirmedToast', { orderId: displayOrderId })
+                );
+            } else {
+                toast.success(
+                    t('staffPos.receipt.cashConfirmedToast', { orderId: displayOrderId })
+                );
+            }
             onPaymentSuccessRef.current && onPaymentSuccessRef.current();
         } catch (err) {
             console.error('Error confirming cash payment:', err);
@@ -627,19 +644,33 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
                     <span style="font-size: 16px;">${totalWithVAT.toLocaleString('vi-VN')} đ</span>
                 </div>
                 <div class="words">(${escHtml(amountInWords)})</div>
+                ${depositSurplus > 0 ? `
+                <div class="info-row" style="margin-top: 6px; padding: 5px 6px; border: 1px dashed #0284c7; font-weight: bold; font-size: 12px;">
+                    <span>${escHtml(t('staffPos.receipt.depositSurplusPrintLabel'))}</span>
+                    <span>${depositSurplus.toLocaleString('vi-VN')} đ</span>
+                </div>` : ''}
 
                 <div class="divider-dash"></div>
 
                 <div class="info-row" style="font-size: 11.5px;">
                     <span>${escHtml(t('staffPos.receipt.statusLabel'))}</span>
-                    <strong>${isPaid ? `✓ ${escHtml(isCashPaid ? t('staffPos.receipt.statusPaidCash') : t('staffPos.receipt.statusPaid'))}` : `⏳ ${escHtml(t('staffPos.receipt.statusPendingPrint'))}`}</strong>
+                    <strong>${isPaid ? `✓ ${escHtml(depositSurplus > 0 ? t('staffPos.receipt.statusPaidRefundSurplus') : isCashPaid ? t('staffPos.receipt.statusPaidCash') : t('staffPos.receipt.statusPaid'))}` : `${escHtml(depositSurplus > 0 ? t('staffPos.receipt.statusWaitingRefundSurplus') : t('staffPos.receipt.statusPendingPrint'))}`}</strong>
                 </div>
                 <div class="info-row" style="font-size: 11.5px;">
                     <span>${escHtml(t('staffPos.receipt.methodLabel'))}</span>
-                    <span>${escHtml(isPaid ? (isCashPaid ? t('staffPos.receipt.methodPaidCash') : t('staffPos.receipt.methodPaid')) : t('staffPos.receipt.methodPending'))}</span>
+                    <span>${escHtml(isPaid ? (depositSurplus > 0 ? t('staffPos.receipt.methodPaidRefundSurplus', { surplus: `${depositSurplus.toLocaleString('vi-VN')} đ` }) : isCashPaid ? t('staffPos.receipt.methodPaidCash') : t('staffPos.receipt.methodPaid')) : t('staffPos.receipt.methodPending'))}</span>
                 </div>
 
-                ${!isPaid ? (qrUrl && paymentConfig ? `
+                ${!isPaid ? (totalWithVAT <= 0 ? `
+                <div class="qr-section" style="padding: 6px; border: 1px solid #0284c7; border-radius: 4px;">
+                    <div style="font-size: 11px; font-weight: bold; color: #0369a1;">
+                        ${escHtml(depositSurplus > 0 ? t('staffPos.receipt.printSurplusNotice', { amount: `${depositSurplus.toLocaleString('vi-VN')} đ` }) : t('staffPos.receipt.printZeroNotice'))}
+                    </div>
+                    <div style="font-size: 10px; color: #333; margin-top: 3px;">
+                        ${escHtml(t('staffPos.receipt.orderCodeLabel'))} <strong>${escHtml(memo)}</strong>
+                    </div>
+                </div>
+                ` : qrUrl && paymentConfig ? `
                 <div class="qr-section">
                     <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px;">
                         ${escHtml(t('staffPos.receipt.qrTitlePrint'))}
@@ -662,8 +693,8 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
                 </div>
                 `) : `
                 <div style="margin-top: 10px; padding: 6px; border: 1px solid #22c55e; border-radius: 4px; text-align: center; color: #15803d; font-weight: bold;">
-                    ✓ ${escHtml(isCashPaid ? t('staffPos.receipt.paidBoxTitlePrintCash') : t('staffPos.receipt.paidBoxTitlePrint'))}<br>
-                    <span style="font-size: 10px; font-weight: normal;">${escHtml(isCashPaid ? t('staffPos.receipt.paidBoxSubPrintCash') : t('staffPos.receipt.paidBoxSubPrint'))}</span>
+                    ✓ ${escHtml(depositSurplus > 0 ? t('staffPos.receipt.statusPaidRefundSurplus') : isCashPaid ? t('staffPos.receipt.paidBoxTitlePrintCash') : t('staffPos.receipt.paidBoxTitlePrint'))}<br>
+                    <span style="font-size: 10px; font-weight: normal;">${escHtml(depositSurplus > 0 ? t('staffPos.receipt.paidBoxSubPrintSurplus', { surplus: `${depositSurplus.toLocaleString('vi-VN')} đ` }) : isCashPaid ? t('staffPos.receipt.paidBoxSubPrintCash') : t('staffPos.receipt.paidBoxSubPrint'))}</span>
                 </div>
                 `}
 
@@ -842,81 +873,138 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
                                 <span className="font-extrabold text-xs sm:text-sm text-zinc-950">
                                     {t('staffPos.receipt.totalPreview')}
                                 </span>
-                                <span className="font-black text-sm sm:text-base text-orange-600">
+                                <span className="font-black text-sm sm:text-base text-orange-600 tabular-nums">
                                     {DisplayPriceInVND(totalWithVAT)}
                                 </span>
                             </div>
                             <div className="text-[10px] text-zinc-500 italic text-right">
                                 ({amountInWords})
                             </div>
+                            {depositSurplus > 0 && (
+                                <div className="mt-2 px-2.5 py-2 rounded-lg bg-sky-50 border border-sky-200 flex justify-between items-center text-sky-800">
+                                    <span className="font-bold text-[11px]">
+                                        {t('staffPos.receipt.depositSurplusLabel')}
+                                    </span>
+                                    <span className="font-black text-xs sm:text-sm text-sky-700 tabular-nums">
+                                        {DisplayPriceInVND(depositSurplus)}
+                                    </span>
+                                </div>
+                            )}
                         </div>
 
                         {/* Trạng thái thanh toán - Tự động cập nhật */}
-                        <div className={`mt-3 py-2 px-3 rounded-xl flex items-center justify-between text-xs transition-all ${
+                        <div className={`mt-3 py-2 px-3 rounded-xl flex items-center justify-between gap-2 text-xs transition-all ${
                             isPaid 
                                 ? 'bg-green-100 text-green-800 border border-green-300' 
+                                : depositSurplus > 0
+                                ? 'bg-sky-50 text-sky-900 border border-sky-200'
                                 : 'bg-zinc-100 text-zinc-700 border border-zinc-200'
                         }`}>
-                            <span className="font-semibold">{t('staffPos.receipt.statusOrderLabel')}</span>
-                            <span className={`font-black inline-flex items-center gap-1.5 ${
-                                isPaid ? 'text-green-700' : 'text-amber-700'
+                            <span className="font-semibold shrink-0">{t('staffPos.receipt.statusOrderLabel')}</span>
+                            <span className={`font-bold inline-flex items-center gap-1.5 text-right ${
+                                isPaid ? 'text-green-700' : depositSurplus > 0 ? 'text-sky-700' : 'text-amber-700'
                             }`}>
                                 {isPaid ? (
                                     <>
-                                        <CheckCircle2 size={15} className="text-green-600 animate-pulse" />
-                                        <span>✓ {isCashPaid ? t('staffPos.receipt.statusPaidCash') : t('staffPos.receipt.statusPaid')}</span>
+                                        <CheckCircle2 size={15} className="text-green-600 shrink-0" />
+                                        <span>
+                                            {depositSurplus > 0
+                                                ? t('staffPos.receipt.statusPaidRefundSurplus')
+                                                : isCashPaid
+                                                ? t('staffPos.receipt.statusPaidCash')
+                                                : t('staffPos.receipt.statusPaid')}
+                                        </span>
+                                    </>
+                                ) : depositSurplus > 0 ? (
+                                    <>
+                                        <Banknote size={15} className="text-sky-600 shrink-0" />
+                                        <span>{t('staffPos.receipt.statusWaitingRefundSurplus')}</span>
+                                    </>
+                                ) : totalWithVAT <= 0 ? (
+                                    <>
+                                        <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                                        <span>{t('staffPos.receipt.statusWaitingCloseZero')}</span>
                                     </>
                                 ) : (
                                     <>
-                                        <Clock size={14} className="animate-spin text-amber-600" />
+                                        <Clock size={14} className="text-amber-600 shrink-0" />
                                         <span>{t('staffPos.receipt.statusWaitingQr')}</span>
                                     </>
                                 )}
                             </span>
                         </div>
 
-                        {/* Khối Mã QR SePay (Ẩn hoặc hiện mờ nếu đã thanh toán) */}
+                        {/* Khối thanh toán / hoàn cọc thừa */}
                         {!isPaid ? (
-                            <div className="mt-3 p-3 bg-zinc-50 border border-zinc-200 rounded-xl text-center flex flex-col items-center">
-                                <div className="text-[11px] font-bold text-zinc-800 flex items-center justify-center gap-1.5 mb-1">
-                                    <QrCode className="text-orange-600" /> {t('staffPos.receipt.qrTitlePreview')}
+                            depositSurplus > 0 ? (
+                                <div className="mt-3 p-3.5 bg-sky-50 border border-sky-200 rounded-xl text-center space-y-1.5">
+                                    <div className="text-xs font-extrabold text-sky-800 flex items-center justify-center gap-1.5">
+                                        <Banknote className="w-4 h-4 text-sky-600 shrink-0" />
+                                        <span>{t('staffPos.receipt.surplusBoxTitle')}</span>
+                                    </div>
+                                    <div className="text-lg font-black text-sky-700 tabular-nums">
+                                        {DisplayPriceInVND(depositSurplus)}
+                                    </div>
+                                    <p className="text-[11px] text-sky-800/90 leading-relaxed font-sans">
+                                        {t('staffPos.receipt.surplusBoxDesc', {
+                                            deposit: DisplayPriceInVND(depositAmt),
+                                            bill: DisplayPriceInVND(billAfterDiscount),
+                                            surplus: DisplayPriceInVND(depositSurplus),
+                                        })}
+                                    </p>
                                 </div>
-                                <div className="p-1.5 bg-white border border-zinc-300 rounded-lg shadow-xs my-1">
-                                    <PaymentQrImage
-                                        src={qrUrl}
-                                        alt="VietQR SePay"
-                                        className="w-36 h-36 object-contain"
-                                        containerClassName="min-w-[144px] min-h-[144px]"
-                                        configLoading={paymentConfigLoading}
-                                        configError={paymentConfigError}
-                                        onRetryConfig={reloadPaymentConfig}
-                                        emptyMessage={
-                                            totalWithVAT <= 0
-                                                ? t('staffPos.receipt.zeroAmountNoQr')
-                                                : t('staffPos.receipt.cannotGenerateQr')
-                                        }
-                                    />
+                            ) : totalWithVAT <= 0 ? (
+                                <div className="mt-3 p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-1">
+                                    <div className="text-xs font-extrabold text-emerald-800 flex items-center justify-center gap-1.5">
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                        <span>{t('staffPos.receipt.zeroBoxTitle')}</span>
+                                    </div>
+                                    <p className="text-[11px] text-emerald-800/85 leading-relaxed font-sans">
+                                        {t('staffPos.receipt.zeroBoxDesc')}
+                                    </p>
                                 </div>
-                                <div className="text-[10px] text-zinc-600 space-y-0.5 mt-1 leading-tight">
-                                    {paymentConfig && (
-                                        <>
-                                            <div>{t('staffPos.receipt.accountNoShort')} <strong className="text-zinc-900">{accountNumber}</strong> ({displayBankName})</div>
-                                            <div>{t('staffPos.receipt.accountHolderLabel')} <strong className="text-zinc-900">{accountName}</strong></div>
-                                        </>
-                                    )}
-                                    <div>{t('staffPos.receipt.transferContentPreview')} <strong className="text-orange-600 font-bold">{memo}</strong></div>
-                                    <div className="text-[9.5px] text-zinc-500 mt-1 font-sans">
-                                        ⚡ {t('staffPos.receipt.autoConfirmHint')}
+                            ) : (
+                                <div className="mt-3 p-3 bg-zinc-50 border border-zinc-200 rounded-xl text-center flex flex-col items-center">
+                                    <div className="text-[11px] font-bold text-zinc-800 flex items-center justify-center gap-1.5 mb-1">
+                                        <QrCode className="text-orange-600" /> {t('staffPos.receipt.qrTitlePreview')}
+                                    </div>
+                                    <div className="p-1.5 bg-white border border-zinc-300 rounded-lg shadow-xs my-1">
+                                        <PaymentQrImage
+                                            src={qrUrl}
+                                            alt="VietQR SePay"
+                                            className="w-36 h-36 object-contain"
+                                            containerClassName="min-w-[144px] min-h-[144px]"
+                                            configLoading={paymentConfigLoading}
+                                            configError={paymentConfigError}
+                                            onRetryConfig={reloadPaymentConfig}
+                                            emptyMessage={t('staffPos.receipt.cannotGenerateQr')}
+                                        />
+                                    </div>
+                                    <div className="text-[10px] text-zinc-600 space-y-0.5 mt-1 leading-tight">
+                                        {paymentConfig && (
+                                            <>
+                                                <div>{t('staffPos.receipt.accountNoShort')} <strong className="text-zinc-900">{accountNumber}</strong> ({displayBankName})</div>
+                                                <div>{t('staffPos.receipt.accountHolderLabel')} <strong className="text-zinc-900">{accountName}</strong></div>
+                                            </>
+                                        )}
+                                        <div>{t('staffPos.receipt.transferContentPreview')} <strong className="text-orange-600 font-bold">{memo}</strong></div>
+                                        <div className="text-[9.5px] text-zinc-500 mt-1 font-sans">
+                                            {t('staffPos.receipt.autoConfirmHint')}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
+                            )
                         ) : (
                             <div className="mt-3 p-3.5 bg-green-50 border border-green-200 rounded-xl text-center text-green-800">
                                 <div className="font-black text-xs flex items-center justify-center gap-1.5 text-green-700">
                                     <CheckCircle2 size={16} /> {t('staffPos.receipt.paidBoxTitlePreview')}
                                 </div>
                                 <p className="text-[10px] text-green-700 mt-1">
-                                    {isCashPaid
+                                    {depositSurplus > 0
+                                        ? t('staffPos.receipt.paidBoxSubPreviewSurplus', {
+                                              surplus: DisplayPriceInVND(depositSurplus),
+                                          })
+                                        : isCashPaid
                                         ? t('staffPos.receipt.paidBoxSubPreviewCash')
                                         : t('staffPos.receipt.paidBoxSubPreview')}
                                 </p>
@@ -958,11 +1046,35 @@ export default function ThermalReceiptModal({ open, onClose, order, cashierName,
                                 variant="outline"
                                 onClick={handleConfirmCashPayment}
                                 disabled={confirmingCash}
-                                className="text-xs h-9 border-green-600/50 text-green-700 dark:text-green-400 hover:bg-green-500/10 font-bold flex items-center justify-center gap-1.5 flex-1 sm:flex-initial whitespace-nowrap"
-                                title={t('staffPos.receipt.collectCashTitle')}
+                                className={`text-xs h-9 font-bold flex items-center justify-center gap-1.5 flex-1 sm:flex-initial whitespace-nowrap cursor-pointer ${
+                                    depositSurplus > 0
+                                        ? 'border-sky-600/50 text-sky-700 dark:text-sky-400 hover:bg-sky-500/10'
+                                        : 'border-green-600/50 text-green-700 dark:text-green-400 hover:bg-green-500/10'
+                                }`}
+                                title={
+                                    depositSurplus > 0
+                                        ? t('staffPos.receipt.refundSurplusTitle')
+                                        : totalWithVAT <= 0
+                                        ? t('staffPos.receipt.closeZeroOrderTitle')
+                                        : t('staffPos.receipt.collectCashTitle')
+                                }
                             >
-                                <CheckCircle2 size={15} className="text-green-600" />
-                                {confirmingCash ? t('staffPos.receipt.savingBtn') : t('staffPos.receipt.collectCashBtn')}
+                                {depositSurplus > 0 ? (
+                                    <Banknote size={15} className="text-sky-600 shrink-0" />
+                                ) : (
+                                    <CheckCircle2 size={15} className="text-green-600 shrink-0" />
+                                )}
+                                <span className="tabular-nums">
+                                    {confirmingCash
+                                        ? t('staffPos.receipt.savingBtn')
+                                        : depositSurplus > 0
+                                        ? t('staffPos.receipt.refundSurplusBtn', {
+                                              amount: DisplayPriceInVND(depositSurplus),
+                                          })
+                                        : totalWithVAT <= 0
+                                        ? t('staffPos.receipt.closeZeroOrderBtn')
+                                        : t('staffPos.receipt.collectCashBtn')}
+                                </span>
                             </Button>
                         )}
                         <Button

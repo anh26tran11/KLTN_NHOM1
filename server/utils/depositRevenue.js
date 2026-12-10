@@ -31,6 +31,20 @@ export function isRetainedDepositBooking(booking) {
 }
 
 /**
+ * Net deposit retained by the restaurant for a booking after subtracting any
+ * deposit surplus returned at the counter when the completed meal bill < deposit.
+ */
+export function getNetRetainedDepositAmount(booking) {
+    if (!isRetainedDepositBooking(booking)) return 0;
+    const paidDeposit = Math.max(0, Number(booking?.depositAmount) || 0);
+    const returnedSurplus =
+        booking?.status === "completed"
+            ? Math.max(0, Number(booking?.depositRefundAmount) || 0)
+            : 0;
+    return Math.max(0, paidDeposit - returnedSurplus);
+}
+
+/**
  * Pure calculation combining retained-deposit bookings with deposits already applied on paid orders.
  * Guarantees zero double-counting when a booking's deposit is deducted onto OrderModel rows.
  */
@@ -41,11 +55,11 @@ export function summarizeUnappliedDeposits(bookings = [], appliedDepositByBookin
     const byUserMap = new Map();
 
     for (const booking of bookings) {
-        if (!isRetainedDepositBooking(booking)) continue;
+        const netRetained = getNetRetainedDepositAmount(booking);
+        if (netRetained <= 0) continue;
 
-        const paidDeposit = Math.max(0, Number(booking.depositAmount) || 0);
         const applied = Math.max(0, Number(appliedDepositByBookingId.get(String(booking._id))) || 0);
-        const unapplied = Math.max(0, paidDeposit - applied);
+        const unapplied = Math.max(0, netRetained - applied);
         if (unapplied <= 0) continue;
 
         unappliedDepositTotal += unapplied;
@@ -117,7 +131,7 @@ export async function computeUnappliedDepositSummary({
     }
 
     let query = BookingModel.find(bookingQuery)
-        .select("_id userId depositAmount depositPaid depositRefunded refundStatus bookingDate createdAt");
+        .select("_id userId status depositAmount depositPaid depositRefunded depositRefundAmount refundStatus bookingDate createdAt");
     if (userOnly) {
         query = query.populate("userId", "name email role createdAt");
     }

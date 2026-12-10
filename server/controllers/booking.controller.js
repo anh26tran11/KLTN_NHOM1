@@ -15,7 +15,7 @@ import {
     sanitizePublicTrackingPayload,
     loadActiveTableOrderForBooking,
 } from "../utils/publicTracking.js";
-import { isRetainedDepositBooking } from "../utils/depositRevenue.js";
+import { isRetainedDepositBooking, getNetRetainedDepositAmount } from "../utils/depositRevenue.js";
 import {
     isValidEmail,
     normalizeVNPhone,
@@ -1954,7 +1954,7 @@ export async function getBookingReportData(request, response) {
         }
 
         const bookings = await BookingModel.find(query)
-            .select('status bookingTime bookingDate numberOfGuests depositAmount depositPaid depositRefunded refundStatus')
+            .select('status bookingTime bookingDate numberOfGuests depositAmount depositPaid depositRefunded depositRefundAmount refundStatus')
             .sort({ bookingDate: -1 })
             .lean();
 
@@ -1966,7 +1966,7 @@ export async function getBookingReportData(request, response) {
 
         const paidDepositBookings = bookings.filter((b) => isRetainedDepositBooking(b));
         const totalDepositCollected = paidDepositBookings.reduce(
-            (sum, b) => sum + Math.max(0, Number(b.depositAmount) || 0),
+            (sum, b) => sum + getNetRetainedDepositAmount(b),
             0
         );
         const paidDepositCount = paidDepositBookings.length;
