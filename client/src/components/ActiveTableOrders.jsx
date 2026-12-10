@@ -17,7 +17,6 @@ import {
     Utensils,
     Sparkles,
     Printer,
-    Users,
     Crown,
     PlusCircle,
     LayoutGrid,
@@ -26,6 +25,10 @@ import {
     X,
     QrCode,
     ChevronDown,
+    BellRing,
+    Clock,
+    Flame,
+    CheckCircle2,
 } from 'lucide-react';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
@@ -410,15 +413,18 @@ const ActiveTableOrders = ({
         <div className="space-y-4">
             {/* Banner hiển thị khi được điều hướng từ thông báo món ăn hoàn tất */}
             {targetTable && (
-                <div className="bg-orange-500/10 border-2 border-orange-500/40 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md animate-in fade-in slide-in-from-top-2">
-                    <div className="flex items-center gap-3">
-                        <span className="p-2 px-3 rounded-xl bg-orange-600 text-white font-black text-sm tracking-wide shadow-sm shrink-0">
+                <div className="bg-primary/10 border border-primary/35 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm animate-in fade-in slide-in-from-top-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <span className="px-3 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-sm tracking-wide shadow-xs shrink-0">
                             {t('staffPos.tableLabel', { number: targetTable.toUpperCase() })}
                         </span>
-                        <div>
-                            <p className="text-sm font-bold text-foreground flex items-center gap-2">
-                                <span>🍽️ {t('staffPos.bannerReadyTitle', { table: targetTable.toUpperCase() })}</span>
-                                <Badge className="bg-green-600 hover:bg-green-600 text-white text-[10px] font-bold">
+                        <div className="min-w-0">
+                            <p className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
+                                <span className="inline-flex items-center gap-1.5">
+                                    <Utensils className="w-4 h-4 text-primary shrink-0" />
+                                    {t('staffPos.bannerReadyTitle', { table: targetTable.toUpperCase() })}
+                                </span>
+                                <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] font-semibold">
                                     {t('staffPos.bannerFromNotification')}
                                 </Badge>
                             </p>
@@ -436,9 +442,10 @@ const ActiveTableOrders = ({
                             setFilterTab('ALL');
                             setSearchQuery('');
                         }}
-                        className="text-xs font-bold h-9 px-3.5 rounded-xl border-border hover:bg-muted cursor-pointer shrink-0"
+                        className="text-xs font-semibold h-9 px-3.5 rounded-xl border-border hover:bg-muted cursor-pointer shrink-0 inline-flex items-center gap-1.5"
                     >
-                        ✕ {t('staffPos.viewAllTables')}
+                        <X className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('staffPos.viewAllTables')}</span>
                     </Button>
                 </div>
             )}
@@ -653,7 +660,7 @@ const ActiveTableOrders = ({
                                 ? {
                                       label: t('staffPos.status.paymentRequestedShort'),
                                       className:
-                                          'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 animate-pulse',
+                                          'bg-rose-600 text-white border-rose-600',
                                   }
                                 : readyDishesCount > 0
                                 ? {
@@ -695,9 +702,10 @@ const ActiveTableOrders = ({
                                         >
                                             <span
                                                 className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold shrink-0 tracking-tight ${badgeSizeClass} ${
-                                                    readyDishesCount > 0 ||
                                                     isCustomerRequestedPayment
-                                                        ? 'bg-primary text-primary-foreground shadow-xs'
+                                                        ? 'bg-rose-600 text-white shadow-xs'
+                                                        : readyDishesCount > 0
+                                                        ? 'bg-emerald-600 text-white shadow-xs'
                                                         : 'bg-primary/10 text-primary'
                                                 }`}
                                             >
@@ -736,17 +744,20 @@ const ActiveTableOrders = ({
 
                                     {/* Customer payment request strip */}
                                     {isCustomerRequestedPayment && (
-                                        <div className="mt-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
-                                            <span className="truncate">
-                                                {t('staffPos.paymentRequestStrip')}
-                                                {activeOrder.paymentRequest?.preference === 'cash'
-                                                    ? t('staffPos.paymentPrefCash')
-                                                    : activeOrder.paymentRequest?.preference ===
-                                                      'qr'
-                                                    ? t('staffPos.paymentPrefQr')
-                                                    : ''}
+                                        <div className="mt-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+                                            <span className="flex items-center gap-1.5 min-w-0">
+                                                <BellRing className="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                                                <span className="truncate">
+                                                    {t('staffPos.paymentRequestStrip')}
+                                                    {activeOrder.paymentRequest?.preference === 'cash'
+                                                        ? t('staffPos.paymentPrefCash')
+                                                        : activeOrder.paymentRequest?.preference ===
+                                                          'qr'
+                                                        ? t('staffPos.paymentPrefQr')
+                                                        : ''}
+                                                </span>
                                             </span>
-                                            <span className="shrink-0 font-bold">{t('staffPos.bringBillShort')}</span>
+                                            <span className="shrink-0 whitespace-nowrap font-bold">{t('staffPos.bringBillShort')}</span>
                                         </div>
                                     )}
 
@@ -946,10 +957,10 @@ const ActiveTableOrders = ({
                                                 size="sm"
                                                 disabled={isEndingBusy}
                                                 onClick={() => handlePrintBill(activeOrder)}
-                                                className={`h-9 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs font-bold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs cursor-pointer ${
+                                                className={`h-9 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs font-bold gap-1.5 shadow-xs cursor-pointer ${
                                                     isCustomerRequestedPayment
-                                                        ? 'ring-2 ring-rose-500/60'
-                                                        : ''
+                                                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                                                        : 'bg-primary hover:bg-primary/90 text-primary-foreground'
                                                 }`}
                                             >
                                                 <QrCode className="w-3.5 h-3.5 shrink-0" />
@@ -1097,90 +1108,147 @@ const ActiveTableOrders = ({
                         const desktopLocationDisplay = translateLocation(
                             table.location || (isVip ? 'Phòng VIP' : 'Tầng 1')
                         );
+                        const desktopBadgeCode = getMobileBadgeCode(table.tableNumber);
+                        const desktopBadgeSizeClass =
+                            desktopBadgeCode.length <= 3
+                                ? 'text-xs'
+                                : desktopBadgeCode.length <= 5
+                                ? 'text-[11px]'
+                                : 'text-[10px]';
+                        const desktopOrderTime = hasOrder ? formatOrderTime(activeOrder, language) : '';
 
                         return (
                             <div
                                 key={table._id || table.tableNumber}
                                 id={`table-card-${table.tableNumber?.toUpperCase().trim()}`}
                                 data-table-card={table.tableNumber?.toUpperCase().trim()}
-                                className={`bg-card rounded-2xl shadow-sm overflow-hidden border transition-all flex flex-col justify-between ${
-                                        isTarget
-                                            ? 'ring-4 ring-orange-500 shadow-2xl scale-[1.01]'
-                                            : isMaintenance && !hasOrder
-                                            ? 'border-slate-400/50 dark:border-slate-600/60 opacity-85'
-                                            : isCustomerRequestedPayment
-                                            ? 'ring-2 ring-rose-500 border-rose-500/80 shadow-lg'
-                                            : isVip
-                                            ? 'border-purple-500/40 hover:border-purple-500 hover:shadow-md hover:shadow-purple-500/10'
-                                            : 'border-orange-500/40 hover:border-orange-500 hover:shadow-md hover:shadow-orange-500/10'
+                                className={`bg-card rounded-2xl overflow-hidden border transition-all flex flex-col justify-between ${
+                                    isTarget
+                                        ? 'border-primary ring-2 ring-primary/35 shadow-md'
+                                        : isMaintenance && !hasOrder
+                                        ? 'border-border/70 opacity-80 shadow-xs'
+                                        : isCustomerRequestedPayment
+                                        ? 'border-rose-500/70 dark:border-rose-500/60 ring-1 ring-rose-500/20 shadow-sm'
+                                        : readyDishesCount > 0
+                                        ? 'border-emerald-500/60 dark:border-emerald-500/50 shadow-xs'
+                                        : hasOrder && isVip
+                                        ? 'border-purple-500/40 hover:border-purple-500/70 shadow-xs hover:shadow-sm'
+                                        : hasOrder
+                                        ? 'border-primary/30 hover:border-primary/55 shadow-xs hover:shadow-sm'
+                                        : 'border-border/80 hover:border-border shadow-xs'
                                 }`}
                             >
                                 <div>
-                                    {/* Card Header: Bảo trì màu xám, Bàn VIP màu tím, Bàn thường màu cam */}
-                                    <div
-                                        className={`px-4 py-3 text-white flex justify-between items-center ${
-                                            isMaintenance && !hasOrder
-                                                ? 'bg-gradient-to-r from-slate-600 to-slate-700'
-                                                : isVip
-                                                ? 'bg-gradient-to-r from-purple-600 to-indigo-600'
-                                                : 'bg-gradient-to-r from-orange-500 to-amber-600'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            <h3 className="font-black text-lg tracking-tight flex items-center gap-1.5">
-                                                {isVip && (
-                                                    <Crown
-                                                        size={16}
-                                                        className="text-amber-300 drop-shadow-xs"
-                                                    />
-                                                )}
-                                                {t('staffPos.tableLabel', { number: table.tableNumber })}
-                                            </h3>
-                                            {isTarget && (
-                                                <Badge className="bg-white text-orange-600 font-extrabold text-[10px] animate-pulse shadow-sm">
-                                                    {t('staffPos.status.needServiceBadge')}
-                                                </Badge>
-                                            )}
+                                    {/* Card Header: Đồng bộ giao diện RestoHub (sạch, phân tầng trạng thái rõ ràng) */}
+                                    <div className="px-4 py-3 bg-card border-b border-border/70 flex items-center justify-between gap-2.5">
+                                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                            <span
+                                                className={`w-9 h-9 rounded-xl flex items-center justify-center font-extrabold tracking-tight shrink-0 ${desktopBadgeSizeClass} ${
+                                                    isCustomerRequestedPayment
+                                                        ? 'bg-rose-600 text-white shadow-xs'
+                                                        : readyDishesCount > 0
+                                                        ? 'bg-emerald-600 text-white shadow-xs'
+                                                        : isMaintenance && !hasOrder
+                                                        ? 'bg-muted text-muted-foreground'
+                                                        : hasOrder && isVip
+                                                        ? 'bg-purple-600 text-white shadow-xs'
+                                                        : hasOrder
+                                                        ? 'bg-primary text-primary-foreground shadow-xs'
+                                                        : isVip
+                                                        ? 'bg-purple-500/10 text-purple-700 dark:text-purple-300'
+                                                        : 'bg-muted text-muted-foreground'
+                                                }`}
+                                            >
+                                                {desktopBadgeCode}
+                                            </span>
+
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    {isVip && (
+                                                        <Crown className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                                                    )}
+                                                    <h3 className="font-bold text-[15px] text-foreground tracking-tight truncate leading-tight">
+                                                        {t('staffPos.tableLabel', { number: table.tableNumber })}
+                                                    </h3>
+                                                </div>
+                                                <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5 tabular-nums truncate leading-tight">
+                                                    {hasOrder ? (
+                                                        <>
+                                                            <span>
+                                                                {t('staffPos.itemsCount', {
+                                                                    count: activeOrder.items?.length || 0,
+                                                                })}
+                                                            </span>
+                                                            {desktopOrderTime && (
+                                                                <>
+                                                                    <span aria-hidden="true">·</span>
+                                                                    <span>{desktopOrderTime}</span>
+                                                                </>
+                                                            )}
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <span>
+                                                                {t('staffPos.seatsCount', {
+                                                                    count: table.capacity || 4,
+                                                                })}
+                                                            </span>
+                                                            <span aria-hidden="true">·</span>
+                                                            <span className="truncate">{desktopLocationDisplay}</span>
+                                                        </>
+                                                    )}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="shrink-0 flex items-center">
                                             {isCustomerRequestedPayment ? (
-                                                <Badge className="bg-rose-500 text-white font-extrabold text-[10px] animate-pulse shadow-md border-0">
-                                                    🔔 {t('staffPos.status.paymentRequestedBadge')}
-                                                </Badge>
+                                                <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide bg-rose-600 text-white shadow-xs whitespace-nowrap leading-none">
+                                                    <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                                                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white" />
+                                                    </span>
+                                                    <span>{t('staffPos.status.paymentRequestedBadge')}</span>
+                                                </span>
+                                            ) : isTarget ? (
+                                                <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide bg-primary text-primary-foreground shadow-xs whitespace-nowrap leading-none">
+                                                    {t('staffPos.status.needServiceBadge')}
+                                                </span>
+                                            ) : readyDishesCount > 0 ? (
+                                                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 whitespace-nowrap leading-none">
+                                                    <Sparkles className="w-3 h-3 shrink-0" />
+                                                    <span>
+                                                        {t('staffPos.status.readyDishesPill', {
+                                                            count: readyDishesCount,
+                                                        })}
+                                                    </span>
+                                                </span>
                                             ) : hasOrder ? (
-                                                <Badge
-                                                    variant="secondary"
-                                                    className="text-[11px] font-bold border-0 bg-white/20 text-white"
+                                                <span
+                                                    className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold border whitespace-nowrap leading-none ${
+                                                        isWaitingPayment
+                                                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                                                            : isVip
+                                                            ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30'
+                                                            : 'bg-primary/10 text-primary border-primary/25'
+                                                    }`}
                                                 >
                                                     {isWaitingPayment
                                                         ? t('staffPos.status.waitingPayment')
                                                         : t('staffPos.status.dining')}
-                                                </Badge>
+                                                </span>
                                             ) : isMaintenance ? (
-                                                <Badge
-                                                    variant="secondary"
-                                                    className="text-[11px] font-bold border-0 bg-amber-500/90 text-white shadow-xs inline-flex items-center gap-1"
-                                                >
-                                                    <Wrench size={11} />
-                                                    {t('staffPos.status.underMaintenance')}
-                                                </Badge>
+                                                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-muted text-muted-foreground border border-border whitespace-nowrap leading-none">
+                                                    <Wrench className="w-3 h-3 shrink-0" />
+                                                    <span>{t('staffPos.status.underMaintenance')}</span>
+                                                </span>
                                             ) : (
-                                                <Badge
-                                                    variant="secondary"
-                                                    className="text-[11px] font-bold border-0 bg-emerald-500 text-white shadow-xs"
-                                                >
-                                                    ✓ {t('staffPos.status.availableBadge')}
-                                                </Badge>
+                                                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 whitespace-nowrap leading-none">
+                                                    <Check className="w-3 h-3 shrink-0" />
+                                                    <span>{t('staffPos.status.availableBadge')}</span>
+                                                </span>
                                             )}
                                         </div>
-
-                                        {hasOrder ? (
-                                            <span className="text-xs bg-black/25 backdrop-blur-sm text-white px-2.5 py-0.5 rounded-full font-bold">
-                                                {t('staffPos.itemsCount', { count: activeOrder.items?.length || 0 })}
-                                            </span>
-                                        ) : (
-                                            <span className="text-[11px] bg-black/20 backdrop-blur-sm text-white/90 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
-                                                <Users size={12} /> {t('staffPos.seatsCount', { count: table.capacity || 4 })}
-                                            </span>
-                                        )}
                                     </div>
 
                                     {/* TH1: BÀN ĐANG CÓ ĐƠN (Đang dùng / Đang nấu) */}
@@ -1188,111 +1256,132 @@ const ActiveTableOrders = ({
                                         <>
                                             {/* Banner thông báo nếu khách hàng đã bấm yêu cầu thanh toán */}
                                             {isCustomerRequestedPayment && (
-                                                <div className="bg-rose-500/15 text-rose-700 dark:text-rose-300 px-4 py-2 text-xs font-bold flex items-center justify-between border-b border-rose-500/30 animate-pulse">
-                                                    <span className="flex items-center gap-1.5">
-                                                        🔔 {t('staffPos.paymentRequestStrip')}
-                                                        {activeOrder?.paymentRequest?.preference === 'cash'
-                                                            ? t('staffPos.paymentPrefCash')
-                                                            : activeOrder?.paymentRequest?.preference === 'qr'
-                                                            ? t('staffPos.paymentPrefQrFull')
-                                                            : ''}
+                                                <div className="px-4 py-2.5 bg-rose-500/10 dark:bg-rose-500/15 border-b border-rose-500/20 flex items-center gap-2.5">
+                                                    <span className="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                                                        <BellRing className="w-3.5 h-3.5" />
                                                     </span>
-                                                    <span className="text-[10px] font-bold bg-rose-600 text-white px-2 py-0.5 rounded-full shadow-xs">
-                                                        {t('staffPos.bringBillDesktop')}
-                                                    </span>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="text-xs font-semibold text-rose-700 dark:text-rose-300 leading-snug">
+                                                            {t('staffPos.paymentRequestStrip')}
+                                                            {activeOrder?.paymentRequest?.preference === 'cash'
+                                                                ? t('staffPos.paymentPrefCash')
+                                                                : activeOrder?.paymentRequest?.preference === 'qr'
+                                                                ? t('staffPos.paymentPrefQrFull')
+                                                                : ''}
+                                                        </p>
+                                                        <p className="text-[11px] text-rose-600/80 dark:text-rose-300/80 leading-tight mt-0.5">
+                                                            {t('staffPos.bringBillDesktop')}
+                                                        </p>
+                                                    </div>
                                                 </div>
                                             )}
 
                                             {/* Banner thông báo nếu có món bếp nấu xong */}
                                             {readyDishesCount > 0 && (
-                                                <div className="bg-green-500/15 text-green-700 dark:text-green-300 px-4 py-2 text-xs font-bold flex items-center justify-between border-b border-green-500/25 animate-pulse">
-                                                    <span className="flex items-center gap-1.5">
-                                                        <Sparkles
-                                                            size={14}
-                                                            className="text-green-600 shrink-0"
-                                                        />
+                                                <div className="px-4 py-2 bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2 border-b border-emerald-500/20">
+                                                    <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                                    <span className="leading-snug">
                                                         {t('staffPos.readyDishesBanner', { count: readyDishesCount })}
                                                     </span>
                                                 </div>
                                             )}
 
                                             {/* Danh sách món ăn của bàn */}
-                                            <div className="p-4 max-h-72 overflow-y-auto divide-y divide-border/60">
-                                                <ul className="space-y-3">
+                                            <div className="px-4 py-3 max-h-72 overflow-y-auto">
+                                                <ul className="divide-y divide-border/60">
                                                     {activeOrder.items?.map((item, index) => {
                                                         const itemStatus = item.status || 'pending';
                                                         return (
                                                             <li
                                                                 key={item._id || index}
-                                                                className="pt-2.5 first:pt-0 flex justify-between items-start gap-2"
+                                                                className="py-2.5 first:pt-0 last:pb-0 space-y-1.5"
                                                             >
-                                                                <div className="flex-1 min-w-0">
-                                                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                                                        <span className="font-bold text-sm text-foreground truncate">
-                                                                            {getDishName(item)}
-                                                                        </span>
-                                                                        <span
-                                                                            className={`font-extrabold text-xs px-1 rounded ${
-                                                                                isVip
-                                                                                    ? 'text-purple-600 bg-purple-500/10'
-                                                                                    : 'text-orange-600 bg-orange-500/10'
-                                                                            }`}
-                                                                        >
-                                                                            x{item.quantity}
-                                                                        </span>
-                                                                    </div>
-
-                                                                    {item.notes && (
-                                                                        <div className="text-[11px] text-amber-600 dark:text-amber-400 italic mt-0.5">
-                                                                            {t('staffPos.notePrefix', { note: item.notes })}
-                                                                        </div>
-                                                                    )}
-
-                                                                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                                                        <span
-                                                                            className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-                                                                                itemStatus === 'pending'
-                                                                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                                                                                    : itemStatus === 'cooking'
-                                                                                    ? 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300'
-                                                                                    : itemStatus === 'done'
-                                                                                    ? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300 font-bold ring-1 ring-green-500/40'
-                                                                                    : 'bg-muted text-muted-foreground'
-                                                                            }`}
-                                                                        >
-                                                                            {itemStatus === 'pending' &&
-                                                                                `⏳ ${t('staffPos.dishStatus.pendingFull')}`}
-                                                                            {itemStatus === 'cooking' &&
-                                                                                `🔥 ${t('staffPos.dishStatus.cookingFull')}`}
-                                                                            {itemStatus === 'done' &&
-                                                                                `✅ ${t('staffPos.dishStatus.doneFull')}`}
-                                                                            {itemStatus === 'served' &&
-                                                                                `🍽️ ${t('staffPos.dishStatus.servedFull')}`}
-                                                                        </span>
-
-                                                                        {itemStatus === 'done' && (
-                                                                            <button
-                                                                                type="button"
-                                                                                onClick={() =>
-                                                                                    handleMarkServed(
-                                                                                        activeOrder._id,
-                                                                                        item._id
-                                                                                    )
-                                                                                }
-                                                                                className="text-[11px] text-green-600 hover:text-green-700 font-bold flex items-center gap-1 bg-green-500/10 px-2 py-0.5 rounded-full border border-green-500/30 transition-colors cursor-pointer"
-                                                                                title={t('staffPos.serveDishTitle')}
+                                                                <div className="flex items-start justify-between gap-3">
+                                                                    <div className="min-w-0 flex-1">
+                                                                        <div className="flex items-baseline gap-1.5 min-w-0">
+                                                                            <span className="font-semibold text-[13px] text-foreground leading-snug break-words">
+                                                                                {getDishName(item)}
+                                                                            </span>
+                                                                            <span
+                                                                                className={`inline-flex items-center font-bold text-[11px] px-1.5 py-0.5 rounded-md tabular-nums shrink-0 leading-none ${
+                                                                                    isVip
+                                                                                        ? 'text-purple-700 bg-purple-500/10 dark:text-purple-300'
+                                                                                        : 'text-primary bg-primary/10'
+                                                                                }`}
                                                                             >
-                                                                                <Check size={12} /> {t('staffPos.serveDish')}
-                                                                            </button>
+                                                                                ×{item.quantity}
+                                                                            </span>
+                                                                        </div>
+
+                                                                        {item.notes && (
+                                                                            <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-1 px-2 py-0.5 rounded-md bg-amber-500/10 inline-block max-w-full leading-snug">
+                                                                                {t('staffPos.notePrefix', { note: item.notes })}
+                                                                            </p>
                                                                         )}
                                                                     </div>
+
+                                                                    <span className="text-right text-[13px] font-semibold text-foreground whitespace-nowrap tabular-nums shrink-0 leading-snug">
+                                                                        {(
+                                                                            item.price * item.quantity
+                                                                        ).toLocaleString('vi-VN')}{' '}
+                                                                        đ
+                                                                    </span>
                                                                 </div>
 
-                                                                <div className="text-right text-xs font-bold text-foreground whitespace-nowrap pl-2">
-                                                                    {(
-                                                                        item.price * item.quantity
-                                                                    ).toLocaleString('vi-VN')}{' '}
-                                                                    đ
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span
+                                                                        className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium leading-tight border ${
+                                                                            itemStatus === 'pending'
+                                                                                ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/20'
+                                                                                : itemStatus === 'cooking'
+                                                                                ? 'bg-orange-500/10 text-orange-800 dark:text-orange-300 border-orange-500/20'
+                                                                                : itemStatus === 'done'
+                                                                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold border-emerald-500/30'
+                                                                                : 'bg-muted text-muted-foreground border-border/60'
+                                                                        }`}
+                                                                    >
+                                                                        {itemStatus === 'pending' && (
+                                                                            <>
+                                                                                <Clock className="w-3 h-3 shrink-0" />
+                                                                                <span>{t('staffPos.dishStatus.pendingFull')}</span>
+                                                                            </>
+                                                                        )}
+                                                                        {itemStatus === 'cooking' && (
+                                                                            <>
+                                                                                <Flame className="w-3 h-3 shrink-0" />
+                                                                                <span>{t('staffPos.dishStatus.cookingFull')}</span>
+                                                                            </>
+                                                                        )}
+                                                                        {itemStatus === 'done' && (
+                                                                            <>
+                                                                                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                                                                <span>{t('staffPos.dishStatus.doneFull')}</span>
+                                                                            </>
+                                                                        )}
+                                                                        {itemStatus === 'served' && (
+                                                                            <>
+                                                                                <Utensils className="w-3 h-3 shrink-0" />
+                                                                                <span>{t('staffPos.dishStatus.servedFull')}</span>
+                                                                            </>
+                                                                        )}
+                                                                    </span>
+
+                                                                    {itemStatus === 'done' && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                handleMarkServed(
+                                                                                    activeOrder._id,
+                                                                                    item._id
+                                                                                )
+                                                                            }
+                                                                            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                                                            title={t('staffPos.serveDishTitle')}
+                                                                        >
+                                                                            <Check className="w-3 h-3 shrink-0" />
+                                                                            <span>{t('staffPos.serveDish')}</span>
+                                                                        </button>
+                                                                    )}
                                                                 </div>
                                                             </li>
                                                         );
@@ -1304,23 +1393,27 @@ const ActiveTableOrders = ({
                                         /* TH2: BÀN TRỐNG HOẶC BẢO TRÌ (Chưa có đơn) */
                                         <div className="p-6 text-center flex flex-col items-center justify-center min-h-[160px] text-muted-foreground">
                                             <div
-                                                className={`p-3.5 rounded-2xl mb-2.5 ${
+                                                className={`p-3 rounded-2xl mb-2.5 ${
                                                     isMaintenance
-                                                        ? 'bg-slate-500/15 text-slate-600 dark:text-slate-400'
+                                                        ? 'bg-muted text-muted-foreground'
                                                         : isVip
-                                                        ? 'bg-purple-500/10 text-purple-600'
-                                                        : 'bg-orange-500/10 text-orange-600'
+                                                        ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                                                        : 'bg-primary/10 text-primary'
                                                 }`}
                                             >
-                                                {isMaintenance ? <Wrench size={28} /> : <Utensils size={28} />}
+                                                {isMaintenance ? (
+                                                    <Wrench className="w-6 h-6" />
+                                                ) : (
+                                                    <Utensils className="w-6 h-6" />
+                                                )}
                                             </div>
                                             <p className="text-xs font-semibold text-foreground">
                                                 {isMaintenance
                                                     ? t('staffPos.maintenanceBodyText')
                                                     : t('staffPos.availableReadyText')}
                                             </p>
-                                            <p className="text-[11px] text-muted-foreground mt-0.5">
-                                                {t('staffPos.seatsFull', { count: table.capacity || 4 })} •{' '}
+                                            <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                                                {t('staffPos.seatsFull', { count: table.capacity || 4 })} ·{' '}
                                                 {desktopLocationDisplay}
                                             </p>
                                         </div>
@@ -1331,99 +1424,108 @@ const ActiveTableOrders = ({
                                 <div>
                                     {hasOrder ? (
                                         <>
-                                            <div className="bg-muted/30 px-4 py-2.5 border-t border-border flex justify-between items-center">
-                                                <span className="font-semibold text-xs text-muted-foreground">
+                                            <div className="bg-muted/30 px-4 py-2.5 border-t border-border/70 flex justify-between items-center gap-2">
+                                                <span className="font-medium text-xs text-muted-foreground">
                                                     {t('staffPos.tableTotal')}
                                                 </span>
                                                 <span
-                                                    className={`font-black text-lg ${
-                                                        isVip
+                                                    className={`font-bold text-base sm:text-lg tabular-nums tracking-tight whitespace-nowrap ${
+                                                        isCustomerRequestedPayment
+                                                            ? 'text-rose-600 dark:text-rose-400'
+                                                            : isVip
                                                             ? 'text-purple-600 dark:text-purple-400'
-                                                            : 'text-orange-600 dark:text-orange-400'
+                                                            : 'text-primary'
                                                     }`}
                                                 >
-                                                    {activeOrder.total?.toLocaleString('vi-VN')} đ
+                                                    {(activeOrder.total || 0).toLocaleString('vi-VN')} đ
                                                 </span>
                                             </div>
 
-                                            <div className="p-3 bg-card border-t border-border flex flex-wrap gap-2">
+                                            <div className="p-3 bg-card border-t border-border/70 flex items-center gap-2">
                                                 <Button
+                                                    type="button"
                                                     size="sm"
                                                     variant="outline"
                                                     disabled={isMaintenance}
                                                     onClick={() =>
                                                         handleOpenAddFood(table)
                                                     }
-                                                    className={`flex-1 text-xs h-9 font-semibold ${
+                                                    className={`shrink-0 rounded-xl text-xs h-9 px-3 has-[>svg]:px-3 font-semibold whitespace-nowrap gap-1.5 cursor-pointer ${
                                                         isMaintenance
                                                             ? 'opacity-50 cursor-not-allowed'
                                                             : isVip
-                                                            ? 'hover:border-purple-500 hover:text-purple-600'
-                                                            : 'hover:border-orange-500 hover:text-orange-600'
+                                                            ? 'hover:border-purple-500/60 hover:text-purple-600 hover:bg-purple-500/5'
+                                                            : 'hover:border-primary/60 hover:text-primary hover:bg-primary/5'
                                                     }`}
                                                 >
                                                     <Plus
-                                                        size={14}
-                                                        className={`mr-1 ${
+                                                        className={`w-3.5 h-3.5 shrink-0 ${
                                                             isVip
-                                                                ? 'text-purple-600'
-                                                                : 'text-orange-600'
+                                                                ? 'text-purple-600 dark:text-purple-400'
+                                                                : 'text-primary'
                                                         }`}
-                                                    />{' '}
-                                                    {isMaintenance ? t('staffPos.status.underMaintenance') : t('staffPos.addDish')}
+                                                    />
+                                                    <span>
+                                                        {isMaintenance ? t('staffPos.status.underMaintenance') : t('staffPos.addDish')}
+                                                    </span>
                                                 </Button>
 
                                                 <Button
+                                                    type="button"
                                                     size="sm"
                                                     onClick={() => handlePrintBill(activeOrder)}
                                                     disabled={isEndingBusy}
-                                                    className={`flex-1 text-xs h-9 text-white font-bold shadow-sm flex items-center justify-center gap-1.5 ${
+                                                    className={`flex-1 min-w-0 rounded-xl text-xs h-9 px-3 has-[>svg]:px-3 font-semibold shadow-xs flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
                                                         isCustomerRequestedPayment
-                                                            ? 'bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 ring-2 ring-rose-400 animate-pulse'
+                                                            ? 'bg-rose-600 hover:bg-rose-700 text-white'
                                                             : isVip
-                                                            ? 'bg-purple-600 hover:bg-purple-700 shadow-purple-600/20'
-                                                            : 'bg-orange-600 hover:bg-orange-700 shadow-orange-600/20'
+                                                            ? 'bg-purple-600 hover:bg-purple-700 text-white'
+                                                            : 'bg-primary hover:bg-primary/90 text-primary-foreground'
                                                     }`}
                                                 >
-                                                    <Printer size={14} />
-                                                    {isEndingBusy
-                                                        ? t('staffPos.loadingBill')
-                                                        : isCustomerRequestedPayment
-                                                        ? t('staffPos.printAndCollect')
-                                                        : t('staffPos.printBillTitle')}
+                                                    <Printer className="w-3.5 h-3.5 shrink-0" />
+                                                    <span className="truncate">
+                                                        {isEndingBusy
+                                                            ? t('staffPos.loadingBill')
+                                                            : isCustomerRequestedPayment
+                                                            ? t('staffPos.printAndCollect')
+                                                            : t('staffPos.printBillTitle')}
+                                                    </span>
                                                 </Button>
                                             </div>
                                         </>
                                     ) : isMaintenance ? (
                                         /* Bàn bảo trì: Khóa thao tác đặt món */
-                                        <div className="p-3 bg-muted/40 border-t border-border">
+                                        <div className="p-3 bg-muted/30 border-t border-border/70">
                                             <Button
+                                                type="button"
                                                 size="sm"
                                                 variant="outline"
                                                 disabled
-                                                className="w-full text-xs h-9 font-semibold flex items-center justify-center gap-1.5 text-muted-foreground border-dashed cursor-not-allowed"
+                                                className="w-full rounded-xl text-xs h-9 font-medium flex items-center justify-center gap-1.5 text-muted-foreground border-dashed cursor-not-allowed"
                                             >
-                                                <Wrench size={13} />
-                                                {t('staffPos.maintenanceLockedBtn')}
+                                                <Wrench className="w-3.5 h-3.5 shrink-0" />
+                                                <span className="truncate">{t('staffPos.maintenanceLockedBtn')}</span>
                                             </Button>
                                         </div>
                                     ) : (
                                         /* Bàn trống: Nút Đặt món ngay cho bàn */
-                                        <div className="p-3 bg-card border-t border-border">
+                                        <div className="p-3 bg-card border-t border-border/70">
                                             <Button
+                                                type="button"
                                                 size="sm"
                                                 variant="outline"
                                                 onClick={() =>
                                                     handleOpenAddFood(table)
                                                 }
-                                                className={`w-full text-xs h-9 font-bold flex items-center justify-center gap-1.5 border-dashed transition-all ${
+                                                className={`w-full rounded-xl text-xs h-9 font-semibold flex items-center justify-center gap-1.5 border-dashed transition-colors cursor-pointer ${
                                                     isVip
-                                                        ? 'border-purple-500/50 text-purple-600 hover:bg-purple-500/10'
-                                                        : 'border-orange-500/50 text-orange-600 hover:bg-orange-500/10'
+                                                        ? 'border-purple-500/45 text-purple-700 dark:text-purple-300 hover:bg-purple-500/10'
+                                                        : 'border-primary/40 text-primary hover:bg-primary/10'
                                                 }`}
                                             >
-                                                <PlusCircle size={14} />
-                                                {t('staffPos.orderForTableBtn')}
+                                                <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+                                                <span>{t('staffPos.orderForTableBtn').replace(/^\+\s*/, '')}</span>
                                             </Button>
                                         </div>
                                     )}
