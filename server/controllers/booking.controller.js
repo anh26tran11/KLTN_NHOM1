@@ -1936,7 +1936,7 @@ export async function getPublicBookingTrackingController(request, response) {
             shareEnabled: true,
         })
             .populate("tableId", "tableNumber capacity location")
-            .select("_id shareCode shareEnabled status bookingDate bookingTime numberOfGuests tableId depositAmount depositPaid createdAt updatedAt")
+            .select("_id shareCode shareEnabled status bookingDate bookingTime numberOfGuests tableId depositAmount depositPaid depositRefunded refundStatus createdAt updatedAt")
             .lean();
 
         if (!booking) {

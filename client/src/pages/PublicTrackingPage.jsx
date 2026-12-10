@@ -104,6 +104,70 @@ function getDishStatusBadge(status, t) {
     }
 }
 
+function getDepositStatusMeta(data, t) {
+    const hasDepositAmount = Number(data?.depositAmount || 0) > 0;
+
+    if (data?.status === 'cancelled') {
+        if (data.depositPaid) {
+            if (data.depositRefunded || data.refundStatus === 'refunded') {
+                return {
+                    label: t('tracking.depositRefunded'),
+                    textClass: 'text-sky-600 dark:text-sky-400',
+                    iconClass: 'text-sky-500',
+                };
+            }
+            if (data.refundStatus === 'pending_manual') {
+                return {
+                    label: t('tracking.depositRefundPending'),
+                    textClass: 'text-amber-600 dark:text-amber-400',
+                    iconClass: 'text-amber-500',
+                };
+            }
+            return {
+                label: t('tracking.depositCancelledNonRefundable'),
+                textClass: 'text-rose-600 dark:text-rose-400',
+                iconClass: 'text-rose-500',
+            };
+        }
+
+        if (hasDepositAmount) {
+            return {
+                label: t('tracking.depositCancelledUnpaid'),
+                textClass: 'text-rose-600 dark:text-rose-400',
+                iconClass: 'text-rose-500',
+            };
+        }
+
+        return {
+            label: t('tracking.depositFree'),
+            textClass: 'text-muted-foreground',
+            iconClass: 'text-muted-foreground',
+        };
+    }
+
+    if (data?.depositPaid) {
+        return {
+            label: t('tracking.depositPaid'),
+            textClass: 'text-emerald-600 dark:text-emerald-400',
+            iconClass: 'text-emerald-500',
+        };
+    }
+
+    if (hasDepositAmount) {
+        return {
+            label: t('tracking.depositUnpaid'),
+            textClass: 'text-amber-600 dark:text-amber-400',
+            iconClass: 'text-amber-500',
+        };
+    }
+
+    return {
+        label: t('tracking.depositFree'),
+        textClass: 'text-foreground',
+        iconClass: 'text-muted-foreground',
+    };
+}
+
 export default function PublicTrackingPage() {
     const { code } = useParams();
     const { t, language } = useLanguage();
@@ -264,6 +328,7 @@ export default function PublicTrackingPage() {
 
     const activeOrder = data.activeTableOrder;
     const isCancelled = data.status === 'cancelled';
+    const depositMeta = getDepositStatusMeta(data, t);
     const activeStepIdx = STATUS_ORDER.indexOf(data.status);
     const totalDishes = activeOrder?.items?.length || 0;
     const servedDishes =
@@ -467,25 +532,17 @@ export default function PublicTrackingPage() {
                         </div>
 
                         <div className="rounded-2xl border border-border/70 bg-background/60 p-3.5 flex items-start gap-3">
-                            <CreditCard className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                            <CreditCard
+                                className={`w-5 h-5 shrink-0 mt-0.5 ${depositMeta.iconClass}`}
+                            />
                             <div>
                                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                                     {t('tracking.depositLabel')}
                                 </p>
                                 <p
-                                    className={`text-sm font-bold mt-0.5 ${
-                                        data.depositPaid
-                                            ? 'text-emerald-600 dark:text-emerald-400'
-                                            : Number(data.depositAmount || 0) > 0
-                                              ? 'text-amber-600 dark:text-amber-400'
-                                              : 'text-foreground'
-                                    }`}
+                                    className={`text-sm font-bold mt-0.5 ${depositMeta.textClass}`}
                                 >
-                                    {data.depositPaid
-                                        ? t('tracking.depositPaid')
-                                        : Number(data.depositAmount || 0) > 0
-                                          ? t('tracking.depositUnpaid')
-                                          : t('tracking.depositFree')}
+                                    {depositMeta.label}
                                 </p>
                             </div>
                         </div>

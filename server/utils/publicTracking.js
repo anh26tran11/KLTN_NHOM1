@@ -216,6 +216,8 @@ export function sanitizePublicTrackingPayload(booking, activeTableOrder = null) 
             : null,
         depositAmount: Number(booking.depositAmount || 0),
         depositPaid: Boolean(booking.depositPaid),
+        depositRefunded: Boolean(booking.depositRefunded),
+        refundStatus: booking.refundStatus || "none",
         updatedAt: booking.updatedAt || booking.createdAt || null,
         activeTableOrder: sanitizedOrder,
     };

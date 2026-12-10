@@ -368,6 +368,10 @@ export const translations = {
             depositPaid: 'Đã xác nhận thanh toán cọc',
             depositUnpaid: 'Chờ thanh toán cọc',
             depositFree: 'Không yêu cầu đặt cọc',
+            depositRefunded: 'Đã hoàn tiền cọc',
+            depositRefundPending: 'Đang chờ hoàn tiền cọc',
+            depositCancelledNonRefundable: 'Đã hủy (không hoàn cọc)',
+            depositCancelledUnpaid: 'Đã hủy (chưa thanh toán cọc)',
             lastUpdated: 'Cập nhật gần nhất',
             privacyTitle: 'Thông tin cá nhân được bảo vệ',
             privacyDesc:
@@ -822,6 +826,10 @@ export const translations = {
             depositPaid: 'Deposit paid & confirmed',
             depositUnpaid: 'Awaiting deposit payment',
             depositFree: 'No deposit required',
+            depositRefunded: 'Deposit refunded',
+            depositRefundPending: 'Deposit refund pending',
+            depositCancelledNonRefundable: 'Cancelled (non-refundable)',
+            depositCancelledUnpaid: 'Cancelled (no deposit paid)',
             lastUpdated: 'Last updated',
             privacyTitle: 'Personal Information Protected',
             privacyDesc:
