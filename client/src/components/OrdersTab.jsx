@@ -15,6 +15,9 @@ import {
     PieChart as PieChartIcon,
     Calendar,
     ShoppingBag,
+    ArrowUpDown,
+    ArrowUp,
+    ArrowDown,
 } from 'lucide-react';
 import { DisplayPriceInVND } from '../utils/DisplayPriceInVND';
 import { toast } from 'react-hot-toast';
@@ -69,6 +72,15 @@ const isPaidValidOrder = (order) =>
     order?.status !== 'cancelled' &&
     order?.payment_status !== 'Đã hủy';
 
+const compareDishes = (a, b, key, direction) => {
+    const primaryDiff = direction === 'asc' ? a[key] - b[key] : b[key] - a[key];
+    if (primaryDiff !== 0) return primaryDiff;
+    const secondaryKey = key === 'total' ? 'count' : 'total';
+    return direction === 'asc'
+        ? a[secondaryKey] - b[secondaryKey]
+        : b[secondaryKey] - a[secondaryKey];
+};
+
 const formatCompactVnd = (value, millionSuffix = 'tr') => {
     const num = Number(value) || 0;
     if (num >= 1_000_000) {
@@ -118,8 +130,8 @@ const OrdersTab = () => {
         [t]
     );
 
-    const dishBarChartOptions = React.useMemo(
-        () => ({
+    const buildDishBarChartOptions = React.useCallback(
+        (metric) => ({
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
@@ -133,9 +145,13 @@ const OrdersTab = () => {
                     padding: 10,
                     callbacks: {
                         label: (ctx) =>
-                            t('adminReports.tooltipRevenue', {
-                                value: DisplayPriceInVND(ctx.parsed.y),
-                            }),
+                            metric === 'count'
+                                ? t('adminReports.tooltipQtySold', {
+                                      count: ctx.parsed.y,
+                                  })
+                                : t('adminReports.tooltipRevenue', {
+                                      value: DisplayPriceInVND(ctx.parsed.y),
+                                  }),
                     },
                 },
             },
@@ -160,11 +176,19 @@ const OrdersTab = () => {
                 },
                 y: {
                     beginAtZero: true,
-                    ticks: {
-                        color: '#a8a29e',
-                        font: { size: 10 },
-                        callback: (v) => formatCompactVnd(v, millionSuffix),
-                    },
+                    ticks:
+                        metric === 'count'
+                            ? {
+                                  color: '#a8a29e',
+                                  font: { size: 10 },
+                                  precision: 0,
+                              }
+                            : {
+                                  color: '#a8a29e',
+                                  font: { size: 10 },
+                                  callback: (v) =>
+                                      formatCompactVnd(v, millionSuffix),
+                              },
                     grid: {
                         color: 'rgba(168, 162, 158, 0.12)',
                     },
@@ -172,6 +196,15 @@ const OrdersTab = () => {
             },
         }),
         [t, millionSuffix]
+    );
+
+    const revenueDishBarChartOptions = React.useMemo(
+        () => buildDishBarChartOptions('total'),
+        [buildDishBarChartOptions]
+    );
+    const qtyDishBarChartOptions = React.useMemo(
+        () => buildDishBarChartOptions('count'),
+        [buildDishBarChartOptions]
     );
 
     const dispatch = useDispatch();
@@ -183,6 +216,35 @@ const OrdersTab = () => {
     const canAccessReports = user?.role === 'MANAGER';
     const [dateRange, setDateRange] = useState('30days');
     const [chartType, setChartType] = useState('bar');
+    const [topSort, setTopSort] = useState({ key: 'total', direction: 'desc' });
+    const [lowSort, setLowSort] = useState({ key: 'total', direction: 'asc' });
+
+    const handleTopSort = (key) => {
+        setTopSort((prev) =>
+            prev.key === key
+                ? { key, direction: prev.direction === 'desc' ? 'asc' : 'desc' }
+                : { key, direction: 'desc' }
+        );
+    };
+
+    const handleLowSort = (key) => {
+        setLowSort((prev) =>
+            prev.key === key
+                ? { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' }
+                : { key, direction: 'asc' }
+        );
+    };
+
+    const renderSortIcon = (sortState, key) => {
+        if (sortState.key !== key) {
+            return <ArrowUpDown className="w-3 h-3 opacity-50 shrink-0" />;
+        }
+        return sortState.direction === 'asc' ? (
+            <ArrowUp className="w-3 h-3 shrink-0" />
+        ) : (
+            <ArrowDown className="w-3 h-3 shrink-0" />
+        );
+    };
 
     const [filters, setFilters] = useState(() => {
         const today = new Date();
@@ -496,13 +558,19 @@ const OrdersTab = () => {
             return acc;
         }, {});
 
-        const sortedProducts = Object.values(productSales).sort(
-            (a, b) => b.total - a.total
-        );
-        const topProducts = sortedProducts.slice(0, 5);
-        const lowProducts = [...sortedProducts]
-            .sort((a, b) => a.total - b.total)
-            .slice(0, 5);
+        const allProducts = Object.values(productSales);
+        const topProducts = [...allProducts]
+            .sort((a, b) => compareDishes(a, b, topSort.key, 'desc'))
+            .slice(0, 5)
+            .sort((a, b) =>
+                compareDishes(a, b, topSort.key, topSort.direction)
+            );
+        const lowProducts = [...allProducts]
+            .sort((a, b) => compareDishes(a, b, lowSort.key, 'asc'))
+            .slice(0, 5)
+            .sort((a, b) =>
+                compareDishes(a, b, lowSort.key, lowSort.direction)
+            );
 
         return {
             salesData: {
@@ -560,8 +628,11 @@ const OrdersTab = () => {
                 labels: topProducts.map((item) => item.name),
                 datasets: [
                     {
-                        label: t('adminReports.datasetRevenue'),
-                        data: topProducts.map((item) => item.total),
+                        label:
+                            topSort.key === 'count'
+                                ? t('adminReports.colQtySold')
+                                : t('adminReports.datasetRevenue'),
+                        data: topProducts.map((item) => item[topSort.key]),
                         backgroundColor: 'rgba(174, 77, 31, 0.85)',
                         borderColor: '#ae4d1f',
                         borderWidth: 1,
@@ -573,8 +644,11 @@ const OrdersTab = () => {
                 labels: lowProducts.map((item) => item.name),
                 datasets: [
                     {
-                        label: t('adminReports.datasetRevenue'),
-                        data: lowProducts.map((item) => item.total),
+                        label:
+                            lowSort.key === 'count'
+                                ? t('adminReports.colQtySold')
+                                : t('adminReports.datasetRevenue'),
+                        data: lowProducts.map((item) => item[lowSort.key]),
                         backgroundColor: 'rgba(190, 18, 60, 0.85)',
                         borderColor: '#be123c',
                         borderWidth: 1,
@@ -585,7 +659,7 @@ const OrdersTab = () => {
             topProductsList: topProducts,
             lowProductsList: lowProducts,
         };
-    }, [filteredOrders, formatPaymentStatus, localize, t]);
+    }, [filteredOrders, formatPaymentStatus, localize, t, topSort, lowSort]);
 
     const mainChartOptions = {
         responsive: true,
@@ -1002,7 +1076,11 @@ const OrdersTab = () => {
                         <div className="h-44 sm:h-52">
                             <Bar
                                 data={chartData.productsData}
-                                options={dishBarChartOptions}
+                                options={
+                                    topSort.key === 'count'
+                                        ? qtyDishBarChartOptions
+                                        : revenueDishBarChartOptions
+                                }
                             />
                         </div>
 
@@ -1013,11 +1091,59 @@ const OrdersTab = () => {
                                         <th className="py-2 pr-2 sm:px-3 font-semibold">
                                             {t('adminReports.colDish')}
                                         </th>
-                                        <th className="py-2 px-2 sm:px-3 text-center font-semibold whitespace-nowrap">
-                                            {t('adminReports.colQtySold')}
+                                        <th
+                                            aria-sort={
+                                                topSort.key === 'count'
+                                                    ? topSort.direction === 'asc'
+                                                        ? 'ascending'
+                                                        : 'descending'
+                                                    : 'none'
+                                            }
+                                            className="py-2 px-2 sm:px-3 text-center font-semibold whitespace-nowrap"
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleTopSort('count')
+                                                }
+                                                className={`inline-flex items-center justify-center gap-1 uppercase transition-colors cursor-pointer select-none hover:text-foreground ${
+                                                    topSort.key === 'count'
+                                                        ? 'text-primary'
+                                                        : ''
+                                                }`}
+                                            >
+                                                <span>
+                                                    {t('adminReports.colQtySold')}
+                                                </span>
+                                                {renderSortIcon(topSort, 'count')}
+                                            </button>
                                         </th>
-                                        <th className="py-2 pl-2 sm:px-3 text-right font-semibold whitespace-nowrap">
-                                            {t('adminReports.colRevenue')}
+                                        <th
+                                            aria-sort={
+                                                topSort.key === 'total'
+                                                    ? topSort.direction === 'asc'
+                                                        ? 'ascending'
+                                                        : 'descending'
+                                                    : 'none'
+                                            }
+                                            className="py-2 pl-2 sm:px-3 text-right font-semibold whitespace-nowrap"
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleTopSort('total')
+                                                }
+                                                className={`inline-flex items-center justify-end gap-1 ml-auto uppercase transition-colors cursor-pointer select-none hover:text-foreground ${
+                                                    topSort.key === 'total'
+                                                        ? 'text-primary'
+                                                        : ''
+                                                }`}
+                                            >
+                                                <span>
+                                                    {t('adminReports.colRevenue')}
+                                                </span>
+                                                {renderSortIcon(topSort, 'total')}
+                                            </button>
                                         </th>
                                     </tr>
                                 </thead>
@@ -1061,7 +1187,11 @@ const OrdersTab = () => {
                         <div className="h-44 sm:h-52">
                             <Bar
                                 data={chartData.lowProductsData}
-                                options={dishBarChartOptions}
+                                options={
+                                    lowSort.key === 'count'
+                                        ? qtyDishBarChartOptions
+                                        : revenueDishBarChartOptions
+                                }
                             />
                         </div>
 
@@ -1072,11 +1202,59 @@ const OrdersTab = () => {
                                         <th className="py-2 pr-2 sm:px-3 font-semibold">
                                             {t('adminReports.colDish')}
                                         </th>
-                                        <th className="py-2 px-2 sm:px-3 text-center font-semibold whitespace-nowrap">
-                                            {t('adminReports.colQtySold')}
+                                        <th
+                                            aria-sort={
+                                                lowSort.key === 'count'
+                                                    ? lowSort.direction === 'asc'
+                                                        ? 'ascending'
+                                                        : 'descending'
+                                                    : 'none'
+                                            }
+                                            className="py-2 px-2 sm:px-3 text-center font-semibold whitespace-nowrap"
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleLowSort('count')
+                                                }
+                                                className={`inline-flex items-center justify-center gap-1 uppercase transition-colors cursor-pointer select-none hover:text-foreground ${
+                                                    lowSort.key === 'count'
+                                                        ? 'text-rose-600 dark:text-rose-400'
+                                                        : ''
+                                                }`}
+                                            >
+                                                <span>
+                                                    {t('adminReports.colQtySold')}
+                                                </span>
+                                                {renderSortIcon(lowSort, 'count')}
+                                            </button>
                                         </th>
-                                        <th className="py-2 pl-2 sm:px-3 text-right font-semibold whitespace-nowrap">
-                                            {t('adminReports.colRevenue')}
+                                        <th
+                                            aria-sort={
+                                                lowSort.key === 'total'
+                                                    ? lowSort.direction === 'asc'
+                                                        ? 'ascending'
+                                                        : 'descending'
+                                                    : 'none'
+                                            }
+                                            className="py-2 pl-2 sm:px-3 text-right font-semibold whitespace-nowrap"
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleLowSort('total')
+                                                }
+                                                className={`inline-flex items-center justify-end gap-1 ml-auto uppercase transition-colors cursor-pointer select-none hover:text-foreground ${
+                                                    lowSort.key === 'total'
+                                                        ? 'text-rose-600 dark:text-rose-400'
+                                                        : ''
+                                                }`}
+                                            >
+                                                <span>
+                                                    {t('adminReports.colRevenue')}
+                                                </span>
+                                                {renderSortIcon(lowSort, 'total')}
+                                            </button>
                                         </th>
                                     </tr>
                                 </thead>
