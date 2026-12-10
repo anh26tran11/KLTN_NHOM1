@@ -125,6 +125,18 @@ const SummaryApi = {
         url: '/api/sub-category/delete-sub-category',
         method: 'delete'
     },
+    get_deleted_sub_categories: {
+        url: '/api/sub-category/get-deleted-sub-categories',
+        method: 'get'
+    },
+    restore_sub_category: {
+        url: '/api/sub-category/restore-sub-category',
+        method: 'put'
+    },
+    hard_delete_sub_category: {
+        url: '/api/sub-category/hard-delete-sub-category',
+        method: 'delete'
+    },
 
     // Product
     add_product: {
@@ -153,6 +165,18 @@ const SummaryApi = {
     },
     delete_product: {
         url: '/api/product/delete-product',
+        method: 'delete'
+    },
+    get_deleted_products: {
+        url: '/api/product/get-deleted-products',
+        method: 'get'
+    },
+    restore_product: {
+        url: '/api/product/restore-product',
+        method: 'put'
+    },
+    hard_delete_product: {
+        url: '/api/product/hard-delete-product',
         method: 'delete'
     },
     search_product: {

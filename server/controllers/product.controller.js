@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import ProductModel from "../models/product.model.js";
 import CategoryModel from "../models/category.model.js";
 import SubCategoryModel from "../models/subCategory.model.js";
+import CartProductModel from "../models/cartProduct.model.js";
 import { registerProductCacheInvalidator } from "../utils/productStockUpdater.js";
 import {
     isValidHttpUrl,
@@ -1207,6 +1208,142 @@ export const deleteProductDetails = async (request, response) => {
         });
     } catch (error) {
         return handleControllerError(response, error, "Lỗi khi xóa sản phẩm");
+    }
+};
+
+// Get deleted products
+export const getDeletedProductsController = async (req, res) => {
+    try {
+        const data = await ProductModel.find({ isDeleted: true })
+            .sort({ deletedAt: -1 })
+            .populate(POPULATE_CATEGORY)
+            .populate(POPULATE_SUBCATEGORY)
+            .lean();
+
+        return res.json({
+            message: 'Sản phẩm đã xóa',
+            data,
+            error: false,
+            success: true
+        });
+    } catch (error) {
+        return handleControllerError(res, error, "Lỗi khi lấy sản phẩm đã xóa");
+    }
+};
+
+// Restore deleted product
+export const restoreProductController = async (req, res) => {
+    try {
+        const { _id } = req.body || {};
+
+        if (!isValidObjectIdStr(_id)) {
+            return res.status(400).json({
+                message: 'ID sản phẩm không hợp lệ',
+                error: true,
+                success: false
+            });
+        }
+
+        const product = await ProductModel.findById(_id);
+        if (!product) {
+            return res.status(404).json({
+                message: 'Không tìm thấy sản phẩm',
+                error: true,
+                success: false
+            });
+        }
+
+        if (!product.isDeleted) {
+            return res.status(400).json({
+                message: 'Sản phẩm chưa bị xóa',
+                error: true,
+                success: false
+            });
+        }
+
+        const duplicateActive = await ProductModel.findOne({
+            _id: { $ne: _id },
+            name: { $regex: new RegExp(`^${escapeRegex(product.name.trim())}$`, 'i') },
+            isDeleted: { $ne: true }
+        });
+        if (duplicateActive) {
+            return res.status(409).json({
+                message: `Sản phẩm "${product.name}" đang tồn tại và hoạt động, không thể khôi phục trùng tên`,
+                error: true,
+                success: false
+            });
+        }
+
+        product.isDeleted = false;
+        product.deletedAt = null;
+        await product.save();
+        clearProductCache();
+
+        const populated = await ProductModel.findById(product._id)
+            .populate(POPULATE_CATEGORY)
+            .populate(POPULATE_SUBCATEGORY);
+
+        return res.json({
+            message: 'Khôi phục sản phẩm thành công',
+            data: populated || product,
+            error: false,
+            success: true
+        });
+    } catch (error) {
+        return handleControllerError(res, error, "Lỗi khi khôi phục sản phẩm");
+    }
+};
+
+// Hard delete product (permanently delete)
+export const hardDeleteProductController = async (req, res) => {
+    try {
+        const { _id } = req.body || {};
+
+        if (!isValidObjectIdStr(_id)) {
+            return res.status(400).json({
+                message: 'ID sản phẩm không hợp lệ',
+                error: true,
+                success: false
+            });
+        }
+
+        const product = await ProductModel.findById(_id);
+        if (!product) {
+            return res.status(404).json({
+                message: 'Không tìm thấy sản phẩm',
+                error: true,
+                success: false
+            });
+        }
+
+        if (product.isDeleted !== true) {
+            return res.status(400).json({
+                message: 'Vui lòng xóa mềm sản phẩm trước khi xóa vĩnh viễn',
+                error: true,
+                success: false
+            });
+        }
+
+        const deleted = await ProductModel.findOneAndDelete({ _id, isDeleted: true });
+        if (!deleted) {
+            return res.status(404).json({
+                message: 'Không tìm thấy sản phẩm',
+                error: true,
+                success: false
+            });
+        }
+
+        await CartProductModel.deleteMany({ productId: _id });
+        clearProductCache();
+
+        return res.json({
+            message: 'Xóa vĩnh viễn sản phẩm thành công',
+            data: deleted,
+            error: false,
+            success: true
+        });
+    } catch (error) {
+        return handleControllerError(res, error, "Lỗi khi xóa vĩnh viễn sản phẩm");
     }
 };
 

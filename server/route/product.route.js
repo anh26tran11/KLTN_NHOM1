@@ -4,6 +4,9 @@ import requireRole from '../middleware/roleAuth.js';
 import {
     addProductController,
     deleteProductDetails,
+    getDeletedProductsController,
+    restoreProductController,
+    hardDeleteProductController,
     getProductByCategory,
     getProductByCategoryAndSubCategory,
     getProductController,
@@ -25,8 +28,11 @@ productRouter.post('/get-product-details', getProductDetails)
 //update product
 productRouter.put('/update-product-details', auth, requireRole('MANAGER'), updateProductDetails)
 
-//delete product
+//delete product (soft delete, restore, hard delete)
 productRouter.delete('/delete-product', auth, requireRole('MANAGER'), deleteProductDetails)
+productRouter.get('/get-deleted-products', auth, requireRole('MANAGER'), getDeletedProductsController)
+productRouter.put('/restore-product', auth, requireRole('MANAGER'), restoreProductController)
+productRouter.delete('/hard-delete-product', auth, requireRole('MANAGER'), hardDeleteProductController)
 
 //search product
 productRouter.post('/search-product', searchProduct)

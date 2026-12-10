@@ -11,13 +11,15 @@ import ViewImage from './ViewImage';
 import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
-import { Edit3, Trash2 } from 'lucide-react';
+import { Edit3, Trash2, RotateCcw } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
-const ProductManagementCart = ({ data, fetchProduct }) => {
+const ProductManagementCart = ({ data, fetchProduct, isDeleted = false }) => {
     const { t, localize } = useLanguage();
     const [openEdit, setOpenEdit] = useState(false);
     const [openConfirmBoxDelete, setOpenConfirmBoxDelete] = useState(false);
+    const [openConfirmBoxHardDelete, setOpenConfirmBoxHardDelete] =
+        useState(false);
     const [imageURL, setImageURL] = useState('');
 
     const handleDeleteProduct = async () => {
@@ -37,6 +39,51 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                     fetchProduct();
                 }
                 setOpenConfirmBoxDelete(false);
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    };
+
+    const handleRestoreProduct = async () => {
+        try {
+            const response = await Axios({
+                ...SummaryApi.restore_product,
+                data: {
+                    _id: data._id,
+                },
+            });
+
+            const { data: responseData } = response;
+
+            if (responseData.success) {
+                successAlert(responseData.message);
+                if (fetchProduct) {
+                    fetchProduct();
+                }
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    };
+
+    const handleHardDeleteProduct = async () => {
+        try {
+            const response = await Axios({
+                ...SummaryApi.hard_delete_product,
+                data: {
+                    _id: data._id,
+                },
+            });
+
+            const { data: responseData } = response;
+
+            if (responseData.success) {
+                successAlert(responseData.message);
+                if (fetchProduct) {
+                    fetchProduct();
+                }
+                setOpenConfirmBoxHardDelete(false);
             }
         } catch (error) {
             AxiosToastError(error);
@@ -167,29 +214,62 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 w-full gap-1.5 sm:gap-2 pt-2 sm:pt-1 border-t border-border/60 sm:border-t-0">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                                setOpenEdit(true);
-                            }}
-                            className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
-                        >
-                            <Edit3 className="hidden sm:block h-3.5 w-3.5 shrink-0" />
-                            <span>{t('adminCatalog.common.edit')}</span>
-                        </Button>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                                setOpenConfirmBoxDelete(true);
-                            }}
-                            className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                        >
-                            <Trash2 className="hidden sm:block h-3.5 w-3.5 shrink-0" />
-                            <span>{t('adminCatalog.common.delete')}</span>
-                        </Button>
+                    <div
+                        className={`grid w-full gap-1.5 sm:gap-2 pt-2 sm:pt-1 border-t border-border/60 sm:border-t-0 ${
+                            isDeleted ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2'
+                        }`}
+                    >
+                        {!isDeleted ? (
+                            <>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                        setOpenEdit(true);
+                                    }}
+                                    className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium border-border/80 hover:bg-muted cursor-pointer"
+                                >
+                                    <Edit3 className="hidden sm:block h-3.5 w-3.5 shrink-0" />
+                                    <span>{t('adminCatalog.common.edit')}</span>
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                        setOpenConfirmBoxDelete(true);
+                                    }}
+                                    className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                >
+                                    <Trash2 className="hidden sm:block h-3.5 w-3.5 shrink-0" />
+                                    <span>{t('adminCatalog.common.delete')}</span>
+                                </Button>
+                            </>
+                        ) : (
+                            <>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleRestoreProduct}
+                                    className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+                                    title={t('adminCatalog.common.restore')}
+                                >
+                                    <RotateCcw className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                    <span>{t('adminCatalog.common.restore')}</span>
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => {
+                                        setOpenConfirmBoxHardDelete(true);
+                                    }}
+                                    className="w-full h-8 sm:h-9 px-2 has-[>svg]:px-2 sm:px-2.5 sm:has-[>svg]:px-2.5 gap-1 sm:gap-1.5 rounded-xl text-xs font-medium shadow-xs cursor-pointer"
+                                    title={t('adminCatalog.common.hardDeleteTitle')}
+                                >
+                                    <Trash2 className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+                                    <span>{t('adminCatalog.common.hardDelete')}</span>
+                                </Button>
+                            </>
+                        )}
                     </div>
                 </div>
             </CardContent>
@@ -209,8 +289,20 @@ const ProductManagementCart = ({ data, fetchProduct }) => {
                     confirm={handleDeleteProduct}
                     title={t('adminCatalog.product.deleteConfirmTitle')}
                     message={t('adminCatalog.product.deleteConfirmMessage')}
-                    cancelText={t('adminCatalog.common.cancel')}
-                    confirmText={t('adminCatalog.common.delete')}
+                    cancelText={t('adminCatalog.common.cancelAction')}
+                    confirmText={t('adminCatalog.product.softDeleteConfirm')}
+                />
+            )}
+
+            {openConfirmBoxHardDelete && (
+                <ConfirmBox
+                    close={() => setOpenConfirmBoxHardDelete(false)}
+                    cancel={() => setOpenConfirmBoxHardDelete(false)}
+                    confirm={handleHardDeleteProduct}
+                    title={t('adminCatalog.product.hardDeleteTitle')}
+                    message={t('adminCatalog.product.hardDeleteMessage')}
+                    cancelText={t('adminCatalog.common.cancelAction')}
+                    confirmText={t('adminCatalog.product.hardDeleteConfirm')}
                 />
             )}
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import SummaryApi from '../common/SummaryApi';
 import Axios from '../utils/Axios';
 import AxiosToastError from '../utils/AxiosToastError';
@@ -7,6 +7,7 @@ import NoData from '../components/NoData';
 import { debounce } from 'lodash';
 import UploadProductModel from '../components/UploadProductModel';
 import { Card } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -17,6 +18,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import ProductManagementCart from '../components/ProductManagementCart';
+import { pricewithDiscount } from '../utils/PriceWithDiscount';
 import {
     UtensilsCrossed,
     Plus,
@@ -27,12 +29,16 @@ import {
     ChevronLeft,
     ChevronRight,
     X,
+    ArchiveRestore,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
 const ProductManagementPage = () => {
     const { t, localize } = useLanguage();
     const [productData, setProductData] = useState([]);
+    const [deletedProducts, setDeletedProducts] = useState([]);
+    const [activeTotalCount, setActiveTotalCount] = useState(0);
+    const [activeTab, setActiveTab] = useState('active');
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(false);
     const [totalPageCount, setTotalPageCount] = useState(1);
@@ -113,6 +119,17 @@ const ProductManagementPage = () => {
                 if (response.data.success) {
                     setTotalPageCount(response.data.totalNoPage || 1);
                     setProductData(response.data.data || []);
+                    const isUnfiltered =
+                        !searchTerm.trim() &&
+                        filterValues.category === 'all' &&
+                        !filterValues.minPrice &&
+                        !filterValues.maxPrice;
+                    if (isUnfiltered) {
+                        setActiveTotalCount(
+                            response.data.totalCount ??
+                                (response.data.data || []).length
+                        );
+                    }
                 }
             } catch (error) {
                 if (currentRequestId !== requestIdRef.current) return;
@@ -125,6 +142,47 @@ const ProductManagementPage = () => {
         },
         [search, filters, page]
     );
+
+    const fetchDeletedProducts = useCallback(async () => {
+        const accessToken = localStorage.getItem('accesstoken');
+        if (!accessToken) return;
+
+        try {
+            const response = await Axios({
+                ...SummaryApi.get_deleted_products,
+            });
+            if (response.data.success) {
+                setDeletedProducts(response.data.data || []);
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    }, []);
+
+    const refreshAllProducts = useCallback(async () => {
+        const isFiltered =
+            Boolean(search.trim()) ||
+            filters.category !== 'all' ||
+            Boolean(filters.minPrice) ||
+            Boolean(filters.maxPrice);
+
+        await Promise.all([
+            fetchProduct(search, filters, page),
+            fetchDeletedProducts(),
+            isFiltered
+                ? Axios({
+                      ...SummaryApi.get_product,
+                      data: { page: 1, limit: 1 },
+                  })
+                      .then((res) => {
+                          if (res.data?.success) {
+                              setActiveTotalCount(res.data.totalCount ?? 0);
+                          }
+                      })
+                      .catch(() => {})
+                : Promise.resolve(),
+        ]);
+    }, [fetchProduct, fetchDeletedProducts, search, filters, page]);
 
     const fetchProductRef = useRef(fetchProduct);
     fetchProductRef.current = fetchProduct;
@@ -198,8 +256,52 @@ const ProductManagementPage = () => {
     useEffect(() => {
         fetchCategories();
         fetchProduct();
+        fetchDeletedProducts();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const filteredDeletedProducts = useMemo(() => {
+        let list = [...deletedProducts];
+        const term = search.trim().toLowerCase();
+        if (term) {
+            list = list.filter((p) => {
+                const baseName = (p.name || '').toLowerCase();
+                const locName = localize(p, 'name').toLowerCase();
+                return baseName.includes(term) || locName.includes(term);
+            });
+        }
+        if (filters.category !== 'all') {
+            list = list.filter((p) =>
+                (p.category || [])
+                    .filter(Boolean)
+                    .some(
+                        (c) => String(c._id || c) === String(filters.category)
+                    )
+            );
+        }
+        const getEffectivePrice = (p) =>
+            Number(p.discount) > 0
+                ? pricewithDiscount(p.price, p.discount)
+                : Number(p.price) || 0;
+        if (filters.minPrice) {
+            const min = Number(filters.minPrice);
+            list = list.filter((p) => getEffectivePrice(p) >= min);
+        }
+        if (filters.maxPrice) {
+            const max = Number(filters.maxPrice);
+            list = list.filter((p) => getEffectivePrice(p) <= max);
+        }
+        if (filters.sortBy === 'price_asc') {
+            list.sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b));
+        } else if (filters.sortBy === 'price_desc') {
+            list.sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
+        } else if (filters.sortBy === 'name_asc') {
+            list.sort((a, b) =>
+                localize(a, 'name').localeCompare(localize(b, 'name'))
+            );
+        }
+        return list;
+    }, [deletedProducts, search, filters, localize]);
 
     const hasActiveFilters =
         Boolean(search.trim()) ||
@@ -229,7 +331,7 @@ const ProductManagementPage = () => {
                 <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:items-center sm:w-auto shrink-0">
                     <Button
                         variant="outline"
-                        onClick={() => fetchProduct(search, filters, page)}
+                        onClick={refreshAllProducts}
                         disabled={loading}
                         className="w-full sm:w-auto h-10 px-3 has-[>svg]:px-2.5 sm:px-3.5 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium border-border/80 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
                     >
@@ -250,9 +352,35 @@ const ProductManagementPage = () => {
                 </div>
             </Card>
 
-            {/* Unified Filter & Search Bar */}
-            <div className="p-3.5 sm:p-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs space-y-2.5 sm:space-y-3">
-                <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 sm:gap-3">
+            {/* Tabs + Unified Filter & Search Bar */}
+            <Tabs
+                value={activeTab}
+                onValueChange={setActiveTab}
+                className="w-full space-y-3 sm:space-y-4"
+            >
+                <div className="p-3.5 sm:p-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs space-y-2.5 sm:space-y-3">
+                    <TabsList className="w-full sm:w-fit grid grid-cols-2 sm:inline-flex bg-primary/10 sm:bg-muted dark:bg-muted border border-primary/15 sm:border-border/60 dark:border-border/60 rounded-xl p-1">
+                        <TabsTrigger
+                            value="active"
+                            className="w-full sm:w-auto px-2 sm:px-4 text-xs sm:text-sm"
+                        >
+                            <UtensilsCrossed className="hidden sm:block w-4 h-4" />
+                            {t('adminCatalog.product.tabActive', {
+                                count: activeTotalCount,
+                            })}
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="deleted"
+                            className="w-full sm:w-auto px-2 sm:px-4 text-xs sm:text-sm"
+                        >
+                            <ArchiveRestore className="hidden sm:block w-4 h-4" />
+                            {t('adminCatalog.product.tabDeleted', {
+                                count: deletedProducts.length,
+                            })}
+                        </TabsTrigger>
+                    </TabsList>
+
+                    <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 sm:gap-3">
                     <div className="relative flex-1 min-w-0">
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                         <Input
@@ -402,8 +530,30 @@ const ProductManagementPage = () => {
                     </div>
                 )}
             </div>
+            </Tabs>
 
-            {loading ? (
+            {activeTab === 'deleted' ? (
+                !filteredDeletedProducts[0] ? (
+                    <NoData
+                        message={
+                            hasActiveFilters
+                                ? t('adminCatalog.product.emptySearchDeleted')
+                                : t('adminCatalog.product.emptyDeleted')
+                        }
+                    />
+                ) : (
+                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4">
+                        {filteredDeletedProducts.map((product, index) => (
+                            <ProductManagementCart
+                                key={product._id || index}
+                                data={product}
+                                fetchProduct={refreshAllProducts}
+                                isDeleted={true}
+                            />
+                        ))}
+                    </div>
+                )
+            ) : loading ? (
                 <div className="flex justify-center items-center py-12">
                     <Loading />
                 </div>
@@ -416,7 +566,7 @@ const ProductManagementPage = () => {
                             <ProductManagementCart
                                 key={product._id || index}
                                 data={product}
-                                fetchProduct={fetchProduct}
+                                fetchProduct={refreshAllProducts}
                             />
                         ))}
                     </div>
@@ -463,7 +613,7 @@ const ProductManagementPage = () => {
 
             {openUploadProduct && (
                 <UploadProductModel
-                    fetchData={fetchProduct}
+                    fetchData={refreshAllProducts}
                     close={() => setOpenUploadProduct(false)}
                 />
             )}

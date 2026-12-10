@@ -16,6 +16,8 @@ import {
     Edit3,
     Trash2,
     X,
+    RotateCcw,
+    ArchiveRestore,
 } from 'lucide-react';
 import Loading from '../components/Loading';
 import NoData from '../components/NoData';
@@ -24,6 +26,7 @@ import successAlert from '../utils/successAlert';
 import EditSubCategoryModel from '@/components/EditSubCategoryModel';
 import DynamicTable from '@/components/table/dynamic-table';
 import { Card } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
     Select,
     SelectContent,
@@ -35,12 +38,40 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/context/LanguageContext';
 
+const formatSubCategoryRows = (rawData = []) =>
+    rawData.map((item, index) => {
+        const dateObj = item.createdAt ? new Date(item.createdAt) : null;
+        return {
+            id: index + 1,
+            _id: item._id,
+            name: item.name,
+            i18n: item.i18n,
+            date:
+                dateObj && !Number.isNaN(dateObj.getTime())
+                    ? format(dateObj, 'dd/MM/yyyy HH:mm')
+                    : '',
+            image: item.image || '',
+            category:
+                Array.isArray(item.category) && item.category.length > 0
+                    ? item.category
+                          .filter(Boolean)
+                          .map((cat) =>
+                              typeof cat === 'object' ? cat.name || '' : cat
+                          )
+                          .join(', ')
+                    : '',
+            categoryData: item.category,
+        };
+    });
+
 const SubCategoryPage = () => {
     const { t, localize } = useLanguage();
     const dispatch = useDispatch();
     const [openAddSubCategory, setOpenAddSubCategory] = useState(false);
     const [loading, setLoading] = useState(false);
     const [data, setData] = useState([]);
+    const [deletedData, setDeletedData] = useState([]);
+    const [activeTab, setActiveTab] = useState('active');
     const [categories, setCategories] = useState([]);
     const [imageURL, setImageURL] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
@@ -54,6 +85,8 @@ const SubCategoryPage = () => {
     });
 
     const [openConfirmBoxDelete, setOpenConfirmBoxDelete] = useState(false);
+    const [openConfirmBoxHardDelete, setOpenConfirmBoxHardDelete] =
+        useState(false);
     const [deleteSubCategory, setDeleteSubCategory] = useState({
         _id: '',
     });
@@ -96,27 +129,7 @@ const SubCategoryPage = () => {
                         )
                     )
                 );
-                const formattedData = rawData.map((item, index) => ({
-                    id: index + 1,
-                    _id: item._id,
-                    name: item.name,
-                    i18n: item.i18n,
-                    date: format(new Date(item.createdAt), 'dd/MM/yyyy HH:mm'),
-                    image: item.image || '',
-                    category:
-                        Array.isArray(item.category) && item.category.length > 0
-                            ? item.category
-                                  .filter(Boolean)
-                                  .map((cat) =>
-                                      typeof cat === 'object'
-                                          ? cat.name || ''
-                                          : cat
-                                  )
-                                  .join(', ')
-                            : '',
-                    categoryData: item.category,
-                }));
-                setData(formattedData);
+                setData(formatSubCategoryRows(rawData));
             }
         } catch (error) {
             AxiosToastError(error);
@@ -125,16 +138,33 @@ const SubCategoryPage = () => {
         }
     };
 
+    const fetchDeletedSubCategories = async () => {
+        const accessToken = localStorage.getItem('accesstoken');
+        if (!accessToken) return;
+
+        try {
+            const response = await Axios({
+                ...SummaryApi.get_deleted_sub_categories,
+            });
+            if (response.data.success) {
+                setDeletedData(formatSubCategoryRows(response.data.data || []));
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    };
+
     useEffect(() => {
         fetchCategories();
         fetchSubCategory();
+        fetchDeletedSubCategories();
     }, []);
 
     const handleDeleteSubCategory = async () => {
         try {
             const response = await Axios({
                 ...SummaryApi.delete_sub_category,
-                data: deleteSubCategory,
+                data: { _id: deleteSubCategory._id },
             });
 
             const { data: responseData } = response;
@@ -142,6 +172,7 @@ const SubCategoryPage = () => {
             if (responseData.success) {
                 successAlert(responseData.message);
                 fetchSubCategory();
+                fetchDeletedSubCategories();
                 setOpenConfirmBoxDelete(false);
             }
         } catch (error) {
@@ -149,8 +180,46 @@ const SubCategoryPage = () => {
         }
     };
 
+    const handleRestoreSubCategory = async (subCategory) => {
+        try {
+            const response = await Axios({
+                ...SummaryApi.restore_sub_category,
+                data: { _id: subCategory._id },
+            });
+
+            const { data: responseData } = response;
+
+            if (responseData.success) {
+                successAlert(responseData.message);
+                fetchSubCategory();
+                fetchDeletedSubCategories();
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    };
+
+    const handleHardDeleteSubCategory = async () => {
+        try {
+            const response = await Axios({
+                ...SummaryApi.hard_delete_sub_category,
+                data: { _id: deleteSubCategory._id },
+            });
+
+            const { data: responseData } = response;
+
+            if (responseData.success) {
+                successAlert(responseData.message);
+                fetchDeletedSubCategories();
+                setOpenConfirmBoxHardDelete(false);
+            }
+        } catch (error) {
+            AxiosToastError(error);
+        }
+    };
+
     const filteredData = useMemo(() => {
-        let filtered = data;
+        let filtered = activeTab === 'active' ? data : deletedData;
 
         if (searchTerm.trim()) {
             const lowerTerm = searchTerm.trim().toLowerCase();
@@ -178,7 +247,7 @@ const SubCategoryPage = () => {
         }
 
         return filtered;
-    }, [data, searchTerm, selectedCategory, localize]);
+    }, [data, deletedData, activeTab, searchTerm, selectedCategory, localize]);
 
     const hasActiveFilters =
         Boolean(searchTerm.trim()) || selectedCategory !== 'all';
@@ -266,8 +335,44 @@ const SubCategoryPage = () => {
             label: t('adminCatalog.common.actions'),
             type: 'string',
             sortable: false,
-            format: (value, row) =>
-                row ? (
+            format: (value, row) => {
+                if (!row) return null;
+                if (activeTab === 'deleted') {
+                    return (
+                        <div className="flex items-center gap-2">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 px-2.5 rounded-lg text-xs font-medium border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRestoreSubCategory(row);
+                                }}
+                                title={t('adminCatalog.common.restore')}
+                            >
+                                <RotateCcw size={13} />
+                                {t('adminCatalog.common.restore')}
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="destructive"
+                                className="h-8 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenConfirmBoxHardDelete(true);
+                                    setDeleteSubCategory(row);
+                                }}
+                                title={t('adminCatalog.common.hardDeleteTitle')}
+                            >
+                                <Trash2 size={13} />
+                                {t('adminCatalog.common.hardDelete')}
+                            </Button>
+                        </div>
+                    );
+                }
+                return (
                     <div className="flex items-center gap-2">
                         <Button
                             type="button"
@@ -299,7 +404,8 @@ const SubCategoryPage = () => {
                             <Trash2 size={14} />
                         </Button>
                     </div>
-                ) : null,
+                );
+            },
         },
     ];
 
@@ -327,6 +433,7 @@ const SubCategoryPage = () => {
                         onClick={() => {
                             fetchCategories();
                             fetchSubCategory();
+                            fetchDeletedSubCategories();
                         }}
                         disabled={loading}
                         className="w-full sm:w-auto h-10 px-3 has-[>svg]:px-2.5 sm:px-3.5 sm:has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium border-border/80 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
@@ -348,71 +455,100 @@ const SubCategoryPage = () => {
                 </div>
             </Card>
 
-            {/* Unified Search & Filter Bar (exact h-10 alignment across Input, Select, Button) */}
-            <div className="p-3.5 sm:p-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
-                <div className="relative flex-1 min-w-0">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                    <Input
-                        type="text"
-                        placeholder={t('adminCatalog.subCategory.searchPlaceholder')}
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-10 pr-8 h-10 rounded-xl bg-background text-xs sm:text-sm"
-                    />
-                    {searchTerm && (
-                        <button
-                            type="button"
-                            aria-label={t('adminCatalog.common.clearSearch')}
-                            onClick={() => setSearchTerm('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+            {/* Tabs + Search & Filter Bar */}
+            <Tabs
+                value={activeTab}
+                onValueChange={setActiveTab}
+                className="w-full space-y-3 sm:space-y-4"
+            >
+                <div className="p-3.5 sm:p-4 bg-card rounded-2xl sm:rounded-xl border border-border/80 shadow-xs space-y-3">
+                    <TabsList className="w-full sm:w-fit grid grid-cols-2 sm:inline-flex bg-primary/10 sm:bg-muted dark:bg-muted border border-primary/15 sm:border-border/60 dark:border-border/60 rounded-xl p-1">
+                        <TabsTrigger
+                            value="active"
+                            className="w-full sm:w-auto px-2 sm:px-4 text-xs sm:text-sm"
                         >
-                            <X size={14} />
-                        </button>
-                    )}
-                </div>
+                            <Tags className="hidden sm:block w-4 h-4" />
+                            {t('adminCatalog.subCategory.tabActive', {
+                                count: data.length,
+                            })}
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="deleted"
+                            className="w-full sm:w-auto px-2 sm:px-4 text-xs sm:text-sm"
+                        >
+                            <ArchiveRestore className="hidden sm:block w-4 h-4" />
+                            {t('adminCatalog.subCategory.tabDeleted', {
+                                count: deletedData.length,
+                            })}
+                        </TabsTrigger>
+                    </TabsList>
 
-                <div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-2.5">
-                    <Select
-                        value={selectedCategory}
-                        onValueChange={setSelectedCategory}
-                    >
-                        <SelectTrigger className="w-full sm:w-56 h-10 rounded-xl bg-background text-xs sm:text-sm">
-                            <SelectValue
-                                placeholder={t(
-                                    'adminCatalog.subCategory.allParentCategories'
-                                )}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+                        <div className="relative flex-1 min-w-0">
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                            <Input
+                                type="text"
+                                placeholder={t('adminCatalog.subCategory.searchPlaceholder')}
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-10 pr-8 h-10 rounded-xl bg-background text-xs sm:text-sm"
                             />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">
-                                {t('adminCatalog.subCategory.allParentCategories')}
-                            </SelectItem>
-                            {categories.map((cat) => (
-                                <SelectItem key={cat._id} value={cat._id}>
-                                    {localize(cat, 'name')}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                            {searchTerm && (
+                                <button
+                                    type="button"
+                                    aria-label={t('adminCatalog.common.clearSearch')}
+                                    onClick={() => setSearchTerm('')}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                >
+                                    <X size={14} />
+                                </button>
+                            )}
+                        </div>
 
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={!hasActiveFilters}
-                        onClick={() => {
-                            setSearchTerm('');
-                            setSelectedCategory('all');
-                        }}
-                        className={`h-10 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium w-full sm:w-auto cursor-pointer ${
-                            hasActiveFilters ? '' : 'hidden sm:inline-flex'
-                        }`}
-                        title={t('adminCatalog.common.resetFilters')}
-                    >
-                        <FilterX className="h-4 w-4" />
-                        {t('adminCatalog.common.reset')}
-                    </Button>
+                        <div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-2.5">
+                            <Select
+                                value={selectedCategory}
+                                onValueChange={setSelectedCategory}
+                            >
+                                <SelectTrigger className="w-full sm:w-56 h-10 rounded-xl bg-background text-xs sm:text-sm">
+                                    <SelectValue
+                                        placeholder={t(
+                                            'adminCatalog.subCategory.allParentCategories'
+                                        )}
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        {t('adminCatalog.subCategory.allParentCategories')}
+                                    </SelectItem>
+                                    {categories.map((cat) => (
+                                        <SelectItem key={cat._id} value={cat._id}>
+                                            {localize(cat, 'name')}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={!hasActiveFilters}
+                                onClick={() => {
+                                    setSearchTerm('');
+                                    setSelectedCategory('all');
+                                }}
+                                className={`h-10 px-3.5 has-[>svg]:px-3.5 rounded-xl text-xs sm:text-sm font-medium w-full sm:w-auto cursor-pointer ${
+                                    hasActiveFilters ? '' : 'hidden sm:inline-flex'
+                                }`}
+                                title={t('adminCatalog.common.resetFilters')}
+                            >
+                                <FilterX className="h-4 w-4" />
+                                {t('adminCatalog.common.reset')}
+                            </Button>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            </Tabs>
 
             {/* Mobile Card List */}
             <div className="md:hidden">
@@ -423,7 +559,11 @@ const SubCategoryPage = () => {
                 ) : !filteredData[0] ? (
                     <NoData
                         message={
-                            hasActiveFilters
+                            activeTab === 'deleted'
+                                ? hasActiveFilters
+                                    ? t('adminCatalog.subCategory.emptySearchDeleted')
+                                    : t('adminCatalog.subCategory.emptyDeleted')
+                                : hasActiveFilters
                                 ? t('adminCatalog.subCategory.emptySearch')
                                 : t('adminCatalog.subCategory.emptyList')
                         }
@@ -510,44 +650,84 @@ const SubCategoryPage = () => {
                                     </div>
 
                                     <div className="shrink-0 flex flex-col gap-1.5">
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            aria-label={t(
-                                                'adminCatalog.subCategory.editAria',
-                                                { name: itemDisplayName }
-                                            )}
-                                            title={t(
-                                                'adminCatalog.subCategory.editTitle'
-                                            )}
-                                            onClick={() => {
-                                                setOpenEdit(true);
-                                                setEditData(item);
-                                            }}
-                                            className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-border/80 text-foreground hover:bg-muted cursor-pointer"
-                                        >
-                                            <Edit3 className="w-4 h-4" />
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            aria-label={t(
-                                                'adminCatalog.subCategory.deleteAria',
-                                                { name: itemDisplayName }
-                                            )}
-                                            title={t(
-                                                'adminCatalog.subCategory.deleteTitle'
-                                            )}
-                                            onClick={() => {
-                                                setOpenConfirmBoxDelete(true);
-                                                setDeleteSubCategory(item);
-                                            }}
-                                            className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </Button>
+                                        {activeTab === 'deleted' ? (
+                                            <>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    aria-label={t(
+                                                        'adminCatalog.subCategory.restoreAria',
+                                                        { name: itemDisplayName }
+                                                    )}
+                                                    title={t('adminCatalog.common.restore')}
+                                                    onClick={() =>
+                                                        handleRestoreSubCategory(item)
+                                                    }
+                                                    className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+                                                >
+                                                    <RotateCcw className="w-4 h-4" />
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="destructive"
+                                                    aria-label={t(
+                                                        'adminCatalog.subCategory.hardDeleteAria',
+                                                        { name: itemDisplayName }
+                                                    )}
+                                                    title={t('adminCatalog.common.hardDeleteTitle')}
+                                                    onClick={() => {
+                                                        setOpenConfirmBoxHardDelete(true);
+                                                        setDeleteSubCategory(item);
+                                                    }}
+                                                    className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl shadow-xs cursor-pointer"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </Button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    aria-label={t(
+                                                        'adminCatalog.subCategory.editAria',
+                                                        { name: itemDisplayName }
+                                                    )}
+                                                    title={t(
+                                                        'adminCatalog.subCategory.editTitle'
+                                                    )}
+                                                    onClick={() => {
+                                                        setOpenEdit(true);
+                                                        setEditData(item);
+                                                    }}
+                                                    className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-border/80 text-foreground hover:bg-muted cursor-pointer"
+                                                >
+                                                    <Edit3 className="w-4 h-4" />
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    aria-label={t(
+                                                        'adminCatalog.subCategory.deleteAria',
+                                                        { name: itemDisplayName }
+                                                    )}
+                                                    title={t(
+                                                        'adminCatalog.subCategory.deleteTitle'
+                                                    )}
+                                                    onClick={() => {
+                                                        setOpenConfirmBoxDelete(true);
+                                                        setDeleteSubCategory(item);
+                                                    }}
+                                                    className="w-9 h-9 p-0 has-[>svg]:px-0 rounded-xl border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </Button>
+                                            </>
+                                        )}
                                     </div>
                                 </Card>
                             );
@@ -558,13 +738,26 @@ const SubCategoryPage = () => {
 
             {/* Desktop Table Card */}
             <div className="hidden md:block bg-card rounded-xl border border-border/80 shadow-xs p-4 sm:p-5 overflow-hidden">
-                {loading ? (
+                {loading && activeTab === 'active' ? (
                     <div className="py-10 flex justify-center">
                         <Loading />
                     </div>
+                ) : !filteredData[0] ? (
+                    <NoData
+                        message={
+                            activeTab === 'deleted'
+                                ? hasActiveFilters
+                                    ? t('adminCatalog.subCategory.emptySearchDeleted')
+                                    : t('adminCatalog.subCategory.emptyDeleted')
+                                : hasActiveFilters
+                                ? t('adminCatalog.subCategory.emptySearch')
+                                : t('adminCatalog.subCategory.emptyList')
+                        }
+                    />
                 ) : (
                     <div className="overflow-x-auto w-full min-w-0">
                         <DynamicTable
+                            key={activeTab}
                             data={filteredData}
                             columns={columns}
                             pageSize={10}
@@ -603,7 +796,19 @@ const SubCategoryPage = () => {
                     confirm={handleDeleteSubCategory}
                     title={t('adminCatalog.subCategory.deleteConfirmTitle')}
                     message={t('adminCatalog.subCategory.deleteConfirmMessage')}
-                    confirmText={t('adminCatalog.common.delete')}
+                    confirmText={t('adminCatalog.subCategory.softDeleteConfirm')}
+                    cancelText={t('adminCatalog.common.cancelAction')}
+                />
+            )}
+
+            {openConfirmBoxHardDelete && (
+                <ConfirmBox
+                    close={() => setOpenConfirmBoxHardDelete(false)}
+                    cancel={() => setOpenConfirmBoxHardDelete(false)}
+                    confirm={handleHardDeleteSubCategory}
+                    title={t('adminCatalog.subCategory.hardDeleteTitle')}
+                    message={t('adminCatalog.subCategory.hardDeleteMessage')}
+                    confirmText={t('adminCatalog.subCategory.hardDeleteConfirm')}
                     cancelText={t('adminCatalog.common.cancelAction')}
                 />
             )}
