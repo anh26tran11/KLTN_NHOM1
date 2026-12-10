@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Axios from './../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
 import CardLoading from './../components/CardLoading';
@@ -26,7 +26,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 
 const SearchPage = () => {
-    const { t, localize } = useLanguage();
+    const { t, localize, language } = useLanguage();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
     const [page, setPage] = useState(1);
@@ -48,6 +48,8 @@ const SearchPage = () => {
     const [showScrollToTop, setShowScrollToTop] = useState(false);
 
     const params = useLocation();
+    const navigate = useNavigate();
+    const requestIdRef = useRef(0);
 
     // Handle filter changes
     const handleFilterChange = (e) => {
@@ -122,15 +124,28 @@ const SearchPage = () => {
         }
     }, []);
 
-    // Update search function to include filters
-    const searchProduct = useCallback(
-        debounce(async (query, pageNum = 1, isLoadMore = false) => {
+    // Update search function to include filters and ignore stale responses
+    const executeSearch = useCallback(
+        async (query, pageNum = 1, isLoadMore = false) => {
+            const trimmed = String(query || '').trim();
+            if (!trimmed) {
+                setData([]);
+                setTotalCount(0);
+                setTotalPage(1);
+                setHasMore(false);
+                setLoading(false);
+                return;
+            }
+
+            const currentRequestId = ++requestIdRef.current;
+
             try {
                 setLoading(true);
                 const requestData = {
                     page: pageNum,
                     limit: 12,
-                    search: query,
+                    search: trimmed,
+                    lang: language,
                     ...(filters.minPrice && {
                         minPrice: parseInt(filters.minPrice),
                     }),
@@ -149,27 +164,57 @@ const SearchPage = () => {
                     data: requestData,
                 });
 
+                if (currentRequestId !== requestIdRef.current) return;
+
                 if (response.data.success) {
+                    const rows = response.data.data || [];
+                    const totalPages = response.data.totalNoPage || 0;
                     setData((prevData) =>
-                        isLoadMore
-                            ? [...prevData, ...(response.data.data || [])]
-                            : response.data.data || []
+                        isLoadMore ? [...prevData, ...rows] : rows
                     );
-                    setTotalPage(response.data.totalNoPage || 1);
+                    setTotalPage(totalPages || 1);
                     setTotalCount(response.data.totalCount || 0);
-                    setHasMore(pageNum < (response.data.totalNoPage || 1));
+                    setHasMore(pageNum < totalPages);
                 }
             } catch (error) {
+                if (currentRequestId !== requestIdRef.current) return;
+                if (!isLoadMore) {
+                    setData([]);
+                    setTotalCount(0);
+                    setTotalPage(1);
+                    setHasMore(false);
+                }
                 AxiosToastError(error);
             } finally {
-                setLoading(false);
+                if (currentRequestId === requestIdRef.current) {
+                    setLoading(false);
+                }
             }
-        }, 300),
-        [filters]
+        },
+        [filters, language]
     );
 
-    // Reset all filters
+    const executeSearchRef = useRef(executeSearch);
+    executeSearchRef.current = executeSearch;
+
+    const searchProduct = useRef(
+        debounce((query, pageNum = 1, isLoadMore = false) => {
+            executeSearchRef.current(query, pageNum, isLoadMore);
+        }, 300)
+    ).current;
+
+    useEffect(() => {
+        return () => {
+            searchProduct.cancel();
+        };
+    }, [searchProduct]);
+
+    const trimmedSearchQuery = searchQuery.trim();
+
+    // Reset all filters and search query
     const resetFilters = () => {
+        searchProduct.cancel();
+        requestIdRef.current += 1;
         setFilters({
             minPrice: '',
             maxPrice: '',
@@ -177,31 +222,30 @@ const SearchPage = () => {
             category: 'all',
         });
         setSearchQuery('');
+        setData([]);
+        setTotalCount(0);
         setPage(1);
         setInitialPage(1);
         setInitialProducts([]);
+        if (params.search) {
+            navigate('/search', { replace: true });
+        }
     };
 
-    // Reset to first page when filters change
+    // Reset initial product pagination when filters change
     useEffect(() => {
-        if (searchQuery) {
-            setPage(1);
-            searchProduct(searchQuery, 1);
-        } else {
-            setInitialPage(1);
-            setInitialProducts([]);
-        }
+        setInitialPage(1);
     }, [filters]);
 
     // Fetch initial products when component mounts or when initialPage/filters change
     useEffect(() => {
         const fetchData = async () => {
-            if (!searchQuery) {
+            if (!trimmedSearchQuery) {
                 await fetchInitialProducts();
             }
         };
         fetchData();
-    }, [initialPage, filters, searchQuery, fetchInitialProducts]);
+    }, [initialPage, filters, trimmedSearchQuery, fetchInitialProducts]);
 
     // Fetch categories
     useEffect(() => {
@@ -217,10 +261,11 @@ const SearchPage = () => {
 
     // Load more results
     const loadMore = () => {
-        if (page < totalPage && !loading && searchQuery) {
+        if (page < totalPage && !loading && trimmedSearchQuery) {
             const nextPage = page + 1;
             setPage(nextPage);
-            searchProduct(searchQuery, nextPage, true);
+            searchProduct.cancel();
+            executeSearchRef.current(trimmedSearchQuery, nextPage, true);
         }
     };
 
@@ -231,11 +276,11 @@ const SearchPage = () => {
                 document.documentElement.scrollHeight - 100 &&
             !loading &&
             page < totalPage &&
-            searchQuery
+            trimmedSearchQuery
         ) {
             loadMore();
         }
-    }, [loading, page, totalPage, searchQuery]);
+    }, [loading, page, totalPage, trimmedSearchQuery]);
 
     // Add scroll event listener
     useEffect(() => {
@@ -346,18 +391,23 @@ const SearchPage = () => {
         </div>
     );
 
-    // Extract search query from URL
+    // Extract search query from URL and re-run when filters or language change
     useEffect(() => {
         const query = new URLSearchParams(params.search).get('q') || '';
+        const trimmed = query.trim();
         setSearchQuery(query);
-        if (query) {
+        if (trimmed) {
             setPage(1);
-            searchProduct(query, 1);
+            setLoading(true);
+            searchProduct(trimmed, 1, false);
         } else {
+            searchProduct.cancel();
+            requestIdRef.current += 1;
             setData([]);
+            setTotalCount(0);
             setLoading(false);
         }
-    }, [params.search]);
+    }, [params.search, filters, language, searchProduct]);
 
     // Cuộn lên đầu trang
     const scrollToTop = () => {
@@ -394,24 +444,24 @@ const SearchPage = () => {
 
                 <div
                     className={`w-full mx-auto mb-4 ${
-                        !loading && searchQuery && data.length > 0
+                        !loading && trimmedSearchQuery && data.length > 0
                             ? 'block'
                             : 'hidden'
                     }`}
                 >
-                    {!loading && searchQuery && data.length > 0 && (
+                    {!loading && trimmedSearchQuery && data.length > 0 && (
                         <p className="text-sm text-foreground">
                             {t('search.foundPrefix')}{' '}
                             <span className="font-bold text-highlight">
                                 {totalCount}
                             </span>{' '}
-                            {t('search.foundSuffix')} "{searchQuery}"
+                            {t('search.foundSuffix')} "{trimmedSearchQuery}"
                         </p>
                     )}
                 </div>
 
                 {/* Search Results */}
-                {searchQuery ? (
+                {trimmedSearchQuery ? (
                     loading && page === 1 ? (
                         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
                             {Array(12)
@@ -444,7 +494,7 @@ const SearchPage = () => {
                             <p className="text-sm text-muted-foreground">
                                 {t('search.notFoundDesc')} "
                                 <span className="font-semibold text-highlight">
-                                    {searchQuery}
+                                    {trimmedSearchQuery}
                                 </span>
                                 "
                             </p>

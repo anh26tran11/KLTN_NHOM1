@@ -14,7 +14,12 @@ const Search = ({ compact = false, className = '' }) => {
     const [isMobile] = useMobile();
     const params = useLocation();
     const searchText = new URLSearchParams(params.search).get('q') || '';
+    const [inputValue, setInputValue] = useState(searchText);
     const [isTyping, setIsTyping] = useState(false);
+
+    useEffect(() => {
+        setInputValue(searchText);
+    }, [searchText]);
 
     useEffect(() => {
         const isSearch = location.pathname === '/search';
@@ -28,9 +33,10 @@ const Search = ({ compact = false, className = '' }) => {
 
     const handleOnChange = (e) => {
         const value = e.target.value;
+        setInputValue(value);
         const url = value ? `/search?q=${encodeURIComponent(value)}` : '/search';
         setIsTyping(true);
-        navigate(url);
+        navigate(url, { replace: isSearchPage });
         setTimeout(() => {
             setIsTyping(false);
         }, 200);
@@ -97,7 +103,7 @@ const Search = ({ compact = false, className = '' }) => {
                                 placeholder={t('search.placeholder')}
                                 autoFocus={true}
                                 className="w-full h-full bg-transparent outline-none text-foreground placeholder:text-muted-foreground text-sm font-medium"
-                                defaultValue={searchText}
+                                value={inputValue}
                                 onChange={handleOnChange}
                                 spellCheck={false}
                             />

@@ -223,7 +223,7 @@ const getValidActiveSubCategoryIds = async (targetCategoryIds = null) => {
 };
 
 // Vietnamese accent-insensitive expansion for unaccented base letters;
-// explicitly accented characters stay exact so searching "lẩu" only matches "lẩu",
+// tokens with explicit Vietnamese diacritics stay exact so "mì"/"trà"/"cá" never drift,
 // while unaccented "lau" still finds "Lẩu Thái Hải Sản Thập Cẩm".
 const VI_CHAR_MAP = {
     a: '[aàáảãạăằắẳẵặâầấẩẫậ]',
@@ -235,23 +235,82 @@ const VI_CHAR_MAP = {
     d: '[dđ]',
 };
 
-function buildVietnameseSearchRegex(rawText) {
+const SEARCH_WORD_START = '(?:^|[^\\p{L}\\p{N}])';
+const SEARCH_WORD_END = '(?:$|[^\\p{L}\\p{N}])';
+
+function resolveRequestLang(req) {
+    const raw = req?.body?.lang || req?.headers?.['accept-language'] || 'vi';
+    return String(raw).toLowerCase().startsWith('en') ? 'en' : 'vi';
+}
+
+function extractSearchTokens(rawText) {
     const normalized = String(rawText || '').trim().normalize('NFC').slice(0, 120);
-    if (!normalized) return '';
-    return normalized
-        .split(/\s+/)
-        .map((token) =>
-            Array.from(token)
-                .map((ch) => {
-                    const lower = ch.toLowerCase();
-                    if (VI_CHAR_MAP[lower]) {
-                        return VI_CHAR_MAP[lower];
-                    }
-                    return escapeRegex(ch);
-                })
-                .join('')
-        )
-        .join('\\s+');
+    if (!normalized) return [];
+    // Keep only letter/digit runs so punctuation-only inputs like "-", "---", "." yield []
+    return normalized.match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+function buildVietnameseTokenPattern(token) {
+    if (/[^\x00-\x7F]/.test(token)) {
+        return escapeRegex(token);
+    }
+    return Array.from(token)
+        .map((ch) => VI_CHAR_MAP[ch.toLowerCase()] || escapeRegex(ch))
+        .join('');
+}
+
+function buildFieldSearchFilter(field, tokens, { accentInsensitive = false, allowLastPrefix = true } = {}) {
+    const clauses = tokens.map((token, idx) => {
+        const core = accentInsensitive ? buildVietnameseTokenPattern(token) : escapeRegex(token);
+        const isLast = idx === tokens.length - 1;
+        const pattern =
+            allowLastPrefix && isLast
+                ? `${SEARCH_WORD_START}${core}`
+                : `${SEARCH_WORD_START}${core}${SEARCH_WORD_END}`;
+        return { [field]: { $regex: pattern, $options: 'i' } };
+    });
+    return clauses.length === 1 ? clauses[0] : { $and: clauses };
+}
+
+function buildProductSearchCondition(tokens, lang = 'vi') {
+    if (!tokens.length) return null;
+    const isEn = lang === 'en';
+    return {
+        $or: [
+            buildFieldSearchFilter('name', tokens, {
+                accentInsensitive: true,
+                allowLastPrefix: !isEn,
+            }),
+            buildFieldSearchFilter('i18n.en.name', tokens, {
+                accentInsensitive: false,
+                allowLastPrefix: isEn,
+            }),
+        ],
+    };
+}
+
+function buildTokenMatchers(tokens, accentInsensitive) {
+    const cores = tokens.map((tok) =>
+        accentInsensitive ? buildVietnameseTokenPattern(tok) : escapeRegex(tok)
+    );
+    const phraseCore = cores.join('[^\\p{L}\\p{N}]+');
+    return {
+        startsExact: new RegExp(`^[^\\p{L}\\p{N}]*${phraseCore}${SEARCH_WORD_END}`, 'iu'),
+        startsPrefix: new RegExp(`^[^\\p{L}\\p{N}]*${phraseCore}`, 'iu'),
+        containsExact: new RegExp(`${SEARCH_WORD_START}${phraseCore}${SEARCH_WORD_END}`, 'iu'),
+        wholeTokens: cores.map((c) => new RegExp(`${SEARCH_WORD_START}${c}${SEARCH_WORD_END}`, 'iu')),
+        prefixTokens: cores.map((c) => new RegExp(`${SEARCH_WORD_START}${c}`, 'iu')),
+    };
+}
+
+function scoreNameMatch(text, matchers) {
+    if (!text) return 0;
+    if (matchers.startsExact.test(text)) return 100;
+    if (matchers.containsExact.test(text)) return 80;
+    if (matchers.wholeTokens.every((rx) => rx.test(text))) return 60;
+    if (matchers.startsPrefix.test(text)) return 40;
+    if (matchers.prefixTokens.every((rx) => rx.test(text))) return 20;
+    return 0;
 }
 
 export const addProductController = async (req, res) => {
@@ -485,6 +544,9 @@ export const getProductController = async (req, res) => {
             publishFilter = parsedPub;
         }
 
+        const searchLang = resolveRequestLang(req);
+        const searchTokens = trimmedSearch ? extractSearchTokens(trimmedSearch) : [];
+
         const { sortKey, sortOptions } = resolveSort(sort);
         const cacheKey = `list_${JSON.stringify({
             isManager,
@@ -492,6 +554,7 @@ export const getProductController = async (req, res) => {
             page: pg.page,
             limit: pg.limit,
             search: trimmedSearch,
+            lang: searchLang,
             min: priceRange.min,
             max: priceRange.max,
             sort: sortKey,
@@ -502,15 +565,28 @@ export const getProductController = async (req, res) => {
             return res.json(cached.payload);
         }
 
+        if (trimmedSearch && searchTokens.length === 0) {
+            const emptyPayload = {
+                message: 'Dữ liệu sản phẩm',
+                data: [],
+                totalCount: 0,
+                totalNoPage: 0,
+                error: false,
+                success: true
+            };
+            setProductCache(cacheKey, { timestamp: Date.now(), payload: emptyPayload });
+            return res.json(emptyPayload);
+        }
+
         const query = { isDeleted: { $ne: true } };
         if (publishFilter !== null) {
             query.publish = publishFilter;
         }
 
-        if (trimmedSearch) {
-            const searchPattern = buildVietnameseSearchRegex(trimmedSearch);
-            if (searchPattern) {
-                query.name = { $regex: searchPattern, $options: 'i' };
+        if (searchTokens.length > 0) {
+            const searchCondition = buildProductSearchCondition(searchTokens, searchLang);
+            if (searchCondition) {
+                Object.assign(query, searchCondition);
             }
         }
 
@@ -1174,6 +1250,20 @@ export const searchProduct = async (request, response) => {
             normalizedCategory = category;
         }
 
+        const searchLang = resolveRequestLang(request);
+        const searchTokens = extractSearchTokens(trimmedSearch);
+        if (searchTokens.length === 0) {
+            return response.json({
+                message: 'Kết quả tìm kiếm',
+                data: [],
+                totalCount: 0,
+                totalNoPage: 0,
+                currentPage: pg.page,
+                success: true,
+                error: false,
+            });
+        }
+
         const validSubIds = await getValidActiveSubCategoryIds(
             normalizedCategory ? [normalizedCategory] : null
         );
@@ -1189,17 +1279,12 @@ export const searchProduct = async (request, response) => {
             });
         }
 
-        const searchPattern = buildVietnameseSearchRegex(trimmedSearch);
-        const rawEscaped = escapeRegex(trimmedSearch);
+        const searchCondition = buildProductSearchCondition(searchTokens, searchLang);
         const query = {
             publish: true,
             isDeleted: { $ne: true },
             subCategory: { $in: validSubIds },
-            $or: [
-                { name: { $regex: searchPattern, $options: 'i' } },
-                { 'i18n.en.name': { $regex: rawEscaped, $options: 'i' } },
-                { 'i18n.en.description': { $regex: rawEscaped, $options: 'i' } },
-            ],
+            ...searchCondition,
         };
 
         if (priceRange.min !== null || priceRange.max !== null) {
@@ -1212,18 +1297,48 @@ export const searchProduct = async (request, response) => {
             query.category = new mongoose.Types.ObjectId(normalizedCategory);
         }
 
-        const { sortOptions } = resolveSort(sort);
+        const { sortKey, sortOptions } = resolveSort(sort);
+        let products;
+        let total;
 
-        const [products, total] = await Promise.all([
-            ProductModel.find(query)
+        if (sortKey === 'newest') {
+            // shortcut: in-memory relevance sort over matched dishes; move to Atlas Search if menu grows past ~1k matches
+            const allMatched = await ProductModel.find(query)
                 .sort(sortOptions)
-                .skip(pg.skip)
-                .limit(pg.limit)
                 .populate(POPULATE_CATEGORY)
                 .populate(POPULATE_SUBCATEGORY)
-                .lean(),
-            ProductModel.countDocuments(query),
-        ]);
+                .lean();
+            const viMatchers = buildTokenMatchers(searchTokens, true);
+            const enMatchers = buildTokenMatchers(searchTokens, false);
+            const isEn = searchLang === 'en';
+            const primaryMatchers = isEn ? enMatchers : viMatchers;
+            const secondaryMatchers = isEn ? viMatchers : enMatchers;
+            const scoreDoc = (doc) => {
+                const primaryName = isEn ? doc.i18n?.en?.name || '' : doc.name || '';
+                const secondaryName = isEn ? doc.name || '' : doc.i18n?.en?.name || '';
+                const primaryScore = scoreNameMatch(primaryName, primaryMatchers);
+                if (primaryScore > 0) return primaryScore + 10;
+                return scoreNameMatch(secondaryName, secondaryMatchers);
+            };
+            allMatched.sort((a, b) => {
+                const diff = scoreDoc(b) - scoreDoc(a);
+                if (diff !== 0) return diff;
+                return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+            });
+            total = allMatched.length;
+            products = allMatched.slice(pg.skip, pg.skip + pg.limit);
+        } else {
+            [products, total] = await Promise.all([
+                ProductModel.find(query)
+                    .sort(sortOptions)
+                    .skip(pg.skip)
+                    .limit(pg.limit)
+                    .populate(POPULATE_CATEGORY)
+                    .populate(POPULATE_SUBCATEGORY)
+                    .lean(),
+                ProductModel.countDocuments(query),
+            ]);
+        }
 
         const totalPage = Math.ceil(total / pg.limit);
 
