@@ -19,6 +19,7 @@ import { generateVietQR, getPublicPaymentConfig } from '../config/sepay.js';
 import { emitKitchenNewOrder, emitDishReady, emitTableOrderUpdated, emitNotification, emitBookingUpdated } from '../socket/appSocket.js';
 import {
     buildCustomerBookingOwnerOr,
+    resolveCustomerUserIdForTableOrder,
     selectMatchingBookingForTableOrder,
     completeMatchingBookingForPaidTableOrder
 } from '../utils/publicTracking.js';
@@ -825,7 +826,10 @@ export async function confirmTableOrderPayment(request, response) {
 
             await recalculateTableOrderTotals(claimedOrder, session);
 
-            const customerUserId = claimedOrder.userId || null; // NEVER fallback to staffUserId
+            const customerUserId = await resolveCustomerUserIdForTableOrder(claimedOrder, session); // NEVER fallback to staffUserId
+            if (customerUserId && !claimedOrder.userId) {
+                claimedOrder.userId = customerUserId;
+            }
 
             if (hadVoucher && !claimedOrder.voucherId && !claimedOrder.voucherCode) {
                 const voucherErr = new Error('Mã giảm giá đã hết lượt sử dụng, đã được sử dụng hoặc đã hết hạn');
@@ -2056,6 +2060,11 @@ export async function customerRequestPayment(request, response) {
                     error: true,
                     success: false
                 });
+            }
+            if (bookingOwner && !tableOrder.userId) {
+                tableOrder.userId = userId;
+                if (!tableOrder.customerName && request.user?.name) tableOrder.customerName = request.user.name;
+                if (!tableOrder.customerPhone && request.user?.mobile) tableOrder.customerPhone = request.user.mobile;
             }
         }
 

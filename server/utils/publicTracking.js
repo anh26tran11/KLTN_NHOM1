@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import BookingModel from "../models/booking.model.js";
 import TableOrderModel from "../models/tableOrder.model.js";
+import UserModel from "../models/user.model.js";
 import { getVietnamNowParts, normalizeVNPhone } from "./validation.js";
 
 export const SHARE_CODE_REGEX = /^trk_[A-Za-z0-9_-]{8,32}$/;
@@ -45,6 +46,67 @@ export function buildCustomerBookingOwnerOr(userId, user = null) {
         branches.push({ userId: null, email: cleanEmail });
     }
     return branches;
+}
+
+/**
+ * Resolves the owning customer userId for a TableOrder at payment finalization time.
+ * - Keeps existing tableOrder.userId if already set.
+ * - Otherwise, when linked to a booking:
+ *   1. Uses booking.userId if present (e.g. staff POS order for a logged-in customer's booking).
+ *   2. For guest/staff-created bookings (booking.userId === null):
+ *      - Priority 1: Active USER account matching verified email.
+ *      - Priority 2: Active USER account matching normalized phone, only when exactly 1 account matches.
+ * Never falls back to staff.
+ */
+export async function resolveCustomerUserIdForTableOrder(tableOrder, session = null) {
+    if (!tableOrder) return null;
+    if (tableOrder.userId) return tableOrder.userId;
+    if (!tableOrder.bookingId) return null;
+
+    const bkQuery = BookingModel.findById(tableOrder.bookingId)
+        .select("userId phone email");
+    if (session) bkQuery.session(session);
+    const booking = await bkQuery.lean();
+    if (!booking) return null;
+
+    if (booking.userId) {
+        return booking.userId;
+    }
+
+    const activeUserBase = {
+        role: "USER",
+        status: "Active",
+    };
+
+    const cleanEmail = typeof booking.email === "string" ? booking.email.trim().toLowerCase() : "";
+    if (cleanEmail) {
+        const emailQuery = UserModel.findOne({
+            ...activeUserBase,
+            email: cleanEmail,
+            verify_email: true,
+        }).select("_id");
+        if (session) emailQuery.session(session);
+        const byEmail = await emailQuery.lean();
+        if (byEmail?._id) return byEmail._id;
+    }
+
+    // shortcut: UserModel.mobile is not unique and has no SMS OTP; only bind when exactly 1 Active USER matches
+    const cleanPhone = normalizeVNPhone(booking.phone || "");
+    if (cleanPhone) {
+        const phoneQuery = UserModel.find({
+            ...activeUserBase,
+            mobile: cleanPhone,
+        })
+            .select("_id")
+            .limit(2);
+        if (session) phoneQuery.session(session);
+        const byPhone = await phoneQuery.lean();
+        if (Array.isArray(byPhone) && byPhone.length === 1 && byPhone[0]?._id) {
+            return byPhone[0]._id;
+        }
+    }
+
+    return null;
 }
 
 /**

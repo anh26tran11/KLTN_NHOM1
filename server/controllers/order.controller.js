@@ -43,7 +43,10 @@ import {
     emitBookingUpdated,
 } from "../socket/appSocket.js";
 import { computeUnappliedDepositSummary } from "../utils/depositRevenue.js";
-import { completeMatchingBookingForPaidTableOrder } from "../utils/publicTracking.js";
+import {
+    completeMatchingBookingForPaidTableOrder,
+    resolveCustomerUserIdForTableOrder,
+} from "../utils/publicTracking.js";
 import {
     generateStrongCode,
     safeEqual,
@@ -2428,7 +2431,15 @@ export async function handleSePayWebhook(request, response) {
                         );
                     }
 
-                    const customerUserId = tableOrder.userId || null;
+                    const customerUserId = await resolveCustomerUserIdForTableOrder(claimedTableOrder, dbSession);
+                    if (customerUserId && !claimedTableOrder.userId) {
+                        claimedTableOrder.userId = customerUserId;
+                        await TableOrderModel.updateOne(
+                            { _id: claimedTableOrder._id },
+                            { $set: { userId: customerUserId } },
+                            { session: dbSession }
+                        );
+                    }
                     const itemSubs = tableOrder.items.map((item) => ({
                         itemSubTotal: Math.max(0, Math.round((Number(item.price) || 0) * (Number(item.quantity) || 1))),
                         isEligible: true,
