@@ -17,7 +17,11 @@ import {
 } from '../utils/orderStateMachine.js';
 import { generateVietQR, getPublicPaymentConfig } from '../config/sepay.js';
 import { emitKitchenNewOrder, emitDishReady, emitTableOrderUpdated, emitNotification, emitBookingUpdated } from '../socket/appSocket.js';
-import { selectMatchingBookingForTableOrder, completeMatchingBookingForPaidTableOrder } from '../utils/publicTracking.js';
+import {
+    buildCustomerBookingOwnerOr,
+    selectMatchingBookingForTableOrder,
+    completeMatchingBookingForPaidTableOrder
+} from '../utils/publicTracking.js';
 import {
     isValidObjectIdStr,
     parseStrictInt,
@@ -1542,12 +1546,15 @@ export async function getCustomerActiveDishes(request, response) {
             }
         } else {
             // Regular USER: only see their own active tableOrders or ones linked to their own confirmed bookings
-            const myConfirmedBookings = await BookingModel.find({
-                userId,
-                status: 'confirmed'
-            })
-                .select('_id')
-                .lean();
+            const bookingOwnerOr = buildCustomerBookingOwnerOr(userId, request.user);
+            const myConfirmedBookings = bookingOwnerOr.length > 0
+                ? await BookingModel.find({
+                    status: 'confirmed',
+                    $or: bookingOwnerOr
+                })
+                    .select('_id')
+                    .lean()
+                : [];
             const myBookingIds = myConfirmedBookings.map((b) => b._id);
 
             if (myBookingIds.length > 0) {
@@ -1671,6 +1678,8 @@ export async function customerPlaceTableOrder(request, response) {
             ]
         });
 
+        const bookingOwnerOr = callerIsStaff ? [] : buildCustomerBookingOwnerOr(userId, user);
+
         // Fail closed for non-staff on ANY existing TableOrder not owned by caller (allows orders linked to caller's own confirmed booking)
         if (tableOrder && !callerIsStaff) {
             const directOwner = Boolean(
@@ -1678,9 +1687,13 @@ export async function customerPlaceTableOrder(request, response) {
             );
             const bookingOwner = Boolean(
                 !directOwner &&
-                userId &&
                 tableOrder.bookingId &&
-                (await BookingModel.exists({ _id: tableOrder.bookingId, userId, status: 'confirmed' }))
+                bookingOwnerOr.length > 0 &&
+                (await BookingModel.exists({
+                    _id: tableOrder.bookingId,
+                    status: 'confirmed',
+                    $or: bookingOwnerOr
+                }))
             );
             if (!directOwner && !bookingOwner) {
                 return response.status(403).json({
@@ -1691,6 +1704,8 @@ export async function customerPlaceTableOrder(request, response) {
             }
             if (bookingOwner && !tableOrder.userId) {
                 tableOrder.userId = userId;
+                if (!tableOrder.customerName && user?.name) tableOrder.customerName = user.name;
+                if (!tableOrder.customerPhone && user?.mobile) tableOrder.customerPhone = user.mobile;
             }
         }
 
@@ -1699,12 +1714,15 @@ export async function customerPlaceTableOrder(request, response) {
             const { todayStr } = getVietnamNowParts();
             const startOfDay = new Date(`${todayStr}T00:00:00.000+07:00`);
             const endOfDay = new Date(`${todayStr}T23:59:59.999+07:00`);
-            const ownsReservation = await BookingModel.exists({
-                tableId: actualTableId,
-                userId,
-                bookingDate: { $gte: startOfDay, $lte: endOfDay },
-                status: 'confirmed'
-            });
+            const ownsReservation = Boolean(
+                bookingOwnerOr.length > 0 &&
+                (await BookingModel.exists({
+                    tableId: actualTableId,
+                    bookingDate: { $gte: startOfDay, $lte: endOfDay },
+                    status: 'confirmed',
+                    $or: bookingOwnerOr
+                }))
+            );
             if (!ownsReservation) {
                 return response.status(403).json({
                     message: `Bàn ${actualTableNumber} đã được đặt trước. Vui lòng liên hệ nhân viên để được hỗ trợ.`,
@@ -2021,11 +2039,16 @@ export async function customerRequestPayment(request, response) {
             const directOwner = Boolean(
                 tableOrder.userId && userId && tableOrder.userId.toString() === userId.toString()
             );
+            const bookingOwnerOr = buildCustomerBookingOwnerOr(userId, request.user);
             const bookingOwner = Boolean(
                 !directOwner &&
-                userId &&
                 tableOrder.bookingId &&
-                (await BookingModel.exists({ _id: tableOrder.bookingId, userId, status: 'confirmed' }))
+                bookingOwnerOr.length > 0 &&
+                (await BookingModel.exists({
+                    _id: tableOrder.bookingId,
+                    status: 'confirmed',
+                    $or: bookingOwnerOr
+                }))
             );
             if (!directOwner && !bookingOwner) {
                 return response.status(403).json({

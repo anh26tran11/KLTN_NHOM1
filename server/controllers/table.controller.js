@@ -8,8 +8,11 @@ import {
     parseVNDate,
     isValidTimeHHmm,
     getVietnamNowParts,
+    extractBearerToken,
+    verifyAccessTokenUser,
     handleControllerError
 } from "../utils/validation.js";
+import { buildCustomerBookingOwnerOr } from "../utils/publicTracking.js";
 
 const VALID_TABLE_STATUSES = ['available', 'occupied', 'reserved', 'maintenance'];
 
@@ -435,13 +438,48 @@ export async function updateTableStatusController(request, response) {
     }
 }
 
-// Get available tables
+// Get available tables (+ caller's own reserved tables for today's confirmed bookings when authenticated)
 export async function getAvailableTablesController(request, response) {
     try {
-        const tables = await TableModel.find({
-            status: 'available',
-            isActive: { $ne: false }
-        }).select('-qrCode -qrCodeToken').sort({ tableNumber: 1 });
+        const rawToken =
+            extractBearerToken(request.headers?.authorization) ||
+            request.cookies?.accessToken;
+        const authUser = rawToken ? await verifyAccessTokenUser(rawToken) : null;
+
+        let reservedTableIds = [];
+        if (authUser) {
+            const ownerOr = buildCustomerBookingOwnerOr(authUser._id, authUser);
+            if (ownerOr.length > 0) {
+                const { todayStr } = getVietnamNowParts();
+                const startOfDay = new Date(`${todayStr}T00:00:00.000+07:00`);
+                const endOfDay = new Date(`${todayStr}T23:59:59.999+07:00`);
+                const myBookings = await BookingModel.find({
+                    bookingDate: { $gte: startOfDay, $lte: endOfDay },
+                    status: 'confirmed',
+                    $or: ownerOr
+                })
+                    .select('tableId')
+                    .lean();
+                reservedTableIds = myBookings.map((b) => b.tableId).filter(Boolean);
+            }
+        }
+
+        const tableFilter = reservedTableIds.length > 0
+            ? {
+                isActive: { $ne: false },
+                $or: [
+                    { status: 'available' },
+                    { _id: { $in: reservedTableIds }, status: 'reserved' }
+                ]
+            }
+            : {
+                status: 'available',
+                isActive: { $ne: false }
+            };
+
+        const tables = await TableModel.find(tableFilter)
+            .select('-qrCode -qrCodeToken')
+            .sort({ tableNumber: 1 });
 
         return response.status(200).json({
             message: "Lấy danh sách bàn trống thành công",

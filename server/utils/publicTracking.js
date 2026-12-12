@@ -25,6 +25,29 @@ function parseTimeToMinutes(timeStr = "00:00") {
 }
 
 /**
+ * Builds MongoDB $or branches for bookings owned by an authenticated customer:
+ * - Direct ownership: booking.userId === userId
+ * - Guest/staff-created bookings (booking.userId === null) matching caller's normalized phone
+ *   or verified email (never matches another user's owned booking or unverified email).
+ */
+export function buildCustomerBookingOwnerOr(userId, user = null) {
+    const branches = [];
+    if (userId) {
+        branches.push({ userId });
+    }
+    // shortcut: UserModel has no SMS verification so guest phone match trusts user.mobile (matches selectMatchingBookingForTableOrder), tighten if SMS OTP is added
+    const cleanPhone = normalizeVNPhone(user?.mobile || "");
+    if (cleanPhone) {
+        branches.push({ userId: null, phone: cleanPhone });
+    }
+    const cleanEmail = typeof user?.email === "string" ? user.email.trim().toLowerCase() : "";
+    if (user?.verify_email === true && cleanEmail) {
+        branches.push({ userId: null, email: cleanEmail });
+    }
+    return branches;
+}
+
+/**
  * Pure matcher that selects the best unlinked confirmed booking for a TableOrder on the same table today.
  * Prevents cross-user booking hijacking while supporting both customer self-orders and staff POS orders.
  */
