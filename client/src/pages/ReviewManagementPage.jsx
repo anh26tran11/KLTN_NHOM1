@@ -53,6 +53,10 @@ export default function ReviewManagementPage() {
     const [starFilter, setStarFilter] = useState('');
     const [repliedFilter, setRepliedFilter] = useState('');
     const [hiddenFilter, setHiddenFilter] = useState('');
+    const [productFilter, setProductFilter] = useState('');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
+    const [products, setProducts] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [replyingId, setReplyingId] = useState(null);
     const [replyComment, setReplyComment] = useState('');
@@ -65,13 +69,33 @@ export default function ReviewManagementPage() {
         t('adminReviews.quickReply3'),
     ];
 
+    useEffect(() => {
+        Axios({
+            ...SummaryApi.get_product,
+            data: { page: 1, limit: 200 },
+        })
+            .then((res) => {
+                if (res.data?.success) {
+                    setProducts(res.data.data || []);
+                }
+            })
+            .catch(() => {});
+    }, []);
+
     const fetchAllReviews = useCallback(async () => {
+        if (startDate && endDate && startDate > endDate) {
+            toast.error(t('adminReviews.invalidDateRange'));
+            return;
+        }
         try {
             setLoading(true);
             const params = {};
             if (starFilter) params.rating = starFilter;
             if (repliedFilter) params.replied = repliedFilter;
             if (hiddenFilter) params.isHidden = hiddenFilter;
+            if (productFilter) params.productId = productFilter;
+            if (startDate) params.startDate = startDate;
+            if (endDate) params.endDate = endDate;
             if (searchTerm.trim()) params.search = searchTerm.trim();
 
             const res = await Axios({
@@ -87,11 +111,11 @@ export default function ReviewManagementPage() {
             }
         } catch (error) {
             console.error('Error fetching all reviews:', error);
-            toast.error(t('adminReviews.errFetchReviews'));
+            toast.error(error?.response?.data?.message || t('adminReviews.errFetchReviews'));
         } finally {
             setLoading(false);
         }
-    }, [starFilter, repliedFilter, hiddenFilter, searchTerm, t]);
+    }, [starFilter, repliedFilter, hiddenFilter, productFilter, startDate, endDate, searchTerm, t]);
 
     useEffect(() => {
         fetchAllReviews();
@@ -170,13 +194,22 @@ export default function ReviewManagementPage() {
               : '0.0';
 
     const hasActiveFilters = Boolean(
-        starFilter || repliedFilter || hiddenFilter || searchTerm.trim()
+        starFilter ||
+            repliedFilter ||
+            hiddenFilter ||
+            productFilter ||
+            startDate ||
+            endDate ||
+            searchTerm.trim()
     );
 
     const clearFilters = () => {
         setStarFilter('');
         setRepliedFilter('');
         setHiddenFilter('');
+        setProductFilter('');
+        setStartDate('');
+        setEndDate('');
         setSearchTerm('');
     };
 
@@ -357,6 +390,57 @@ export default function ReviewManagementPage() {
                             <FilterX className="w-4 h-4" />
                             {t('adminReviews.resetBtn')}
                         </Button>
+                    </div>
+                </div>
+
+                {/* Row 1b: Product Filter + Date Range */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5">
+                    <Select
+                        value={productFilter || 'ALL'}
+                        onValueChange={(val) =>
+                            setProductFilter(val === 'ALL' ? '' : val)
+                        }
+                    >
+                        <SelectTrigger className="w-full h-10 rounded-xl bg-background text-xs sm:text-sm">
+                            <SelectValue placeholder={t('adminReviews.allDishes')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="ALL">
+                                {t('adminReviews.allDishes')}
+                            </SelectItem>
+                            {products.map((prod) => (
+                                <SelectItem key={prod._id} value={prod._id}>
+                                    {localize(prod, 'name') || prod.name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
+                    <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-muted-foreground whitespace-nowrap shrink-0">
+                            {t('adminReviews.dateFrom')}
+                        </span>
+                        <Input
+                            type="date"
+                            value={startDate}
+                            onChange={(e) => setStartDate(e.target.value)}
+                            aria-label={t('adminReviews.dateFrom')}
+                            className="h-10 text-xs sm:text-sm rounded-xl bg-background flex-1"
+                        />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-muted-foreground whitespace-nowrap shrink-0">
+                            {t('adminReviews.dateTo')}
+                        </span>
+                        <Input
+                            type="date"
+                            value={endDate}
+                            min={startDate || undefined}
+                            onChange={(e) => setEndDate(e.target.value)}
+                            aria-label={t('adminReviews.dateTo')}
+                            className="h-10 text-xs sm:text-sm rounded-xl bg-background flex-1"
+                        />
                     </div>
                 </div>
 

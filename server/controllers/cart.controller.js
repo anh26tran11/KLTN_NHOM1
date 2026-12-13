@@ -1,7 +1,7 @@
 import UserModel from "../models/user.model.js";
 import CartProductModel from "./../models/cartProduct.model.js";
 import ProductModel from "../models/product.model.js";
-import { resolveVerifiedOptions } from "./order.controller.js";
+import { resolveVerifiedOptions, pricewithDiscount } from "./order.controller.js";
 import { runTransactionWithRetry, abortTransactionWith } from "../utils/transaction.js";
 import {
     isValidObjectIdStr,
@@ -176,10 +176,18 @@ export const addToCartItemController = async (request, response) => {
                         (item.notes || "").trim() === cleanNotes
                 );
 
+                const currentUnitBasePrice = Math.max(
+                    0,
+                    Math.round(pricewithDiscount(product.price || 0, product.discount || 0))
+                );
+
                 if (existingItemMatch) {
                     existingItemMatch.quantity =
                         (Number(existingItemMatch.quantity) || 0) + requestedQty;
                     existingItemMatch.selectedOptions = verifiedOptions;
+                    if (existingItemMatch.priceAtAdd === null || existingItemMatch.priceAtAdd === undefined) {
+                        existingItemMatch.priceAtAdd = currentUnitBasePrice;
+                    }
                     const saved = await existingItemMatch.save({ session });
                     return {
                         data: saved,
@@ -193,6 +201,7 @@ export const addToCartItemController = async (request, response) => {
                     productId,
                     notes: cleanNotes,
                     selectedOptions: verifiedOptions,
+                    priceAtAdd: currentUnitBasePrice,
                 });
                 const save = await cartItem.save({ session });
 
@@ -332,7 +341,11 @@ export const updateCartItemQtyController = async (request, response) => {
                         ? parseOptionalNotes(notes).value
                         : (existingCartItem.notes || "").trim();
                 let nextOptions = existingCartItem.selectedOptions || [];
-                const updateFields = { quantity: numericQty };
+                const currentUnitBasePrice = Math.max(
+                    0,
+                    Math.round(pricewithDiscount(product.price || 0, product.discount || 0))
+                );
+                const updateFields = { quantity: numericQty, priceAtAdd: currentUnitBasePrice };
                 if (notes !== undefined) {
                     updateFields.notes = nextNotes;
                 }

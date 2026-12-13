@@ -30,6 +30,11 @@ const cartProductSchema = new mongoose.Schema({
             priceModifier: { type: Number, default: 0, min: 0 },
         },
     ],
+    priceAtAdd: {
+        type: Number,
+        default: null,
+        min: 0,
+    },
 }, {
     timestamps: true,
 });

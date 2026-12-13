@@ -24,6 +24,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import GlareHover from '@/components/GlareHover';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '../context/LanguageContext';
+import { getSocket } from '../utils/socket';
 
 const CartPage = () => {
     const { t, localize } = useLanguage();
@@ -37,9 +38,69 @@ const CartPage = () => {
     const { fetchCartItem } = useGlobalContext();
     const [openConfirmBoxDelete, setOpenConfirmBoxDelete] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [updatingPriceId, setUpdatingPriceId] = useState(null);
     const scrollToTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
+
+    const isItemUnavailable = useCallback((item) => {
+        const p = item?.productId;
+        if (!p || typeof p !== 'object') return true;
+        return (
+            p.isDeleted === true ||
+            p.publish === false ||
+            p.status === 'out_of_stock' ||
+            (typeof p.stock === 'number' && p.stock <= 0)
+        );
+    }, []);
+
+    const getPriceChangeInfo = useCallback((item) => {
+        const p = item?.productId;
+        if (!p || typeof item?.priceAtAdd !== 'number') return null;
+        const currentUnit = Math.round(pricewithDiscount(p.price || 0, p.discount || 0));
+        const savedUnit = Math.round(item.priceAtAdd);
+        if (currentUnit === savedUnit) return null;
+        return { oldPrice: savedUnit, newPrice: currentUnit };
+    }, []);
+
+    const handleAcceptPriceUpdate = useCallback(async (item) => {
+        try {
+            setUpdatingPriceId(item._id);
+            const response = await Axios({
+                ...SummaryApi.update_cart_item_qty,
+                data: { _id: item._id, qty: item.quantity },
+            });
+            if (response.data?.success) {
+                await fetchCartItem();
+                toast.success(t('cart.priceUpdatedToast'));
+            }
+        } catch (error) {
+            toast.error(error?.response?.data?.message || t('common.errorGeneric'));
+        } finally {
+            setUpdatingPriceId(null);
+        }
+    }, [fetchCartItem, t]);
+
+    useEffect(() => {
+        const socket = getSocket();
+        if (!socket) return;
+        const handleProductUpdated = () => {
+            if (fetchCartItem) fetchCartItem();
+        };
+        socket.on('product:updated', handleProductUpdated);
+        return () => socket.off('product:updated', handleProductUpdated);
+    }, [fetchCartItem]);
+
+    useEffect(() => {
+        const unavailableIds = new Set(
+            cart.filter((item) => isItemUnavailable(item)).map((item) => item._id)
+        );
+        if (unavailableIds.size === 0) return;
+        setSelectedItems((prev) => {
+            const next = prev.filter((id) => !unavailableIds.has(id));
+            return next.length === prev.length ? prev : next;
+        });
+    }, [cart, isItemUnavailable]);
 
     useEffect(() => {
         const fetchCartItems = async () => {
@@ -67,7 +128,7 @@ const CartPage = () => {
         const { state } = location;
         if (state?.selectedProductId && cart) {
             const productToSelect = cart.find(
-                (item) => item.productId._id === state.selectedProductId
+                (item) => item.productId?._id === state.selectedProductId && !isItemUnavailable(item)
             );
             if (
                 productToSelect &&
@@ -78,6 +139,19 @@ const CartPage = () => {
         }
     }, [dispatch, location]);
 
+    const availableCartItems = useMemo(
+        () => cart.filter((item) => !isItemUnavailable(item)),
+        [cart, isItemUnavailable]
+    );
+    const hasUnavailableItems = useMemo(
+        () => cart.some((item) => isItemUnavailable(item)),
+        [cart, isItemUnavailable]
+    );
+    const hasPriceChangedItems = useMemo(
+        () => cart.some((item) => Boolean(getPriceChangeInfo(item))),
+        [cart, getPriceChangeInfo]
+    );
+
     const toggleSelect = useCallback((id) => {
         setSelectedItems((prev) =>
             prev.includes(id)
@@ -87,10 +161,10 @@ const CartPage = () => {
     }, []);
 
     const selectAll = () => {
-        if (selectedItems.length === cart.length) {
+        if (selectedItems.length === availableCartItems.length && availableCartItems.length > 0) {
             setSelectedItems([]);
         } else {
-            setSelectedItems(cart.map((i) => i._id));
+            setSelectedItems(availableCartItems.map((i) => i._id));
         }
     };
 
@@ -169,6 +243,13 @@ const CartPage = () => {
                 toast.error(t('cart.selectItemErr'));
                 return;
             }
+            const hasSelectedUnavailable = cart.some(
+                (item) => selectedItems.includes(item._id) && isItemUnavailable(item)
+            );
+            if (hasSelectedUnavailable) {
+                toast.error(t('cart.cannotCheckoutUnavailable'));
+                return;
+            }
             navigate('/checkout', { state: { selectedItems } });
         } catch (error) {
             toast.error(
@@ -183,27 +264,35 @@ const CartPage = () => {
         {
             header: '',
             accessorKey: 'checkbox',
-            cell: ({ row }) => (
-                <input
-                    type="checkbox"
-                    checked={selectedItems.includes(row.original._id)}
-                    onChange={() => toggleSelect(row.original._id)}
-                    aria-label={t('storefrontExt.selectDishAria', {
-                        name: localize(row.original.productId, 'name') || t('storefrontExt.defaultDish'),
-                    })}
-                    className=""
-                />
-            ),
+            cell: ({ row }) => {
+                const unavailable = isItemUnavailable(row.original);
+                return (
+                    <input
+                        type="checkbox"
+                        checked={!unavailable && selectedItems.includes(row.original._id)}
+                        disabled={unavailable}
+                        onChange={() => !unavailable && toggleSelect(row.original._id)}
+                        aria-label={t('storefrontExt.selectDishAria', {
+                            name: localize(row.original.productId, 'name') || t('storefrontExt.defaultDish'),
+                        })}
+                        className={unavailable ? 'opacity-40 cursor-not-allowed' : ''}
+                    />
+                );
+            },
             meta: { className: 'sm:w-fit max-w-[35px]' },
         },
         {
             header: t('cart.productCol'),
             accessorKey: 'productId.name',
-            cell: ({ row }) => (
-                <div className="flex items-center gap-2 sm:gap-4 sm:h-auto h-auto py-2">
+            cell: ({ row }) => {
+                const unavailable = isItemUnavailable(row.original);
+                const priceChange = !unavailable ? getPriceChangeInfo(row.original) : null;
+                return (
+                <div className={`flex items-center gap-2 sm:gap-4 sm:h-auto h-auto py-2 ${unavailable ? 'opacity-65' : ''}`}>
                     <img
                         onClick={() => {
                             const product = row.original.productId;
+                            if (!product?._id) return;
                             const url = `/product/${valideURLConvert(
                                 product.name
                             )}-${product._id}`;
@@ -222,6 +311,29 @@ const CartPage = () => {
                             {localize(row.original.productId, 'name') ||
                                 t('common.unknownName')}
                         </p>
+                        {unavailable && (
+                            <span className="inline-flex w-fit items-center rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 px-2 py-0.5 text-[11px] font-semibold">
+                                {t('cart.unavailableBadge')}
+                            </span>
+                        )}
+                        {priceChange && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="inline-flex items-center rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold">
+                                    {t('cart.priceChangedBadge', {
+                                        oldPrice: DisplayPriceInVND(priceChange.oldPrice),
+                                        newPrice: DisplayPriceInVND(priceChange.newPrice),
+                                    })}
+                                </span>
+                                <button
+                                    type="button"
+                                    disabled={updatingPriceId === row.original._id}
+                                    onClick={() => handleAcceptPriceUpdate(row.original)}
+                                    className="text-[11px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                                >
+                                    {t('cart.updatePriceBtn')}
+                                </button>
+                            </div>
+                        )}
                         {/* Display Options */}
                         {row.original.selectedOptions &&
                             row.original.selectedOptions.length > 0 && (
@@ -248,7 +360,8 @@ const CartPage = () => {
                         )}
                     </div>
                 </div>
-            ),
+                );
+            },
             meta: { className: 'text-left max-w-48' },
         },
         {
@@ -317,7 +430,18 @@ const CartPage = () => {
             ),
             meta: { className: 'text-center w-12' },
         },
-    ], [selectedItems, toggleSelect, navigate, handleRemoveItem, t, localize]);
+    ], [
+        selectedItems,
+        toggleSelect,
+        navigate,
+        handleRemoveItem,
+        isItemUnavailable,
+        getPriceChangeInfo,
+        handleAcceptPriceUpdate,
+        updatingPriceId,
+        t,
+        localize,
+    ]);
 
     return (
         <section className="container mx-auto min-h-[80vh] px-2 sm:px-4 py-4 sm:py-6 text-foreground">
@@ -350,11 +474,27 @@ const CartPage = () => {
                 </div>
             ) : (
                 <div className="liquid-glass border border-border/70 rounded-2xl p-3 sm:p-6 shadow-xs">
+                    {(hasUnavailableItems || hasPriceChangedItems) && (
+                        <div className="space-y-2 mb-4">
+                            {hasUnavailableItems && (
+                                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-rose-700 dark:text-rose-300">
+                                    {t('cart.unavailableAlert')}
+                                </div>
+                            )}
+                            {hasPriceChangedItems && (
+                                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-amber-800 dark:text-amber-300">
+                                    {t('cart.priceChangedAlert')}
+                                </div>
+                            )}
+                        </div>
+                    )}
                     {/* Mobile Card List (< md) */}
                     <div className="md:hidden space-y-3">
                         {cart.map((item) => {
                             const product = item.productId;
-                            const isChecked = selectedItems.includes(item._id);
+                            const unavailable = isItemUnavailable(item);
+                            const priceChange = !unavailable ? getPriceChangeInfo(item) : null;
+                            const isChecked = !unavailable && selectedItems.includes(item._id);
                             const optionsPrice =
                                 item.selectedOptions?.reduce(
                                     (sum, opt) => sum + (opt.priceModifier || 0),
@@ -371,20 +511,25 @@ const CartPage = () => {
                                 <div
                                     key={item._id}
                                     className={`p-3 rounded-xl border transition-colors bg-card/80 space-y-3 ${
-                                        isChecked
-                                            ? 'border-primary/60 bg-primary/5'
-                                            : 'border-border/70'
+                                        unavailable
+                                            ? 'border-rose-500/35 opacity-75'
+                                            : isChecked
+                                              ? 'border-primary/60 bg-primary/5'
+                                              : 'border-border/70'
                                     }`}
                                 >
                                     <div className="flex items-start gap-2.5">
                                         <input
                                             type="checkbox"
                                             checked={isChecked}
-                                            onChange={() => toggleSelect(item._id)}
+                                            disabled={unavailable}
+                                            onChange={() => !unavailable && toggleSelect(item._id)}
                                             aria-label={t('storefrontExt.selectDishAria', {
                                                 name: localize(product, 'name') || t('storefrontExt.defaultDish'),
                                             })}
-                                            className="accent-primary w-4 h-4 mt-1 rounded cursor-pointer shrink-0"
+                                            className={`accent-primary w-4 h-4 mt-1 rounded shrink-0 ${
+                                                unavailable ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                                            }`}
                                         />
                                         <img
                                             onClick={() => {
@@ -418,6 +563,29 @@ const CartPage = () => {
                                                     <IoClose size={16} />
                                                 </button>
                                             </div>
+                                            {unavailable && (
+                                                <span className="inline-flex w-fit items-center rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 px-2 py-0.5 text-[11px] font-semibold">
+                                                    {t('cart.unavailableBadge')}
+                                                </span>
+                                            )}
+                                            {priceChange && (
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="inline-flex items-center rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold">
+                                                        {t('cart.priceChangedBadge', {
+                                                            oldPrice: DisplayPriceInVND(priceChange.oldPrice),
+                                                            newPrice: DisplayPriceInVND(priceChange.newPrice),
+                                                        })}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        disabled={updatingPriceId === item._id}
+                                                        onClick={() => handleAcceptPriceUpdate(item)}
+                                                        className="text-[11px] font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        {t('cart.updatePriceBtn')}
+                                                    </button>
+                                                </div>
+                                            )}
                                             {localize(product, 'unit') && (
                                                 <p className="text-[11px] text-muted-foreground">
                                                     {localize(product, 'unit')}
@@ -494,11 +662,12 @@ const CartPage = () => {
                                 <input
                                     type="checkbox"
                                     checked={
-                                        selectedItems.length === cart.length &&
-                                        cart.length > 0
+                                        availableCartItems.length > 0 &&
+                                        selectedItems.length === availableCartItems.length
                                     }
+                                    disabled={availableCartItems.length === 0}
                                     onChange={selectAll}
-                                    className="accent-primary w-4 h-4 rounded cursor-pointer"
+                                    className="accent-primary w-4 h-4 rounded cursor-pointer disabled:opacity-40"
                                 />
                                 <span>{t('cart.selectAll')}</span>
                             </label>

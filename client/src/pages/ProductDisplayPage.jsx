@@ -24,6 +24,7 @@ import ViewImage from '@/components/ViewImage';
 import NoData from '@/components/NoData';
 import ProductReviews from '../components/ProductReviews';
 import { useLanguage } from '../context/LanguageContext';
+import { getSocket } from '../utils/socket';
 
 const ProductDisplayPage = () => {
     const { t, localize } = useLanguage();
@@ -78,6 +79,27 @@ const ProductDisplayPage = () => {
         setImage(0);
         fetchProductDetails();
     }, [params]);
+
+    useEffect(() => {
+        if (!productId) return;
+        const socket = getSocket();
+        if (!socket) return;
+        const handleProductUpdated = (payload) => {
+            if (!payload?.productId || String(payload.productId) === String(productId)) {
+                fetchProductDetails();
+            }
+        };
+        socket.on('product:updated', handleProductUpdated);
+        return () => {
+            socket.off('product:updated', handleProductUpdated);
+        };
+    }, [productId]);
+
+    const isOutOfStock =
+        data?.status === 'out_of_stock' ||
+        data?.isDeleted === true ||
+        data?.publish === false ||
+        (typeof data?.stock === 'number' && data.stock <= 0);
 
     const handleScrollLeft = () => {
         imageContainer.current.scrollLeft -= 300;
@@ -184,7 +206,11 @@ const ProductDisplayPage = () => {
             const pid = String(item?.productId?._id || item?.productId || '');
             return pid === String(productId) ? sum + (Number(item?.quantity) || 0) : sum;
         }, 0);
-        const maxStock = typeof data?.stock === 'number' ? Math.min(data.stock, 999) : 999;
+        const maxStock = isOutOfStock
+            ? 0
+            : typeof data?.stock === 'number'
+              ? Math.min(data.stock, 999)
+              : 999;
         if (maxStock <= 0) {
             toast.error(t('product.outOfStockToast'));
             return;
@@ -448,7 +474,7 @@ const ProductDisplayPage = () => {
                                             <span className="font-semibold">
                                                 {t('product.statusLabel')}
                                             </span>
-                                            {data.stock > 0 ? `${t('product.inStock')} (${data.stock})` : t('product.outOfStock')}
+                                            {!isOutOfStock ? `${t('product.inStock')} (${data.stock})` : t('product.outOfStock')}
                                         </div>
                                         <div className="flex gap-4">
                                             <span className="font-semibold">
@@ -613,7 +639,7 @@ const ProductDisplayPage = () => {
                             ></textarea>
                         </div>
 
-                        {data.stock === 0 ? (
+                        {isOutOfStock ? (
                             <p className="md:text-2xl text-lg font-bold text-destructive my-2">
                                 {t('product.outOfStock')}
                             </p>
@@ -626,7 +652,7 @@ const ProductDisplayPage = () => {
                                         addingToCart ||
                                         loading ||
                                         !data?._id ||
-                                        data?.stock <= 0
+                                        isOutOfStock
                                     }
                                     className="w-full h-10 px-4 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
                                 >
@@ -798,7 +824,7 @@ const ProductDisplayPage = () => {
                                     <span className="font-semibold">
                                         {t('product.statusLabel')}
                                     </span>
-                                    {data.stock > 0 ? `${t('product.inStock')} (${data.stock})` : t('product.outOfStock')}
+                                    {!isOutOfStock ? `${t('product.inStock')} (${data.stock})` : t('product.outOfStock')}
                                 </div>
                                 <div className="flex gap-4">
                                     <span className="font-semibold">

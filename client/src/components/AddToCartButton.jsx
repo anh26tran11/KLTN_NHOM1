@@ -34,7 +34,17 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
     const targetProductId = String(
         data?._id || cartItemDetails?.productId?._id || cartItemRow?.productId?._id || ''
     );
+    const productStatus =
+        data?.status ?? cartItemDetails?.productId?.status ?? cartItemRow?.productId?.status;
+    const isProductUnavailable =
+        productStatus === 'out_of_stock' ||
+        data?.isDeleted === true ||
+        data?.publish === false ||
+        (typeof (data?.stock ?? cartItemDetails?.productId?.stock ?? cartItemRow?.productId?.stock) === 'number' &&
+            (data?.stock ?? cartItemDetails?.productId?.stock ?? cartItemRow?.productId?.stock) <= 0);
+
     const getEffectiveMax = () => {
+        if (isProductUnavailable) return 0;
         const rawStock = data?.stock ?? cartItemDetails?.productId?.stock ?? cartItemRow?.productId?.stock;
         if (typeof rawStock === 'number') {
             return Math.min(Math.max(0, rawStock), MAX_CART_QTY);
@@ -438,7 +448,7 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
                     type="button"
                     onClick={handleADDTocart}
                     className="w-full h-10 px-2 sm:px-4 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-bold rounded-xl shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer"
-                    disabled={loading || !data?._id || data?.stock <= 0}
+                    disabled={loading || !data?._id || isProductUnavailable}
                 >
                     {loading ? (
                         <Loading />
@@ -446,7 +456,7 @@ const AddToCartButton = ({ data, cartItemRow = null }) => {
                         <span className="flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm font-bold whitespace-nowrap">
                             <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                             <span>
-                                {data?.stock <= 0 ? t('product.outOfStock') : t('product.addToCart')}
+                                {isProductUnavailable ? t('product.outOfStock') : t('product.addToCart')}
                             </span>
                         </span>
                     )}

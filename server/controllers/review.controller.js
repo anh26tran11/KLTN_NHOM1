@@ -4,11 +4,14 @@ import ProductModel from "../models/product.model.js";
 import UserModel from "../models/user.model.js";
 import OrderModel from "../models/order.model.js";
 import TableOrderModel from "../models/tableOrder.model.js";
+import NotificationModel from "../models/notification.model.js";
+import { emitNotification } from "../socket/appSocket.js";
 import {
     isValidObjectIdStr,
     isValidHttpUrl,
     parseStrictInt,
     parsePagination,
+    parseVNDate,
     handleControllerError,
 } from "../utils/validation.js";
 import { moderateReviewContent } from "../utils/contentModeration.js";
@@ -304,7 +307,7 @@ export async function getAllReviews(request, response) {
             });
         }
 
-        const { rating, replied, search, isHidden, page: rawPage, limit: rawLimit } = request.query || {};
+        const { rating, replied, search, isHidden, productId, startDate, endDate, page: rawPage, limit: rawLimit } = request.query || {};
 
         if (search !== undefined && typeof search !== "string") {
             return response.status(400).json({
@@ -357,6 +360,41 @@ export async function getAllReviews(request, response) {
             query.isHidden = true;
         } else if (isHidden === "false") {
             query.isHidden = { $ne: true };
+        }
+
+        if (productId !== undefined && productId !== "" && productId !== "all") {
+            if (!isValidObjectIdStr(productId)) {
+                return response.status(400).json({
+                    message: "Mã món ăn không hợp lệ",
+                    error: true,
+                    success: false,
+                });
+            }
+            query.productId = new mongoose.Types.ObjectId(productId);
+        }
+
+        const hasStartDate = startDate !== undefined && startDate !== null && String(startDate).trim() !== "";
+        const hasEndDate = endDate !== undefined && endDate !== null && String(endDate).trim() !== "";
+        if (hasStartDate || hasEndDate) {
+            const parsedStart = hasStartDate ? parseVNDate(String(startDate).trim()) : null;
+            const parsedEnd = hasEndDate ? parseVNDate(String(endDate).trim()) : null;
+            if ((hasStartDate && !parsedStart) || (hasEndDate && !parsedEnd)) {
+                return response.status(400).json({
+                    message: "Khoảng ngày lọc không hợp lệ (định dạng YYYY-MM-DD)",
+                    error: true,
+                    success: false,
+                });
+            }
+            if (parsedStart && parsedEnd && parsedStart.startOfDay > parsedEnd.endOfDay) {
+                return response.status(400).json({
+                    message: "Ngày bắt đầu không được lớn hơn ngày kết thúc",
+                    error: true,
+                    success: false,
+                });
+            }
+            query.createdAt = {};
+            if (parsedStart) query.createdAt.$gte = parsedStart.startOfDay;
+            if (parsedEnd) query.createdAt.$lte = parsedEnd.endOfDay;
         }
 
         if (searchTerm) {
@@ -499,6 +537,31 @@ export async function replyToReview(request, response) {
             .populate("productId", "name image")
             .populate("reply.repliedBy", "name role")
             .lean();
+
+        // Notify the customer who wrote the review (FUNC-QLDG06)
+        if (review.userId) {
+            try {
+                const dishName = updatedReview?.productId?.name || "món ăn";
+                const replyPreview = cleanComment.length > 140
+                    ? `${cleanComment.slice(0, 140)}…`
+                    : cleanComment;
+                const customerNotif = await NotificationModel.create({
+                    title: `Nhà hàng đã phản hồi đánh giá món "${dishName}"`,
+                    message: `Quản lý RestoHub đã phản hồi nhận xét của bạn: "${replyPreview}"`,
+                    type: "GENERAL",
+                    sender: user._id,
+                    targetRole: "USER",
+                    recipient: review.userId,
+                    metadata: {
+                        reviewId: review._id,
+                        productId: review.productId,
+                    },
+                });
+                emitNotification(customerNotif);
+            } catch (notifErr) {
+                console.error("[replyToReview] Notification error:", notifErr?.message || notifErr);
+            }
+        }
 
         return response.status(200).json({
             message: "Đã phản hồi đánh giá của khách hàng",

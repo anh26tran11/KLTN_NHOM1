@@ -16,6 +16,7 @@ import {
     handleControllerError,
 } from "../utils/validation.js";
 import { sanitizeI18nEn } from "../utils/i18nHelper.js";
+import { emitProductUpdated } from "../socket/appSocket.js";
 
 // In-memory cache for fast category/product responses
 const productCache = new Map();
@@ -72,6 +73,9 @@ const parsePriceRange = (minPrice, maxPrice) => {
     if (hasMax) {
         max = parseStrictNumber(maxPrice, { min: 0 });
         if (max === null) return { error: "Giá tối đa (maxPrice) phải là số không âm hợp lệ" };
+    }
+    if (min !== null && max !== null && min > max) {
+        return { error: "Giá tối thiểu không được lớn hơn giá tối đa" };
     }
     return { min, max };
 };
@@ -1159,6 +1163,7 @@ export const updateProductDetails = async (request, response) => {
         }
 
         clearProductCache();
+        emitProductUpdated({ _id, ...updatePayload });
 
         return response.json({
             message: "Cập nhật sản phẩm thành công",
@@ -1199,6 +1204,7 @@ export const deleteProductDetails = async (request, response) => {
         }
 
         clearProductCache();
+        emitProductUpdated(deleteProduct);
 
         return response.json({
             message: "Xóa sản phẩm thành công",
@@ -1278,6 +1284,7 @@ export const restoreProductController = async (req, res) => {
         product.deletedAt = null;
         await product.save();
         clearProductCache();
+        emitProductUpdated(product);
 
         const populated = await ProductModel.findById(product._id)
             .populate(POPULATE_CATEGORY)
@@ -1350,7 +1357,7 @@ export const hardDeleteProductController = async (req, res) => {
 // Search Product
 export const searchProduct = async (request, response) => {
     try {
-        const { search, page, limit, minPrice, maxPrice, sort = 'newest', category } = request.body || {};
+        const { search, page, limit, minPrice, maxPrice, sort = 'newest', category, subCategory } = request.body || {};
 
         const pg = parsePagination(page, limit, { defaultLimit: 12, maxLimit: 100 });
         if (pg.error) {
@@ -1387,6 +1394,14 @@ export const searchProduct = async (request, response) => {
             normalizedCategory = category;
         }
 
+        let normalizedSubCategory = null;
+        if (subCategory !== undefined && subCategory !== null && subCategory !== '' && subCategory !== 'all') {
+            if (!isValidObjectIdStr(subCategory)) {
+                return response.status(400).json({ message: 'Mã loại sản phẩm không hợp lệ', error: true, success: false });
+            }
+            normalizedSubCategory = subCategory;
+        }
+
         const searchLang = resolveRequestLang(request);
         const searchTokens = extractSearchTokens(trimmedSearch);
         if (searchTokens.length === 0) {
@@ -1401,9 +1416,12 @@ export const searchProduct = async (request, response) => {
             });
         }
 
-        const validSubIds = await getValidActiveSubCategoryIds(
+        let validSubIds = await getValidActiveSubCategoryIds(
             normalizedCategory ? [normalizedCategory] : null
         );
+        if (normalizedSubCategory) {
+            validSubIds = validSubIds.filter((id) => String(id) === String(normalizedSubCategory));
+        }
         if (validSubIds.length === 0) {
             return response.json({
                 message: 'Kết quả tìm kiếm',
@@ -1496,7 +1514,7 @@ export const searchProduct = async (request, response) => {
 // Get initial products for homepage
 export const getInitialProducts = async (req, res) => {
     try {
-        const { page, limit, minPrice, maxPrice, sort = 'newest', category } = req.body || {};
+        const { page, limit, minPrice, maxPrice, sort = 'newest', category, subCategory } = req.body || {};
 
         const pg = parsePagination(page, limit, { defaultLimit: 12, maxLimit: 100 });
         if (pg.error) {
@@ -1516,6 +1534,14 @@ export const getInitialProducts = async (req, res) => {
             normalizedCategory = category;
         }
 
+        let normalizedSubCategory = null;
+        if (subCategory !== undefined && subCategory !== null && subCategory !== '' && subCategory !== 'all') {
+            if (!isValidObjectIdStr(subCategory)) {
+                return res.status(400).json({ message: 'Mã loại sản phẩm không hợp lệ', error: true, success: false });
+            }
+            normalizedSubCategory = subCategory;
+        }
+
         const { sortKey, sortOptions } = resolveSort(sort);
         const cacheKey = `init_${JSON.stringify({
             page: pg.page,
@@ -1524,15 +1550,19 @@ export const getInitialProducts = async (req, res) => {
             max: priceRange.max,
             sort: sortKey,
             category: normalizedCategory,
+            subCategory: normalizedSubCategory,
         })}`;
         const cached = productCache.get(cacheKey);
         if (cached && Date.now() - cached.timestamp < PRODUCT_CACHE_TTL) {
             return res.json(cached.payload);
         }
 
-        const validSubIds = await getValidActiveSubCategoryIds(
+        let validSubIds = await getValidActiveSubCategoryIds(
             normalizedCategory ? [normalizedCategory] : null
         );
+        if (normalizedSubCategory) {
+            validSubIds = validSubIds.filter((id) => String(id) === String(normalizedSubCategory));
+        }
         if (validSubIds.length === 0) {
             const emptyPayload = {
                 message: 'Lấy sản phẩm thành công',

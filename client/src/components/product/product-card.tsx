@@ -21,6 +21,7 @@ interface Product {
     discount: number;
     price: number;
     stock: number;
+    status?: string;
     i18n?: { en?: { name?: string; description?: string; unit?: string } };
 }
 
@@ -29,8 +30,9 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ data }: ProductCardProps) {
-    const { localize } = useLanguage();
+    const { t, localize } = useLanguage();
     const displayName = localize(data, 'name');
+    const isOutOfStock = data?.status === 'out_of_stock' || (typeof data?.stock === 'number' && data.stock <= 0);
     const [isHovered, setIsHovered] = useState(false);
     const url = `/product/${data.name.toLowerCase().replace(/\s+/g, '-')}-${
         data._id
@@ -68,10 +70,17 @@ export function ProductCard({ data }: ProductCardProps) {
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
 
-                        {data.discount > 0 && (
+                        {data.discount > 0 && !isOutOfStock && (
                             <div className="absolute top-2.5 left-2.5 z-10">
                                 <Badge className="bg-gradient-to-r from-orange-600 to-amber-600 text-white font-bold text-xs shadow-xs border-0">
                                     -{data.discount}%
+                                </Badge>
+                            </div>
+                        )}
+                        {isOutOfStock && (
+                            <div className="absolute top-2.5 left-2.5 z-10">
+                                <Badge className="bg-rose-600 text-white font-bold text-xs shadow-xs border-0">
+                                    {t('product.outOfStock')}
                                 </Badge>
                             </div>
                         )}

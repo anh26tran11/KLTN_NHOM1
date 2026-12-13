@@ -26,6 +26,8 @@ import {
     Clock,
     RefreshCw,
     CheckCircle2,
+    CreditCard,
+    UserRound,
 } from 'lucide-react';
 import Axios from '../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
@@ -138,7 +140,12 @@ export default function NotificationManagementPage() {
                 title: title.trim(),
                 message: message.trim(),
                 type: 'ANNOUNCEMENT',
-                targetRole: targetType === 'USER' ? 'USER' : targetType,
+                targetRole:
+                    targetType === 'CUSTOMERS'
+                        ? 'USER'
+                        : targetType === 'USER'
+                          ? 'USER'
+                          : targetType,
                 recipientId: targetType === 'USER' ? recipientId : null,
             };
 
@@ -201,16 +208,28 @@ export default function NotificationManagementPage() {
             icon: UserCheck,
         },
         {
+            key: 'WAITER',
+            label: t('adminNotifMgmt.targetWaiterLabel'),
+            desc: t('adminNotifMgmt.targetWaiterDesc'),
+            icon: Utensils,
+        },
+        {
+            key: 'CASHIER',
+            label: t('adminNotifMgmt.targetCashierLabel'),
+            desc: t('adminNotifMgmt.targetCashierDesc'),
+            icon: CreditCard,
+        },
+        {
             key: 'CHEF',
             label: t('adminNotifMgmt.targetChefLabel'),
             desc: t('adminNotifMgmt.targetChefDesc'),
             icon: ChefHat,
         },
         {
-            key: 'STAFF',
-            label: t('adminNotifMgmt.targetStaffLabel'),
-            desc: t('adminNotifMgmt.targetStaffDesc'),
-            icon: Utensils,
+            key: 'CUSTOMERS',
+            label: t('adminNotifMgmt.targetCustomersLabel'),
+            desc: t('adminNotifMgmt.targetCustomersDesc'),
+            icon: UserRound,
         },
         {
             key: 'ALL',
@@ -685,18 +704,33 @@ export default function NotificationManagementPage() {
                                                                 'adminNotifMgmt.targetAllStaffLabel'
                                                             )
                                                           : item.targetRole ===
-                                                              'CHEF'
+                                                              'WAITER'
                                                             ? t(
-                                                                  'adminNotifMgmt.targetChefLabel'
+                                                                  'adminNotifMgmt.targetWaiterLabel'
                                                               )
                                                             : item.targetRole ===
-                                                                'STAFF'
+                                                                'CASHIER'
                                                               ? t(
-                                                                    'adminNotifMgmt.targetStaffLabel'
+                                                                    'adminNotifMgmt.targetCashierLabel'
                                                                 )
-                                                              : t(
-                                                                    'adminNotifMgmt.targetAllLabel'
-                                                                )}
+                                                              : item.targetRole ===
+                                                                  'CHEF'
+                                                                ? t(
+                                                                      'adminNotifMgmt.targetChefLabel'
+                                                                  )
+                                                                : item.targetRole ===
+                                                                    'STAFF'
+                                                                  ? t(
+                                                                        'adminNotifMgmt.targetStaffLabel'
+                                                                    )
+                                                                  : item.targetRole ===
+                                                                      'USER'
+                                                                    ? t(
+                                                                          'adminNotifMgmt.targetCustomersLabel'
+                                                                      )
+                                                                    : t(
+                                                                          'adminNotifMgmt.targetAllLabel'
+                                                                      )}
                                                 </span>
                                                 <span className="shrink-0">
                                                     {formatTime(

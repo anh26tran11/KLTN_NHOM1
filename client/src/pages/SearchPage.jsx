@@ -1,7 +1,9 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import Axios from './../utils/Axios';
 import SummaryApi from '../common/SummaryApi';
+import { getSocket } from '../utils/socket';
 import CardLoading from './../components/CardLoading';
 import { debounce } from 'lodash';
 import InfiniteScroll from 'react-infinite-scroll-component';
@@ -43,9 +45,29 @@ const SearchPage = () => {
         maxPrice: '',
         sortBy: 'newest',
         category: 'all',
+        subCategory: 'all',
     });
     const [categories, setCategories] = useState([]);
+    const allSubCategory = useSelector((state) => state.product.allSubCategory) || [];
     const [showScrollToTop, setShowScrollToTop] = useState(false);
+
+    const isInvalidPriceRange = Boolean(
+        filters.minPrice &&
+            filters.maxPrice &&
+            Number(filters.minPrice) > Number(filters.maxPrice)
+    );
+
+    const filteredSubCategories = useMemo(() => {
+        if (filters.category === 'all') return allSubCategory;
+        return allSubCategory.filter((sub) =>
+            Array.isArray(sub.category)
+                ? sub.category.some(
+                      (c) => String(c?._id || c) === String(filters.category)
+                  )
+                : String(sub.category?._id || sub.category || '') ===
+                  String(filters.category)
+        );
+    }, [allSubCategory, filters.category]);
 
     const params = useLocation();
     const navigate = useNavigate();
@@ -65,11 +87,16 @@ const SearchPage = () => {
         setFilters((prev) => ({
             ...prev,
             [name]: value,
+            ...(name === 'category' ? { subCategory: 'all' } : {}),
         }));
     };
 
     // Fetch initial products with filters
     const fetchInitialProducts = useCallback(async () => {
+        if (isInvalidPriceRange) {
+            setLoadingInitial(false);
+            return;
+        }
         try {
             if (initialPage === 1) {
                 setLoadingInitial(true);
@@ -87,6 +114,8 @@ const SearchPage = () => {
                 sort: filters.sortBy,
                 category:
                     filters.category !== 'all' ? filters.category : undefined,
+                subCategory:
+                    filters.subCategory !== 'all' ? filters.subCategory : undefined,
             };
 
             const response = await Axios({
@@ -107,7 +136,7 @@ const SearchPage = () => {
         } finally {
             setLoadingInitial(false);
         }
-    }, [initialPage, filters]);
+    }, [initialPage, filters, isInvalidPriceRange]);
 
     // Fetch categories
     const fetchCategories = useCallback(async () => {
@@ -128,11 +157,13 @@ const SearchPage = () => {
     const executeSearch = useCallback(
         async (query, pageNum = 1, isLoadMore = false) => {
             const trimmed = String(query || '').trim();
-            if (!trimmed) {
-                setData([]);
-                setTotalCount(0);
-                setTotalPage(1);
-                setHasMore(false);
+            if (!trimmed || isInvalidPriceRange) {
+                if (!trimmed) {
+                    setData([]);
+                    setTotalCount(0);
+                    setTotalPage(1);
+                    setHasMore(false);
+                }
                 setLoading(false);
                 return;
             }
@@ -156,6 +187,10 @@ const SearchPage = () => {
                     ...(filters.category &&
                         filters.category !== 'all' && {
                             category: filters.category,
+                        }),
+                    ...(filters.subCategory &&
+                        filters.subCategory !== 'all' && {
+                            subCategory: filters.subCategory,
                         }),
                 };
 
@@ -191,7 +226,7 @@ const SearchPage = () => {
                 }
             }
         },
-        [filters, language]
+        [filters, language, isInvalidPriceRange]
     );
 
     const executeSearchRef = useRef(executeSearch);
@@ -220,6 +255,7 @@ const SearchPage = () => {
             maxPrice: '',
             sortBy: 'newest',
             category: 'all',
+            subCategory: 'all',
         });
         setSearchQuery('');
         setData([]);
@@ -251,6 +287,21 @@ const SearchPage = () => {
     useEffect(() => {
         fetchCategories();
     }, [fetchCategories]);
+
+    // Refresh product grid in real time when menu stock/status/price changes
+    useEffect(() => {
+        const socket = getSocket();
+        if (!socket) return;
+        const handleProductUpdated = () => {
+            if (trimmedSearchQuery) {
+                executeSearchRef.current(trimmedSearchQuery, 1, false);
+            } else {
+                fetchInitialProducts();
+            }
+        };
+        socket.on('product:updated', handleProductUpdated);
+        return () => socket.off('product:updated', handleProductUpdated);
+    }, [trimmedSearchQuery, fetchInitialProducts]);
 
     // Load more initial products
     const loadMoreInitialProducts = () => {
@@ -340,7 +391,7 @@ const SearchPage = () => {
                             <SelectValue placeholder={t('search.sort')} />
                         </SelectTrigger>
 
-                        <SelectContent className="bg-popover border border-border rounded-xl shadow-lg cursor-pointer">
+                        <SelectContent className="bg-card dark:bg-zinc-900 border border-border rounded-xl shadow-lg cursor-pointer">
                             <SelectItem
                                 value="newest"
                                 className="cursor-pointer"
@@ -372,7 +423,7 @@ const SearchPage = () => {
                             <SelectValue placeholder={t('search.category')} />
                         </SelectTrigger>
 
-                        <SelectContent className="bg-popover border border-border rounded-xl shadow-lg cursor-pointer">
+                        <SelectContent className="bg-card dark:bg-zinc-900 border border-border rounded-xl shadow-lg cursor-pointer">
                             <SelectItem value="all" className="cursor-pointer">
                                 {t('search.all')}
                             </SelectItem>
@@ -387,7 +438,39 @@ const SearchPage = () => {
                         </SelectContent>
                     </Select>
                 </div>
+
+                <div className="flex items-center gap-2.5 text-sm">
+                    <Label htmlFor="subCategory">{t('search.subCategory')}</Label>
+                    <Select
+                        value={filters.subCategory}
+                        onValueChange={(value) =>
+                            handleFilterChange({
+                                target: { name: 'subCategory', value },
+                            })
+                        }
+                    >
+                        <SelectTrigger className="w-44 text-sm border-border/80 focus:border-primary focus:ring-1 focus:ring-primary/30 rounded-xl bg-background">
+                            <SelectValue placeholder={t('search.subCategory')} />
+                        </SelectTrigger>
+
+                        <SelectContent className="bg-card dark:bg-zinc-900 border border-border rounded-xl shadow-lg cursor-pointer">
+                            <SelectItem value="all" className="cursor-pointer">
+                                {t('search.all')}
+                            </SelectItem>
+                            {filteredSubCategories.map((sub) => (
+                                <SelectItem key={sub._id} value={sub._id}>
+                                    {localize(sub, 'name')}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
             </div>
+            {isInvalidPriceRange && (
+                <p className="mt-3 text-xs font-medium text-destructive">
+                    {t('product.minGtMaxErr')}
+                </p>
+            )}
         </div>
     );
 
