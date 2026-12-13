@@ -14,7 +14,7 @@ import CheckoutIdempotencyModel from "../models/checkoutIdempotency.model.js";
 import {
     updateProductStock,
     restoreProductStock,
-    awardOrderPoints,
+    recordUserOrderHistory,
 } from "../utils/productStockUpdater.js";
 import { runTransactionWithRetry, abortTransactionWith } from "../utils/transaction.js";
 import {
@@ -72,7 +72,7 @@ const MAX_CHECKOUT_ITEMS = 100;
 const MAX_ITEM_QTY = 999;
 const MAX_NOTES_LEN = 500;
 const DEFAULT_UNPAGINATED_LIMIT = 200;
-const IDEMPOTENCY_KEY_REGEX = /^[A-Za-z0-9_.:-]{8,128}$/;
+export const IDEMPOTENCY_KEY_REGEX = /^[A-Za-z0-9_.:-]{8,128}$/;
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 const IDEMPOTENCY_LOCK_MS = 60 * 1000;
 const IDEMPOTENCY_WAIT_MAX_MS = 1_500;
@@ -136,7 +136,7 @@ function buildCheckoutRequestHash({
     return hashToken(JSON.stringify(canonicalPayload));
 }
 
-async function claimCheckoutIdempotencyKey({ userId, key, requestHash }) {
+export async function claimCheckoutIdempotencyKey({ userId, key, requestHash }) {
     await ensureCheckoutIdempotencyReady();
 
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -306,7 +306,7 @@ async function claimCheckoutIdempotencyKey({ userId, key, requestHash }) {
     };
 }
 
-async function markCheckoutIdempotencyFailed(recordId) {
+export async function markCheckoutIdempotencyFailed(recordId) {
     if (!recordId) return;
     try {
         await CheckoutIdempotencyModel.updateOne(
@@ -315,6 +315,25 @@ async function markCheckoutIdempotencyFailed(recordId) {
         );
     } catch (err) {
         console.error("[CheckoutIdempotency] Failed to mark record failed:", err?.message || err);
+    }
+}
+
+export async function markCheckoutIdempotencyCompleted(recordId, responseStatus, responseBody) {
+    if (!recordId) return;
+    try {
+        await CheckoutIdempotencyModel.updateOne(
+            { _id: recordId, status: "processing" },
+            {
+                $set: {
+                    status: "completed",
+                    responseStatus,
+                    responseBody,
+                    lockExpiresAt: null,
+                },
+            }
+        );
+    } catch (err) {
+        console.error("[CheckoutIdempotency] Failed to mark record completed:", err?.message || err);
     }
 }
 
@@ -1447,8 +1466,6 @@ export async function paymentController(request, response) {
                         customerContact: cleanCustomerContact,
                         subTotalAmt: item.itemSubTotal,
                         totalAmt: itemTotal,
-                        earnedPoints: 0,
-                        points_earned: 0,
                         status: "confirmed",
                         orderType,
                         tableNumber: resolvedTableNumber,
@@ -1480,7 +1497,7 @@ export async function paymentController(request, response) {
                     throw createDomainError(400, stockUpdateResult.message);
                 }
 
-                await awardOrderPoints(newOrders, session);
+                await recordUserOrderHistory(newOrders, session);
 
                 const cartItemIds = verifiedItems.map((item) => item.cartItemId).filter(Boolean);
                 if (cartItemIds.length > 0) {
@@ -1530,7 +1547,6 @@ export async function paymentController(request, response) {
                 verifiedItems.map((el, idx) => {
                     const itemDiscount = itemDiscounts[idx];
                     const itemTotal = Math.max(0, el.itemSubTotal - itemDiscount);
-                    const itemPoints = Math.floor(itemTotal / 10000);
                     return {
                         userId,
                         orderId: `TEMP-${new mongoose.Types.ObjectId()}`,
@@ -1552,8 +1568,6 @@ export async function paymentController(request, response) {
                         customerContact: cleanCustomerContact,
                         subTotalAmt: el.itemSubTotal,
                         totalAmt: itemTotal,
-                        earnedPoints: itemPoints,
-                        points_earned: itemPoints,
                         status: "pending",
                         isTemporary: true,
                         voucherCode: regularVoucher?.code || null,
@@ -1801,7 +1815,7 @@ export async function updateOrderStatusController(request, response) {
                         }
                     }
 
-                    await awardOrderPoints(unpaidSiblings, session);
+                    await recordUserOrderHistory(unpaidSiblings, session);
                 }
             } else if (status === "Đã hủy" || status === "Hoàn tiền") {
                 const paidSiblings = siblingOrders.filter((s) => isOrderPaid(s));
@@ -1824,64 +1838,6 @@ export async function updateOrderStatusController(request, response) {
                             await VoucherModel.updateOne(
                                 { code: vCode, usersUsed: vUserId },
                                 { $pull: { usersUsed: vUserId } },
-                                { session }
-                            );
-                        }
-                    }
-
-                    // Deduct previously earned loyalty points (clamped >= 0, idempotent via pointsHistory)
-                    const pointsByUser = new Map();
-                    for (const ps of paidSiblings) {
-                        if (!ps.userId) continue;
-                        const pts = Math.max(0, Math.floor(Number(ps.earnedPoints || ps.points_earned || 0)));
-                        if (pts <= 0) continue;
-                        const uidStr = ps.userId.toString();
-                        if (!pointsByUser.has(uidStr)) {
-                            pointsByUser.set(uidStr, { userId: ps.userId, orders: [] });
-                        }
-                        pointsByUser.get(uidStr).orders.push({ orderId: ps.orderId, points: pts });
-                    }
-
-                    for (const { userId: uid, orders: userPaidOrders } of pointsByUser.values()) {
-                        const userDoc = await UserModel.findById(uid)
-                            .select("rewardsPoint pointsHistory")
-                            .session(session);
-                        if (!userDoc) continue;
-
-                        const earnedOrderIds = new Set(
-                            (userDoc.pointsHistory || [])
-                                .filter((h) => h.type === "earned")
-                                .map((h) => h.orderId)
-                        );
-                        const reversedOrderIds = new Set(
-                            (userDoc.pointsHistory || [])
-                                .filter((h) => h.type === "admin_adjustment" && h.points < 0)
-                                .map((h) => h.orderId)
-                        );
-
-                        let deductTotal = 0;
-                        const adjustments = [];
-                        for (const entry of userPaidOrders) {
-                            if (earnedOrderIds.has(entry.orderId) && !reversedOrderIds.has(entry.orderId)) {
-                                deductTotal += entry.points;
-                                adjustments.push({
-                                    orderId: entry.orderId,
-                                    points: -entry.points,
-                                    type: "admin_adjustment",
-                                    description: `Thu hồi điểm do đơn hàng ${entry.orderId} chuyển sang "${status}"`,
-                                    createdAt: now,
-                                });
-                            }
-                        }
-
-                        if (adjustments.length > 0) {
-                            const nextPoints = Math.max(0, (Number(userDoc.rewardsPoint) || 0) - deductTotal);
-                            await UserModel.updateOne(
-                                { _id: uid },
-                                {
-                                    $set: { rewardsPoint: nextPoints },
-                                    $push: { pointsHistory: { $each: adjustments } },
-                                },
                                 { session }
                             );
                         }
@@ -2326,7 +2282,7 @@ export async function handleSePayWebhook(request, response) {
                             }
                         }
 
-                        await awardOrderPoints([bookingOrder], dbSession);
+                        await recordUserOrderHistory([bookingOrder], dbSession);
                     }
 
                     emailData = {
@@ -2456,7 +2412,6 @@ export async function handleSePayWebhook(request, response) {
                         const itemVoucherDisc = voucherDiscounts[idx];
                         const itemDepositDisc = depositDiscounts[idx];
                         const itemNetTotal = Math.max(0, itemSub - itemVoucherDisc - itemDepositDisc);
-                        const itemPoints = Math.floor(itemNetTotal / 10000);
 
                         return {
                             userId: customerUserId,
@@ -2488,8 +2443,6 @@ export async function handleSePayWebhook(request, response) {
                             voucherDiscount: itemVoucherDisc,
                             bookingId: tableOrder.bookingId || null,
                             depositAmount: itemDepositDisc,
-                            earnedPoints: itemPoints,
-                            points_earned: itemPoints,
                             status: "completed",
                             isPaid: true,
                             isTemporary: false,
@@ -2531,7 +2484,7 @@ export async function handleSePayWebhook(request, response) {
                         dbSession
                     );
 
-                    await awardOrderPoints(createdOrders, dbSession);
+                    await recordUserOrderHistory(createdOrders, dbSession);
 
                     const allServed = tableOrder.items.every((i) => i.status === "served");
                     if (allServed) {
@@ -2704,8 +2657,8 @@ export async function handleSePayWebhook(request, response) {
                     }
                 }
 
-                // H5: Award loyalty points inside transaction AFTER updateProductStock succeeds
-                await awardOrderPoints(orders, dbSession);
+                // Record orderHistory inside transaction AFTER updateProductStock succeeds
+                await recordUserOrderHistory(orders, dbSession);
 
                 emailData = {
                     type: "standard_order",

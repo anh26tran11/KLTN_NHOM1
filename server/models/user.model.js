@@ -1,30 +1,5 @@
 import mongoose from "mongoose";
 
-// Define points history schema
-const pointsHistorySchema = new mongoose.Schema({
-    orderId: {
-        type: String,
-        required: true
-    },
-    points: {
-        type: Number,
-        required: true
-    },
-    type: {
-        type: String,
-        enum: ['earned', 'redemption', 'expired', 'admin_adjustment'],
-        required: true
-    },
-    description: {
-        type: String,
-        required: true
-    },
-    createdAt: {
-        type: Date,
-        default: Date.now
-    }
-});
-
 const userSchema = new mongoose.Schema({
     name: {
         type: String,
@@ -164,12 +139,6 @@ const userSchema = new mongoose.Schema({
         enum: ["active", "suspended", "inactive", "on_leave"],
         default: "active",
     },
-    rewardsPoint: {
-        type: Number,
-        default: 0,
-        min: 0,
-    },
-    pointsHistory: [pointsHistorySchema],
 }, {
     timestamps: true
 })

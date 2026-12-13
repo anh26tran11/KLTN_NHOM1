@@ -75,35 +75,6 @@ const orderSchema = new mongoose.Schema({
         ref: 'user',
         default: null
     },
-    points_used: {
-        type: Number,
-        default: 0,
-        min: 0
-    },
-    points_value: {
-        type: Number,
-        default: 0,
-        min: 0
-    },
-    points_earned: {
-        type: Number,
-        default: 0,
-        min: 0
-    },
-    points_rate: {
-        type: Number,
-        default: 100, // 1 point = 100 VND
-        min: 1
-    },
-    points_expiry_date: {
-        type: Date,
-        default: function () {
-            // Points expire after 1 year by default
-            const expiryDate = new Date();
-            expiryDate.setFullYear(expiryDate.getFullYear() + 1);
-            return expiryDate;
-        }
-    },
     subTotalAmt: {
         type: Number,
         default: 0,
@@ -124,14 +95,6 @@ const orderSchema = new mongoose.Schema({
         type: String,
         enum: ["pending", "confirmed", "processing", "ready", "shipped", "delivered", "completed", "cancelled"],
         default: "pending"
-    },
-    earnedPoints: {
-        type: Number,
-        default: 0
-    },
-    usedPoints: {
-        type: Number,
-        default: 0
     },
     isPaid: {
         type: Boolean,
@@ -248,7 +211,6 @@ orderSchema.index({ voucherCode: 1 });
 orderSchema.index({ invoice_receipt: 1 });
 orderSchema.index({ bookingId: 1 });
 
-// Loyalty points are awarded atomically inside DB transactions via awardOrderPoints() in productStockUpdater.js
 const OrderModel = mongoose.model("order", orderSchema);
 
 export default OrderModel;

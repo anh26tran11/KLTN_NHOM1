@@ -189,38 +189,16 @@ export async function restoreProductStock(orderIds, session) {
 }
 
 /**
- * Atomically awards loyalty points & records orderHistory inside an optional MongoDB session.
- * Replaces the non-transactional orderSchema.post('save') hook.
+ * Atomically records orderHistory on the customer's user document inside an optional MongoDB session.
  */
-export async function awardOrderPoints(orders, session) {
+export async function recordUserOrderHistory(orders, session) {
     const list = Array.isArray(orders) ? orders : [orders];
     for (const doc of list) {
         if (!doc || !doc.userId || !doc.isPaid || doc.status === "cancelled") continue;
-        const points = Math.max(0, Math.floor(Number(doc.earnedPoints || doc.points_earned || 0)));
-        if (points > 0) {
-            await UserModel.updateOne(
-                { _id: doc.userId, "pointsHistory.orderId": { $ne: doc.orderId } },
-                {
-                    $inc: { rewardsPoint: points },
-                    $addToSet: { orderHistory: doc._id },
-                    $push: {
-                        pointsHistory: {
-                            orderId: doc.orderId,
-                            points,
-                            type: "earned",
-                            description: `Tích điểm từ đơn hàng ${doc.orderId}`,
-                            createdAt: new Date(),
-                        },
-                    },
-                },
-                session ? { session } : {}
-            );
-        } else {
-            await UserModel.updateOne(
-                { _id: doc.userId },
-                { $addToSet: { orderHistory: doc._id } },
-                session ? { session } : {}
-            );
-        }
+        await UserModel.updateOne(
+            { _id: doc.userId },
+            { $addToSet: { orderHistory: doc._id } },
+            session ? { session } : {}
+        );
     }
 }
