@@ -35,6 +35,8 @@ const CheckoutPage = () => {
     const [loading, setLoading] = useState(false);
     const inFlightCheckoutRef = useRef(false);
     const checkoutIdemRef = useRef({ fingerprint: '', key: '' });
+    const inFlightKitchenRef = useRef(false);
+    const kitchenIdemRef = useRef({ fingerprint: '', key: '' });
     const [selectedItems, setSelectedItems] = useState([]);
                 const [showVouchers, setShowVouchers] = useState(false);
     const [selectedVouchers, setSelectedVouchers] = useState({
@@ -764,6 +766,8 @@ const CheckoutPage = () => {
     };
 
     const executePlaceOrderToKitchen = async () => {
+        if (inFlightKitchenRef.current) return;
+        inFlightKitchenRef.current = true;
         try {
             setLoading(true);
             const items = filteredItems.map((item) => ({
@@ -773,17 +777,38 @@ const CheckoutPage = () => {
                 notes: item.notes || '',
                 selectedOptions: item.selectedOptions || [],
             }));
+            const appliedVoucherCode = selectedVouchers.regular?.code || '';
+            const fingerprint = JSON.stringify({
+                tableNumber,
+                voucherCode: appliedVoucherCode,
+                items: items.map((i) => ({
+                    p: i.productId,
+                    c: i.cartItemId || null,
+                    q: i.quantity,
+                    n: i.notes,
+                    o: i.selectedOptions,
+                })),
+            });
+            let idempotencyKey = kitchenIdemRef.current.key;
+            if (!idempotencyKey || kitchenIdemRef.current.fingerprint !== fingerprint) {
+                idempotencyKey = generateCheckoutIdempotencyKey();
+                kitchenIdemRef.current = { fingerprint, key: idempotencyKey };
+            }
 
             const response = await Axios({
                 ...SummaryApi.customer_place_table_order,
+                headers: {
+                    'Idempotency-Key': idempotencyKey,
+                },
                 data: {
                     tableNumber: tableNumber,
                     items,
-                    voucherCode: selectedVouchers.regular?.code || '',
+                    voucherCode: appliedVoucherCode,
                 },
             });
 
             if (response.data.success) {
+                kitchenIdemRef.current = { fingerprint: '', key: '' };
                 toast.success(
                     isOrderingMore
                         ? t('checkoutExt.addedMoreDishesToast', {
@@ -809,6 +834,11 @@ const CheckoutPage = () => {
             }
         } catch (error) {
             console.error('Error placing order to kitchen:', error);
+            const status = error?.response?.status;
+            const isInProgress = Boolean(error?.response?.data?.inProgress);
+            if (status && status >= 400 && status < 500 && !isInProgress) {
+                kitchenIdemRef.current = { fingerprint: '', key: '' };
+            }
             const errMsg =
                 error.response?.data?.message ||
                 t('checkoutExt.sendToKitchenErr');
@@ -830,6 +860,7 @@ const CheckoutPage = () => {
                     .catch(() => {});
             }
         } finally {
+            inFlightKitchenRef.current = false;
             setLoading(false);
             setShowConfirmModal({ show: false, type: '' });
         }

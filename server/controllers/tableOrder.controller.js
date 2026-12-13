@@ -8,7 +8,16 @@ import NotificationModel from '../models/notification.model.js';
 import VoucherModel from '../models/voucher.model.js';
 import BookingModel from '../models/booking.model.js';
 import mongoose from 'mongoose';
-import { getUniquePaymentCode, getTestAmount, pricewithDiscount, resolveVerifiedOptions } from './order.controller.js';
+import {
+    getUniquePaymentCode,
+    getTestAmount,
+    pricewithDiscount,
+    resolveVerifiedOptions,
+    IDEMPOTENCY_KEY_REGEX,
+    claimCheckoutIdempotencyKey,
+    markCheckoutIdempotencyCompleted,
+    markCheckoutIdempotencyFailed,
+} from './order.controller.js';
 import { updateProductStock } from '../utils/productStockUpdater.js';
 import { runTransactionWithRetry } from '../utils/transaction.js';
 import {
@@ -16,7 +25,7 @@ import {
     buildOtherActiveTableOrderFilter,
 } from '../utils/orderStateMachine.js';
 import { generateVietQR, getPublicPaymentConfig } from '../config/sepay.js';
-import { emitKitchenNewOrder, emitDishReady, emitTableOrderUpdated, emitNotification, emitBookingUpdated } from '../socket/appSocket.js';
+import { emitKitchenNewOrder, emitDishReady, emitTableOrderUpdated, emitNotification, emitBookingUpdated, emitTableUpdated } from '../socket/appSocket.js';
 import {
     buildCustomerBookingOwnerOr,
     resolveCustomerUserIdForTableOrder,
@@ -28,6 +37,7 @@ import {
     parseStrictInt,
     normalizeVNPhone,
     getVietnamNowParts,
+    hashToken,
     handleControllerError
 } from '../utils/validation.js';
 
@@ -490,6 +500,7 @@ export async function staffAddItemsToTableOrder(request, response) {
             orderId: tableOrder._id
         });
         emitTableOrderUpdated(tableOrder);
+        emitTableUpdated(claimedTable);
 
         await NotificationModel.create({
             title: `Bàn ${actualTableNumber} có món mới!`,
@@ -761,10 +772,12 @@ export async function confirmTableOrderPayment(request, response) {
 
         let claimedOrder = null;
         let completedBooking = null;
+        let releasedTable = null;
 
         await runTransactionWithRetry(async (session) => {
             claimedOrder = null;
             completedBooking = null;
+            releasedTable = null;
 
             const currentMeta = await TableOrderModel.findOne({
                 _id: orderId,
@@ -811,15 +824,6 @@ export async function confirmTableOrderPayment(request, response) {
                 const emptyErr = new Error('Đơn hàng bàn không có món ăn nào');
                 emptyErr.statusCode = 400;
                 throw emptyErr;
-            }
-
-            const unfinishedItems = claimedOrder.items.filter((item) => item.status !== 'served');
-            if (unfinishedItems.length > 0) {
-                const unservedErr = new Error(
-                    `Không thể đóng bàn khi còn ${unfinishedItems.length} món chưa được phục vụ xong`
-                );
-                unservedErr.statusCode = 400;
-                throw unservedErr;
             }
 
             const hadVoucher = Boolean(claimedOrder.voucherId || claimedOrder.voucherCode);
@@ -918,7 +922,6 @@ export async function confirmTableOrderPayment(request, response) {
                 const itemVoucherDisc = voucherShares[idx];
                 const itemDepositDisc = depositShares[idx];
                 const itemNetTotal = Math.max(0, itemSub - itemVoucherDisc - itemDepositDisc);
-                const itemPoints = Math.floor(itemNetTotal / 10000);
 
                 return {
                     userId: customerUserId,
@@ -946,8 +949,6 @@ export async function confirmTableOrderPayment(request, response) {
                     voucherDiscount: itemVoucherDisc,
                     bookingId: claimedOrder.bookingId || null,
                     depositAmount: itemDepositDisc,
-                    earnedPoints: itemPoints,
-                    points_earned: itemPoints,
                     status: 'completed',
                     isPaid: true,
                     paidAt,
@@ -968,61 +969,33 @@ export async function confirmTableOrderPayment(request, response) {
 
             completedBooking = await completeMatchingBookingForPaidTableOrder(claimedOrder, session);
 
-            // Explicitly record orderHistory (even when totalEarnedPoints === 0) & deduplicate points by finalPaymentId
             if (customerUserId) {
-                const totalEarnedPoints = orderRecords.reduce((s, o) => s + (o.earnedPoints || 0), 0);
-                if (totalEarnedPoints > 0) {
-                    const pointsRes = await UserModel.updateOne(
-                        { _id: customerUserId, 'pointsHistory.orderId': { $ne: finalPaymentId } },
-                        {
-                            $inc: { rewardsPoint: totalEarnedPoints },
-                            $addToSet: { orderHistory: { $each: createdOrderIds } },
-                            $push: {
-                                pointsHistory: {
-                                    orderId: finalPaymentId,
-                                    points: totalEarnedPoints,
-                                    type: 'earned',
-                                    description: `Tích điểm từ hóa đơn bàn ${claimedOrder.tableNumber} (${finalPaymentId})`,
-                                    createdAt: paidAt
-                                }
-                            }
-                        },
-                        { session }
-                    );
-                    if (pointsRes.matchedCount === 0) {
-                        await UserModel.updateOne(
-                            { _id: customerUserId },
-                            { $addToSet: { orderHistory: { $each: createdOrderIds } } },
-                            { session }
-                        );
-                    }
-                } else {
-                    await UserModel.updateOne(
-                        { _id: customerUserId },
-                        { $addToSet: { orderHistory: { $each: createdOrderIds } } },
-                        { session }
-                    );
-                }
+                await UserModel.updateOne(
+                    { _id: customerUserId },
+                    { $addToSet: { orderHistory: { $each: createdOrderIds } } },
+                    { session }
+                );
             }
 
-            // Release table only if no other active/ending order exists on it and table is occupied (preserve maintenance)
+            // Release table ONLY when all dishes are served AND no other active order exists (FUNC-TT27/28/29)
+            const allItemsServed = claimedOrder.items.every((item) => item.status === 'served');
             const otherActiveFilter = buildOtherActiveTableOrderFilter(claimedOrder);
             const hasOtherActive = otherActiveFilter
                 ? await TableOrderModel.exists(otherActiveFilter).session(session)
                 : false;
 
-            if (!hasOtherActive) {
+            if (allItemsServed && !hasOtherActive) {
                 if (claimedOrder.tableId) {
-                    await TableModel.findOneAndUpdate(
+                    releasedTable = await TableModel.findOneAndUpdate(
                         { _id: claimedOrder.tableId, status: 'occupied' },
                         { $set: { status: 'available' } },
-                        { session }
+                        { session, new: true }
                     );
                 } else if (claimedOrder.tableNumber) {
-                    await TableModel.findOneAndUpdate(
+                    releasedTable = await TableModel.findOneAndUpdate(
                         { tableNumber: claimedOrder.tableNumber, status: 'occupied' },
                         { $set: { status: 'available' } },
-                        { session }
+                        { session, new: true }
                     );
                 }
             }
@@ -1033,6 +1006,9 @@ export async function confirmTableOrderPayment(request, response) {
             emitBookingUpdated(completedBooking);
         }
         emitTableOrderUpdated(claimedOrder);
+        if (releasedTable) {
+            emitTableUpdated(releasedTable);
+        }
 
         const depositSurplus = Math.max(
             0,
@@ -1271,17 +1247,21 @@ export async function updateKitchenItemStatus(request, response) {
             if (otherActiveFilter) {
                 const hasOtherActive = await TableOrderModel.exists(otherActiveFilter);
                 if (!hasOtherActive) {
+                    let released = null;
                     if (tableOrder.tableId) {
-                        await TableModel.findOneAndUpdate(
+                        released = await TableModel.findOneAndUpdate(
                             { _id: tableOrder.tableId, status: 'occupied' },
-                            { $set: { status: 'available' } }
+                            { $set: { status: 'available' } },
+                            { new: true }
                         );
                     } else if (tableOrder.tableNumber) {
-                        await TableModel.findOneAndUpdate(
+                        released = await TableModel.findOneAndUpdate(
                             { tableNumber: tableOrder.tableNumber, status: 'occupied' },
-                            { $set: { status: 'available' } }
+                            { $set: { status: 'available' } },
+                            { new: true }
                         );
                     }
+                    if (released) emitTableUpdated(released);
                 }
             }
         }
@@ -1452,17 +1432,21 @@ export async function cancelTableOrder(request, response) {
         if (otherActiveFilter) {
             const hasOtherActive = await TableOrderModel.exists(otherActiveFilter);
             if (!hasOtherActive) {
+                let released = null;
                 if (cancelledOrder.tableId) {
-                    await TableModel.findOneAndUpdate(
+                    released = await TableModel.findOneAndUpdate(
                         { _id: cancelledOrder.tableId, status: 'occupied' },
-                        { $set: { status: 'available' } }
+                        { $set: { status: 'available' } },
+                        { new: true }
                     );
                 } else if (cancelledOrder.tableNumber) {
-                    await TableModel.findOneAndUpdate(
+                    released = await TableModel.findOneAndUpdate(
                         { tableNumber: cancelledOrder.tableNumber, status: 'occupied' },
-                        { $set: { status: 'available' } }
+                        { $set: { status: 'available' } },
+                        { new: true }
                     );
                 }
+                if (released) emitTableUpdated(released);
             }
         }
 
@@ -1639,12 +1623,27 @@ export async function getCustomerActiveDishes(request, response) {
 
 // 12. Customer places table order (Gửi món tới bếp - Chưa thanh toán ngay)
 export async function customerPlaceTableOrder(request, response) {
+    let idempotencyRecordId = null;
     try {
         const userId = request.userId;
         const user = request.user;
         const callerIsStaff = Boolean(user && isStaff(user.role));
 
         const { tableNumber, tableId, items, voucherCode } = request.body || {};
+
+        const rawIdempotencyKey = request.headers?.['idempotency-key'];
+        let idempotencyKey = null;
+        if (rawIdempotencyKey !== undefined && rawIdempotencyKey !== null && String(rawIdempotencyKey).trim() !== '') {
+            const trimmedKey = String(rawIdempotencyKey).trim();
+            if (!IDEMPOTENCY_KEY_REGEX.test(trimmedKey)) {
+                return response.status(400).json({
+                    message: 'Idempotency-Key không hợp lệ (8-128 ký tự gồm chữ, số, _, ., :, -)',
+                    error: true,
+                    success: false
+                });
+            }
+            idempotencyKey = `table_order:${trimmedKey}`;
+        }
 
         if (voucherCode !== undefined && voucherCode !== null && typeof voucherCode !== 'string') {
             return response.status(400).json({
@@ -1887,6 +1886,35 @@ export async function customerPlaceTableOrder(request, response) {
         const isNewCustomerOrder = tableOrder.isNew;
         await recalculateTableOrderTotals(tableOrder);
 
+        // Atomic Idempotency-Key guard right before mutating DB so failed validations never consume keys (FUNC-DM13)
+        if (idempotencyKey && userId) {
+            const requestHash = hashToken(JSON.stringify({
+                tableId: String(actualTableId),
+                voucherCode: typeof voucherCode === 'string' ? voucherCode.trim().toUpperCase() : '',
+                items: itemsToAdd.map((i) => ({
+                    p: String(i.productId),
+                    q: i.quantity,
+                    n: i.notes || '',
+                    o: i.selectedOptions || [],
+                })),
+            }));
+            const claim = await claimCheckoutIdempotencyKey({
+                userId,
+                key: idempotencyKey,
+                requestHash,
+            });
+            if (claim.action === 'replay') {
+                if (typeof response.setHeader === 'function') {
+                    response.setHeader('Idempotency-Replayed', 'true');
+                }
+                return response.status(claim.status || 200).json(claim.payload);
+            }
+            if (claim.action === 'conflict') {
+                return response.status(claim.status || 409).json(claim.payload);
+            }
+            idempotencyRecordId = claim.recordId;
+        }
+
         // Atomic guard against concurrent switch to maintenance/inactive before committing order
         const previousTableStatus = targetTable.status;
         const claimedTable = await TableModel.findOneAndUpdate(
@@ -1895,6 +1923,7 @@ export async function customerPlaceTableOrder(request, response) {
             { new: true }
         );
         if (!claimedTable) {
+            await markCheckoutIdempotencyFailed(idempotencyRecordId);
             return response.status(409).json({
                 message: `Bàn ${actualTableNumber} đang bảo trì hoặc ngừng phục vụ, vui lòng chọn bàn khác`,
                 error: true,
@@ -1920,6 +1949,7 @@ export async function customerPlaceTableOrder(request, response) {
             orderId: tableOrder._id
         });
         emitTableOrderUpdated(tableOrder);
+        emitTableUpdated(claimedTable);
 
         try {
             await NotificationModel.create({
@@ -1974,13 +2004,17 @@ export async function customerPlaceTableOrder(request, response) {
             }
         }
 
-        return response.status(200).json({
+        const responsePayload = {
             message: `Đã gửi ${itemsToAdd.length} món tới bếp cho Bàn ${actualTableNumber}!`,
             error: false,
             success: true,
             data: tableOrder
-        });
+        };
+        await markCheckoutIdempotencyCompleted(idempotencyRecordId, 200, responsePayload);
+
+        return response.status(200).json(responsePayload);
     } catch (error) {
+        await markCheckoutIdempotencyFailed(idempotencyRecordId);
         return handleControllerError(response, error, 'Lỗi khi đặt món');
     }
 }
