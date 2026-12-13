@@ -13,8 +13,11 @@ import {
     handleControllerError
 } from "../utils/validation.js";
 import { buildCustomerBookingOwnerOr } from "../utils/publicTracking.js";
+import { emitTableUpdated } from "../socket/appSocket.js";
 
 const VALID_TABLE_STATUSES = ['available', 'occupied', 'reserved', 'maintenance'];
+const AVAILABILITY_START_MINUTES = 10 * 60; // 10:00
+const AVAILABILITY_END_MINUTES = 21 * 60 + 30; // 21:30
 
 const parseTableNumber = (raw) => {
     if (typeof raw !== "string") return null;
@@ -106,6 +109,8 @@ export async function createTableController(request, response) {
         const safeTable = savedTable.toObject();
         delete safeTable.qrCode;
         delete safeTable.qrCodeToken;
+
+        emitTableUpdated(safeTable);
 
         return response.status(201).json({
             message: "Tạo bàn thành công",
@@ -295,6 +300,8 @@ export async function updateTableController(request, response) {
             );
         }
 
+        emitTableUpdated(updatedTable);
+
         return response.status(200).json({
             message: "Cập nhật bàn thành công",
             data: updatedTable,
@@ -359,6 +366,8 @@ export async function deleteTableController(request, response) {
         }
 
         await TableModel.findByIdAndDelete(_id);
+
+        emitTableUpdated({ _id, deleted: true });
 
         return response.status(200).json({
             message: "Xóa bàn thành công",
@@ -426,6 +435,8 @@ export async function updateTableStatusController(request, response) {
                 success: false
             });
         }
+
+        emitTableUpdated(updatedTable);
 
         return response.status(200).json({
             message: "Cập nhật trạng thái bàn thành công",
@@ -524,6 +535,14 @@ export async function getTablesAvailabilityByTimeController(request, response) {
             });
         }
         const cleanTime = rawTime.trim();
+        const checkMinutes = timeToMinutes(cleanTime);
+        if (checkMinutes < AVAILABILITY_START_MINUTES || checkMinutes > AVAILABILITY_END_MINUTES) {
+            return response.status(400).json({
+                message: "Khung giờ kiểm tra phải nằm trong khoảng 10:00 – 21:30",
+                error: true,
+                success: false
+            });
+        }
 
         const parsedDuration = parseStrictNumber(rawDuration, { min: 0.25, max: 12 });
         if (parsedDuration === null) {

@@ -138,12 +138,12 @@ const normalizeVNPhone = (raw = '') => {
 
 const isValidVNPhone = (raw = '') => {
     const p = normalizeVNPhone(raw);
-    return /^0[1-9][0-9]{8,9}$/.test(p);
+    return /^0(3|5|7|8|9)[0-9]{8}$/.test(p);
 };
 
 const isValidEmail = (raw = '') => {
     const e = String(raw).trim();
-    if (!e) return true;
+    if (!e) return false;
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 };
 
@@ -1763,7 +1763,8 @@ const BookingPage = () => {
                                             htmlFor="email"
                                             className="text-sm font-semibold text-foreground"
                                         >
-                                            {t('booking.email')}
+                                            {t('booking.email')}{' '}
+                                            <span className="text-red-500">*</span>
                                         </Label>
                                         <span className="text-[11px] text-muted-foreground">
                                             {t('bookingExt.emailHelper')}
@@ -1781,6 +1782,7 @@ const BookingPage = () => {
                                             aria-invalid={showEmailError}
                                             className="h-11 pl-10 rounded-xl bg-background/50"
                                             placeholder={t('booking.emailPlaceholder')}
+                                            required
                                         />
                                     </div>
                                     {showEmailError && (

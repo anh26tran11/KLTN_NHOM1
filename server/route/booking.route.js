@@ -55,7 +55,7 @@ bookingRouter.get('/track/:code', publicTrackingLimiter, getPublicBookingTrackin
 bookingRouter.patch('/:id/share', auth, toggleBookingShareController);
 bookingRouter.post('/:id/share/regenerate', auth, regenerateBookingShareCodeController);
 
-bookingRouter.post('/create', bookingCreateIpLimiter, bookingCreatePhoneLimiter, createBookingController);
+bookingRouter.post('/create', auth, bookingCreateIpLimiter, bookingCreatePhoneLimiter, createBookingController);
 bookingRouter.post('/resend-deposit-email', auth, resendDepositEmailLimiter, resendBookingDepositEmailController);
 bookingRouter.get('/get-all', auth, requireRole('MANAGER', 'WAITER', 'CASHIER'), getAllBookingsController);
 bookingRouter.get('/my-bookings', auth, getMyBookingsController);

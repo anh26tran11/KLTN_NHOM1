@@ -43,6 +43,13 @@ const MIN_ADVANCE_MINUTES = 15; // Đặt trực tuyến cần trước ít nh�
 const MAX_ADVANCE_DAYS = 60; // Cho phép đặt trước tối đa 60 ngày
 const OPEN_MINUTES = 8 * 60; // 08:00
 const CLOSE_MINUTES = 22 * 60; // 22:00
+const LUNCH_START_MINUTES = 10 * 60; // 10:00
+const LUNCH_END_MINUTES = 13 * 60 + 30; // 13:30
+const DINNER_START_MINUTES = 17 * 60; // 17:00
+const DINNER_END_MINUTES = 21 * 60 + 30; // 21:30
+const isWithinServingShifts = (mins) =>
+    (mins >= LUNCH_START_MINUTES && mins <= LUNCH_END_MINUTES) ||
+    (mins >= DINNER_START_MINUTES && mins <= DINNER_END_MINUTES);
 const MAX_PENDING_UNPAID_PER_CONTACT = 3;
 const DEPOSIT_EMAIL_COOLDOWN_MS = 60 * 1000;
 
@@ -155,8 +162,6 @@ const parseGuestCount = (raw) => {
 // Create new booking
 export async function createBookingController(request, response) {
     try {
-        await expireStalePendingBookings();
-
         const {
             customerName,
             phone,
@@ -168,7 +173,7 @@ export async function createBookingController(request, response) {
             specialRequests
         } = request.body || {};
 
-        // Resolve optional authenticated caller via shared verifier (enforces tokenVersion & account status)
+        // Require authenticated user for creating bookings (FUNC-DB26)
         let verifiedUserId = request.userId || null;
         let verifiedRole = request.user?.role || null;
         if (!verifiedUserId) {
@@ -183,6 +188,15 @@ export async function createBookingController(request, response) {
                 }
             }
         }
+        if (!verifiedUserId) {
+            return response.status(401).json({
+                message: "Vui lòng đăng nhập trước khi đặt bàn",
+                error: true,
+                success: false
+            });
+        }
+
+        await expireStalePendingBookings();
 
         if (
             customerName === undefined || customerName === null ||
@@ -224,17 +238,21 @@ export async function createBookingController(request, response) {
         }
         const cleanPhone = normalizeVNPhone(phone);
 
-        let cleanEmail = "";
-        if (email !== undefined && email !== null && email !== "") {
-            if (typeof email !== "string" || !isValidEmail(email)) {
-                return response.status(400).json({
-                    message: "Địa chỉ email không đúng định dạng",
-                    error: true,
-                    success: false
-                });
-            }
-            cleanEmail = email.trim().toLowerCase();
+        if (typeof email !== "string" || !email.trim()) {
+            return response.status(400).json({
+                message: "Vui lòng nhập địa chỉ email",
+                error: true,
+                success: false
+            });
         }
+        if (!isValidEmail(email)) {
+            return response.status(400).json({
+                message: "Địa chỉ email không đúng định dạng",
+                error: true,
+                success: false
+            });
+        }
+        const cleanEmail = email.trim().toLowerCase();
 
         let cleanSpecialRequests = "";
         if (specialRequests !== undefined && specialRequests !== null) {
@@ -329,9 +347,9 @@ export async function createBookingController(request, response) {
             });
         }
 
-        if (targetMinutes < OPEN_MINUTES || targetMinutes > CLOSE_MINUTES) {
+        if (!isWithinServingShifts(targetMinutes)) {
             return response.status(400).json({
-                message: "Khung giờ đặt bàn nằm ngoài thời gian phục vụ của nhà hàng (08:00 – 22:00)",
+                message: "Khung giờ đặt bàn không hợp lệ. Nhà hàng nhận đặt bàn Ca Trưa (10:00 – 13:30) và Ca Tối (17:00 – 21:30)",
                 error: true,
                 success: false
             });
@@ -983,9 +1001,9 @@ export async function updateBookingController(request, response) {
                     success: false
                 });
             }
-            if (newMinutes < OPEN_MINUTES || newMinutes > CLOSE_MINUTES) {
+            if (!isWithinServingShifts(newMinutes)) {
                 return response.status(400).json({
-                    message: "Khung giờ đặt bàn nằm ngoài thời gian phục vụ của nhà hàng (08:00 – 22:00)",
+                    message: "Khung giờ đặt bàn không hợp lệ. Nhà hàng nhận đặt bàn Ca Trưa (10:00 – 13:30) và Ca Tối (17:00 – 21:30)",
                     error: true,
                     success: false
                 });
@@ -1659,9 +1677,9 @@ export async function getAvailableTablesForBookingController(request, response) 
             });
         }
 
-        if (targetMinutes < OPEN_MINUTES || targetMinutes > CLOSE_MINUTES) {
+        if (!isWithinServingShifts(targetMinutes)) {
             return response.status(400).json({
-                message: "Khung giờ đặt bàn nằm ngoài thời gian phục vụ của nhà hàng (08:00 – 22:00)",
+                message: "Khung giờ đặt bàn không hợp lệ. Nhà hàng nhận đặt bàn Ca Trưa (10:00 – 13:30) và Ca Tối (17:00 – 21:30)",
                 error: true,
                 success: false
             });

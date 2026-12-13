@@ -767,11 +767,10 @@ export async function forgotPasswordController(req, res) {
         const user = await findUserByEmailInsensitive(email);
 
         if (!user) {
-            return res.status(200).json({
-                message: genericMsg,
-                error: false,
-                success: true,
-                emailSent: false
+            return res.status(404).json({
+                message: "Email không tồn tại trong hệ thống",
+                error: true,
+                success: false
             });
         }
 

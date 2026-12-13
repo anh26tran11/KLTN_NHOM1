@@ -25,6 +25,7 @@ import EditTableModel from '@/components/EditTableModel';
 import NoData from '@/components/NoData';
 import BookingDatePicker from '@/components/BookingDatePicker';
 import { useLanguage } from '@/context/LanguageContext';
+import { getSocket } from '../utils/socket';
 
 const getTodayVNStr = () =>
     new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -185,6 +186,26 @@ const TableManagementPage = () => {
             fetchTablesByTime(filterDate, filterTime);
         }
     }, [activeTab, filterDate, filterTime, fetchTablesByTime]);
+
+    // Realtime table status synchronization across screens (FUNC-BA15/BA16)
+    useEffect(() => {
+        if (!user?._id) return;
+        const socket = getSocket();
+        const refreshTables = () => {
+            fetchTables();
+            if (activeTab === 'timeslot') {
+                fetchTablesByTime(filterDate, filterTime);
+            }
+        };
+        socket.on('table:updated', refreshTables);
+        socket.on('table_order:updated', refreshTables);
+        socket.on('booking:availability_changed', refreshTables);
+        return () => {
+            socket.off('table:updated', refreshTables);
+            socket.off('table_order:updated', refreshTables);
+            socket.off('booking:availability_changed', refreshTables);
+        };
+    }, [user?._id, activeTab, filterDate, filterTime, fetchTablesByTime]);
 
     const handleDeleteTable = async () => {
         try {

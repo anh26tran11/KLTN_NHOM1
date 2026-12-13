@@ -541,3 +541,24 @@ export function emitBookingDepositPaid(bookingData) {
             .catch(() => emitPublicTrackingUpdated(bookingData, null));
     }
 }
+
+export function emitTableUpdated(tableData) {
+    if (!ioInstance) return;
+    ioInstance.to("all_staff").emit("table:updated", {
+        _id: tableData?._id || null,
+        tableNumber: tableData?.tableNumber || null,
+        status: tableData?.status || null,
+        deleted: Boolean(tableData?.deleted),
+    });
+}
+
+export function emitProductUpdated(productData) {
+    if (!ioInstance || !productData) return;
+    ioInstance.emit("product:updated", {
+        _id: productData?._id || null,
+        status: productData?.status || null,
+        publish: productData?.publish,
+        stock: productData?.stock,
+        isDeleted: Boolean(productData?.isDeleted),
+    });
+}

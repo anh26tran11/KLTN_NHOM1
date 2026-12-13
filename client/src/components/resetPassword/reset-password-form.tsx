@@ -14,6 +14,7 @@ import Loading from '../Loading';
 import { Eye, EyeOff } from 'lucide-react';
 import { IoIosArrowRoundBack } from 'react-icons/io';
 import { useLanguage } from '@/context/LanguageContext';
+import { destroySocket } from '@/utils/socket';
 
 export function ResetPasswordForm({
     className,
@@ -120,6 +121,16 @@ export function ResetPasswordForm({
                 toast.success(response.data.message);
 
                 if (location?.state?.fromProfile) {
+                    // Persist newly rotated tokens after tokenVersion bump so profile stays signed in (FUNC-MK04/MK05)
+                    const nextAccessToken = response.data?.data?.accessToken;
+                    const nextRefreshToken = response.data?.data?.refreshToken;
+                    if (nextAccessToken) {
+                        localStorage.setItem('accesstoken', nextAccessToken);
+                    }
+                    if (nextRefreshToken) {
+                        localStorage.setItem('refreshToken', nextRefreshToken);
+                    }
+                    destroySocket();
                     navigate('/dashboard/profile');
                 } else {
                     navigate('/login');

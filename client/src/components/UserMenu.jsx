@@ -437,6 +437,13 @@ const UserMenu = ({ close }) => {
 
                             {['WAITER', 'CASHIER'].includes(user?.role) && (
                                 <>
+                                    {user?.role === 'WAITER' && (
+                                        <MenuLink
+                                            to="/dashboard/table"
+                                            label={t('userMenu.items.table')}
+                                            icon={Utensils}
+                                        />
+                                    )}
                                     <MenuLink
                                         to="/dashboard/table-orders"
                                         label={t('userMenu.items.tableOrders')}
