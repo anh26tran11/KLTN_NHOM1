@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
     BookOpen,
@@ -73,7 +73,9 @@ export default function KnowledgeManagementPage() {
     const [form, setForm] = useState(EMPTY_FORM);
     const [showEnSection, setShowEnSection] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [generatingKeywords, setGeneratingKeywords] = useState(false);
     const [formError, setFormError] = useState('');
+    const modalSessionRef = useRef(0);
 
     const [togglingId, setTogglingId] = useState('');
     const [deleteTarget, setDeleteTarget] = useState(null);
@@ -117,24 +119,34 @@ export default function KnowledgeManagementPage() {
         return () => clearTimeout(timer);
     }, [fetchDocs]);
 
+    const closeModal = useCallback(() => {
+        if (saving) return;
+        modalSessionRef.current += 1;
+        setGeneratingKeywords(false);
+        setModalOpen(false);
+    }, [saving]);
+
     useEffect(() => {
         if (!modalOpen) return;
         const onKey = (e) => {
-            if (e.key === 'Escape' && !saving) setModalOpen(false);
+            if (e.key === 'Escape') closeModal();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [modalOpen, saving]);
+    }, [modalOpen, closeModal]);
 
     const openCreateModal = () => {
+        modalSessionRef.current += 1;
         setEditingDoc(null);
         setForm(EMPTY_FORM);
         setShowEnSection(false);
+        setGeneratingKeywords(false);
         setFormError('');
         setModalOpen(true);
     };
 
     const openEditModal = (doc) => {
+        modalSessionRef.current += 1;
         setEditingDoc(doc);
         const enTitle = doc?.i18n?.en?.title || '';
         const enContent = doc?.i18n?.en?.content || '';
@@ -149,8 +161,83 @@ export default function KnowledgeManagementPage() {
             enContent,
         });
         setShowEnSection(Boolean(enTitle || enContent));
+        setGeneratingKeywords(false);
         setFormError('');
         setModalOpen(true);
+    };
+
+    const handleGenerateKeywords = async () => {
+        if (generatingKeywords || saving) return;
+        setFormError('');
+
+        const title = form.title.trim();
+        const content = form.content.trim();
+        if (title.length < 3 || content.length < 10) {
+            const msg = t('adminKnowledge.modal.generateNeedTitleContent');
+            setFormError(msg);
+            toast.error(msg);
+            return;
+        }
+        if (/<[^>]+>/.test(title) || /<[^>]+>/.test(content)) {
+            setFormError(t('adminKnowledge.validation.noHtml'));
+            return;
+        }
+
+        const sessionId = modalSessionRef.current;
+        try {
+            setGeneratingKeywords(true);
+            const res = await Axios({
+                ...SummaryApi.knowledge_generate_keywords,
+                data: {
+                    title,
+                    content,
+                    category: form.category,
+                    i18n: {
+                        en: {
+                            title: form.enTitle.trim(),
+                            content: form.enContent.trim(),
+                        },
+                    },
+                },
+            });
+
+            if (modalSessionRef.current !== sessionId) return;
+
+            const generated = res.data?.data?.keywords;
+            if (res.data?.success && Array.isArray(generated) && generated.length > 0) {
+                setForm((prev) => {
+                    const existing = prev.keywordsText
+                        .split(',')
+                        .map((k) => k.trim())
+                        .filter(Boolean);
+                    const merged = [];
+                    const seen = new Set();
+                    for (const kw of [...existing, ...generated]) {
+                        const key = kw.toLowerCase();
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        merged.push(kw);
+                        if (merged.length >= 15) break;
+                    }
+                    return { ...prev, keywordsText: merged.join(', ') };
+                });
+                toast.success(
+                    t('adminKnowledge.modal.generateKeywordsSuccess', {
+                        count: generated.length,
+                    })
+                );
+            }
+        } catch (error) {
+            if (modalSessionRef.current !== sessionId) return;
+            const msg =
+                error?.response?.data?.message ||
+                t('adminKnowledge.modal.generateKeywordsFailed');
+            toast.error(msg);
+        } finally {
+            if (modalSessionRef.current === sessionId) {
+                setGeneratingKeywords(false);
+            }
+        }
     };
 
     const handleSubmitForm = async (e) => {
@@ -700,7 +787,7 @@ export default function KnowledgeManagementPage() {
                     <section
                         data-modal="true"
                         onClick={(e) => {
-                            if (e.target === e.currentTarget && !saving) setModalOpen(false);
+                            if (e.target === e.currentTarget) closeModal();
                         }}
                         className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
                     >
@@ -708,7 +795,7 @@ export default function KnowledgeManagementPage() {
                             <button
                                 type="button"
                                 disabled={saving}
-                                onClick={() => setModalOpen(false)}
+                                onClick={closeModal}
                                 className="absolute top-3 right-3 sm:-top-3.5 sm:-right-3.5 z-50 w-9 h-9 rounded-full bg-card border-2 border-border text-foreground hover:text-rose-500 flex items-center justify-center shadow-md sm:shadow-xl cursor-pointer"
                                 aria-label={t('adminKnowledge.modal.closeAria')}
                             >
@@ -799,11 +886,42 @@ export default function KnowledgeManagementPage() {
                                         </div>
 
                                         <div className="space-y-1.5">
-                                            <Label htmlFor="kb-keywords" className="text-sm font-semibold">
-                                                {t(
-                                                    'adminKnowledge.modal.keywordsLabel'
-                                                )}
-                                            </Label>
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <Label htmlFor="kb-keywords" className="text-sm font-semibold">
+                                                    {t(
+                                                        'adminKnowledge.modal.keywordsLabel'
+                                                    )}
+                                                </Label>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={generatingKeywords || saving}
+                                                    onClick={handleGenerateKeywords}
+                                                    data-testid="kb-generate-keywords-btn"
+                                                    className="h-7 px-2.5 rounded-lg text-xs font-semibold border-primary/35 text-primary hover:bg-primary/10 cursor-pointer"
+                                                >
+                                                    {generatingKeywords ? (
+                                                        <>
+                                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                            <span>
+                                                                {t(
+                                                                    'adminKnowledge.modal.generatingKeywords'
+                                                                )}
+                                                            </span>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Sparkles className="w-3.5 h-3.5" />
+                                                            <span>
+                                                                {t(
+                                                                    'adminKnowledge.modal.generateKeywords'
+                                                                )}
+                                                            </span>
+                                                        </>
+                                                    )}
+                                                </Button>
+                                            </div>
                                             <Input
                                                 id="kb-keywords"
                                                 value={form.keywordsText}
@@ -938,7 +1056,7 @@ export default function KnowledgeManagementPage() {
                                                 type="button"
                                                 variant="outline"
                                                 disabled={saving}
-                                                onClick={() => setModalOpen(false)}
+                                                onClick={closeModal}
                                                 className="flex-1 sm:flex-none h-10 px-4 rounded-xl cursor-pointer"
                                             >
                                                 {t('adminKnowledge.modal.cancel')}

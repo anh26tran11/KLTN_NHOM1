@@ -511,6 +511,14 @@ const adminCatalog = {
                 keywordsLabel: 'Từ khóa tìm kiếm (phân tách bằng dấu phẩy)',
                 keywordsPlaceholder:
                     'VD: giờ mở cửa, lễ tết, hotline, đặt cọc',
+                generateKeywords: 'Gợi ý bằng AI',
+                generatingKeywords: 'Đang gợi ý...',
+                generateNeedTitleContent:
+                    'Vui lòng nhập tiêu đề (≥ 3 ký tự) và nội dung (≥ 10 ký tự) trước khi tạo từ khóa',
+                generateKeywordsSuccess:
+                    'Đã gợi ý {count} từ khóa — bạn có thể xem và chỉnh sửa lại trước khi lưu',
+                generateKeywordsFailed:
+                    'Chưa thể gợi ý từ khóa bằng AI lúc này, bạn vui lòng tự nhập tay',
                 contentLabel: 'Nội dung tri thức',
                 contentPlaceholder:
                     'Nhập nội dung chính xác để AI trả lời khách hàng (không chèn thẻ HTML/script)...',
@@ -1068,6 +1076,14 @@ const adminCatalog = {
                 keywordsLabel: 'Search Keywords (comma-separated)',
                 keywordsPlaceholder:
                     'E.g. opening hours, holiday, hotline, deposit',
+                generateKeywords: 'Suggest with AI',
+                generatingKeywords: 'Suggesting...',
+                generateNeedTitleContent:
+                    'Please enter title (3+ chars) and content (10+ chars) before generating keywords',
+                generateKeywordsSuccess:
+                    'Suggested {count} keywords — review or edit them before saving',
+                generateKeywordsFailed:
+                    'Could not generate AI keywords right now, please enter them manually',
                 contentLabel: 'Knowledge Content',
                 contentPlaceholder:
                     'Enter accurate content for the AI to answer guests (no HTML tags/scripts)...',

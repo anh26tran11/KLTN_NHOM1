@@ -315,6 +315,10 @@ const SummaryApi = {
         url: '/api/knowledge/seed',
         method: 'post'
     },
+    knowledge_generate_keywords: {
+        url: '/api/knowledge/generate-keywords',
+        method: 'post'
+    },
 
     // Support Chat (Admin REST)
     get_support_conversations: {
