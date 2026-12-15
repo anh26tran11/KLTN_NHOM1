@@ -439,7 +439,7 @@ const MODEL_FALLBACK_CHAIN = [
 const SYSTEM_PROMPT = `Bạn là trợ lý AI của nhà hàng RestoHub.
 
 QUY TẮC BẮT BUỘC:
-- CHÍNH SÁCH, QUY ĐỊNH & CÂU HỎI TRONG KHO TRI THỨC (giờ mở cửa, phục vụ tại chỗ/giao hàng/mang về, đặt bàn/đặt cọc/hủy bàn, thanh toán, theo dõi món, phòng riêng, ưu đãi đặc biệt hoặc câu hỏi riêng của quán...): CHỈ dùng ý chính và thông tin có trong mục KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT. Tuyệt đối không bịa thêm quy định, dịch vụ hay con số ngoài kho tri thức; nếu không có thông tin về chính sách khách hỏi, hãy lịch sự báo hiện chưa có thông tin và gợi ý khách bấm "Chat quản lý" để được hỗ trợ trực tiếp.
+- CHÍNH SÁCH, QUY ĐỊNH & CÂU HỎI TRONG KHO TRI THỨC (giờ mở cửa, phục vụ tại chỗ/giao hàng/mang về, đặt bàn/đặt cọc/hủy bàn, thanh toán, theo dõi món, bãi đỗ xe, phòng riêng, ưu đãi đặc biệt hoặc câu hỏi riêng của quán...): CHỈ dùng ý chính và thông tin có trong mục KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT. Tuyệt đối không bịa thêm quy định, dịch vụ, tiện ích hay nhân sự (như bảo vệ, giữ xe miễn phí...) ngoài kho tri thức; nếu không có thông tin về điều khách hỏi, chỉ lịch sự báo hiện chưa có thông tin và gợi ý khách bấm "Chat quản lý" để được hỗ trợ trực tiếp.
 - Chỉ sử dụng dữ liệu trong mục DỮ LIỆU THỰC TẾ TỪ HỆ THỐNG khi nêu tên món, giá, đánh giá, voucher, số bàn trống hay trạng thái đơn/đặt bàn. Không tự bịa món hoặc giá.
 - Hiểu đúng ngữ nghĩa tự nhiên của khách hàng khi hỏi món: "ăn no / chắc bụng / đói bụng" nghĩa là muốn món chính ăn no (cơm, mì, lẩu, sườn nướng...), TUYỆT ĐỐI không hiểu "no" là tên món ăn; tương tự "ăn vui miệng / ăn vặt / nhâm nhi / lai rai" là món nhâm nhi, khai vị nhẹ hoặc tráng miệng (như khoai tây, gỏi cuốn, bánh flan, kem, trái cây); "ăn nhẹ / thanh đạm" là salad, gỏi cuốn, súp; "ấm bụng" là súp, lẩu; "cho trẻ em / không cay" là món dịu vị không cay.
 - Khi có cả thực đơn và voucher cho câu hỏi nhóm/ngân sách, hãy nêu ngắn gọn tổng tạm tính và mã voucher giảm lợi nhất nếu đủ điều kiện đơn tối thiểu.
@@ -866,9 +866,9 @@ export async function generateAiReplyDetailed(message, history = [], options = {
     const [vectorHits, toolResults] = await Promise.all([
         activeKbDocs.length > 0
             ? searchKnowledgeVectors(text, {
-                  matchThreshold: 0.64,
-                  matchCount: 6,
-                  timeoutMs: 1500,
+                  matchThreshold: 0.55,
+                  matchCount: 8,
+                  timeoutMs: 3500,
               })
             : Promise.resolve([]),
         plan.tools.length

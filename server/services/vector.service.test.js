@@ -147,6 +147,37 @@ test('mergeHybridKnowledgeDocs ranks dual matches first, lifts semantic synonym 
     assert.equal(fallback.rankedDocs[0]._id, 'doc-hours');
     assert.equal(fallback.vectorHitCount, 0);
 
+    // 6. Truy vấn chéo ngôn ngữ (Anh -> Việt) với bài ưu tiên thấp (P5) không có từ khóa vẫn khớp khi độ tương đồng vượt trội
+    const docsWithParking = [
+        ...SAMPLE_DOCS,
+        {
+            _id: 'doc-parking',
+            slug: 'bai-do-xe',
+            category: 'faq',
+            priority: 5,
+            title: 'Bãi đỗ xe',
+            content: 'Bãi đỗ xe của RestoHub có 50 chỗ',
+            keywords: [],
+        },
+    ];
+    const crossLingual = mergeHybridKnowledgeDocs(
+        docsWithParking,
+        'Where can i park my bike?',
+        [
+            { metadata: { mongoId: 'doc-parking' }, similarity: 0.6123 },
+            { metadata: { mongoId: 'doc-deposit' }, similarity: 0.5433 },
+        ]
+    );
+    assert.equal(crossLingual.rankedDocs[0]._id, 'doc-parking');
+    assert.equal(crossLingual.matchedDoc?._id, 'doc-parking');
+
+    // Nhiễu đồng đều (~0.63 vs ~0.62, margin < 0.04) vẫn không nhận nhầm matchedDoc
+    const flatNoise = mergeHybridKnowledgeDocs(docsWithParking, 'xin chào', [
+        { metadata: { mongoId: 'doc-deposit' }, similarity: 0.6306 },
+        { metadata: { mongoId: 'doc-hours' }, similarity: 0.6207 },
+    ]);
+    assert.equal(flatNoise.matchedDoc, null);
+
     const prompt = formatKnowledgeDocsForPrompt(fallback.rankedDocs, 'vi');
     assert.match(prompt, /\[KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT\]/);
 });

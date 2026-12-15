@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 
 export const EMBEDDING_MODEL = 'gemini-embedding-001';
 export const EMBEDDING_DIMENSIONS = 768;
-export const DEFAULT_VECTOR_SEARCH_TIMEOUT_MS = 1500;
+export const DEFAULT_VECTOR_SEARCH_TIMEOUT_MS = 3500;
 const DEFAULT_SYNC_TIMEOUT_MS = 5000;
 
 let genAIClient = null;

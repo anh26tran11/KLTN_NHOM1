@@ -1,7 +1,7 @@
 import KnowledgeDocModel from "../models/knowledgeDoc.model.js";
 import { localizeField } from "./i18nHelper.js";
 
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const CACHE_TTL_MS = 30 * 1000; // 30s so serverless instances pick up newly added docs quickly
 let cachedDocs = null;
 let cacheExpiresAt = 0;
 
@@ -132,7 +132,7 @@ export function mergeHybridKnowledgeDocs(
     vectorHits = [],
     {
         maxDocs = 6,
-        strongVectorThreshold = 0.68,
+        strongVectorThreshold = 0.58,
         minVectorMargin = 0.04,
     } = {}
 ) {
