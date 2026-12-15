@@ -70,19 +70,14 @@ function hasWholePhrase(normHaystack, normPhrase) {
     return ` ${normHaystack} `.includes(` ${normPhrase} `);
 }
 
-export function selectRelevantKnowledgeDocs(
-    docs = [],
-    queryText = "",
-    maxDocs = 6,
-    { requireKeywordMatch = false } = {}
-) {
+function scoreKnowledgeDocsByKeyword(docs = [], queryText = "") {
     if (!Array.isArray(docs) || docs.length === 0) return [];
     const normQuery = normStr(queryText);
     const tokens = normQuery
         .split(" ")
         .filter((t) => t.length >= 2 && !KB_STOP_WORDS.has(t));
 
-    const scored = docs.map((doc) => {
+    return docs.map((doc) => {
         const hay = normStr(
             `${doc.title || ""} ${doc.content || ""} ${(doc.keywords || []).join(" ")} ${doc.i18n?.en?.title || ""} ${doc.i18n?.en?.content || ""}`
         );
@@ -105,15 +100,134 @@ export function selectRelevantKnowledgeDocs(
             priority: Number(doc.priority || 5),
         };
     });
+}
+
+export function selectRelevantKnowledgeDocs(
+    docs = [],
+    queryText = "",
+    maxDocs = 6,
+    { requireKeywordMatch = false } = {}
+) {
+    const scored = scoreKnowledgeDocsByKeyword(docs, queryText);
+    if (scored.length === 0) return [];
 
     const candidates = requireKeywordMatch ? scored.filter((s) => s.keywordMatches > 0) : scored;
     candidates.sort((a, b) => b.matchScore - a.matchScore || b.priority - a.priority);
     return candidates.slice(0, maxDocs).map((s) => s.doc);
 }
 
-export function formatKnowledgeContextForPrompt(docs = [], lang = "vi", queryText = "") {
-    const picked = selectRelevantKnowledgeDocs(docs, queryText, 6);
-    if (picked.length === 0) return "";
+const HYBRID_RRF_K = 60;
+const HYBRID_VECTOR_WEIGHT = 1.2;
+const HYBRID_KEYWORD_WEIGHT = 1.0;
+
+function getDocKey(doc, fallbackIndex) {
+    if (doc?._id !== undefined && doc?._id !== null) return String(doc._id);
+    if (doc?.slug) return `slug:${doc.slug}`;
+    return `idx:${fallbackIndex}`;
+}
+
+export function mergeHybridKnowledgeDocs(
+    activeDocs = [],
+    queryText = "",
+    vectorHits = [],
+    {
+        maxDocs = 6,
+        strongVectorThreshold = 0.68,
+        minVectorMargin = 0.04,
+    } = {}
+) {
+    if (!Array.isArray(activeDocs) || activeDocs.length === 0) {
+        return { rankedDocs: [], matchedDoc: null, topDoc: null, vectorHitCount: 0 };
+    }
+
+    const activeIds = new Set();
+    const docKeys = activeDocs.map((doc, idx) => {
+        const key = getDocKey(doc, idx);
+        activeIds.add(key);
+        return key;
+    });
+
+    const kwScored = scoreKnowledgeDocsByKeyword(activeDocs, queryText).map((item, idx) => ({
+        ...item,
+        key: docKeys[idx],
+    }));
+
+    const kwRankMap = new Map();
+    const kwMatched = kwScored
+        .filter((item) => item.matchScore > 0)
+        .sort((a, b) => b.matchScore - a.matchScore || b.priority - a.priority);
+    kwMatched.forEach((item, idx) => {
+        kwRankMap.set(item.key, idx + 1);
+    });
+
+    // Lọc kết quả Supabase theo danh sách bài đang bật (không bao giờ lấy bài đã tắt/xóa)
+    const vecSimByKey = new Map();
+    if (Array.isArray(vectorHits)) {
+        for (const hit of vectorHits) {
+            const mongoId = hit?.metadata?.mongoId ? String(hit.metadata.mongoId) : "";
+            if (!mongoId || !activeIds.has(mongoId)) continue;
+            const sim = Number(hit.similarity || 0);
+            const prev = vecSimByKey.get(mongoId);
+            if (prev === undefined || sim > prev) {
+                vecSimByKey.set(mongoId, sim);
+            }
+        }
+    }
+
+    const sortedVecEntries = [...vecSimByKey.entries()].sort((a, b) => b[1] - a[1]);
+    const vecRankMap = new Map();
+    sortedVecEntries.forEach(([key], idx) => {
+        vecRankMap.set(key, idx + 1);
+    });
+    const topVecSim = sortedVecEntries[0]?.[1] || 0;
+    const secondVecSim = sortedVecEntries[1]?.[1] || 0;
+    const hasClearVectorWinner =
+        topVecSim >= strongVectorThreshold &&
+        (topVecSim >= 0.74 || topVecSim - secondVecSim >= minVectorMargin);
+
+    const combined = kwScored.map((item) => {
+        const vecRank = vecRankMap.get(item.key);
+        const kwRank = kwRankMap.get(item.key);
+        const vectorSimilarity = vecSimByKey.get(item.key) || 0;
+        const rrfScore =
+            (vecRank ? HYBRID_VECTOR_WEIGHT / (HYBRID_RRF_K + vecRank) : 0) +
+            (kwRank ? HYBRID_KEYWORD_WEIGHT / (HYBRID_RRF_K + kwRank) : 0);
+
+        return {
+            ...item,
+            vectorSimilarity,
+            rrfScore,
+        };
+    });
+
+    // Độ liên quan (RRF) luôn đứng trước; độ ưu tiên (priority) chỉ phân thắng bại khi đồng hạng hoặc không có bài nào khớp
+    combined.sort(
+        (a, b) =>
+            b.rrfScore - a.rrfScore ||
+            b.vectorSimilarity - a.vectorSimilarity ||
+            b.priority - a.priority
+    );
+
+    const rankedDocs = combined.slice(0, maxDocs).map((item) => item.doc);
+    const matchedEntry =
+        combined.find(
+            (item) =>
+                item.keywordMatches > 0 ||
+                (hasClearVectorWinner && item.key === sortedVecEntries[0]?.[0])
+        ) || null;
+    const matchedDoc = matchedEntry ? matchedEntry.doc : null;
+    const topDoc = matchedDoc || rankedDocs[0] || null;
+
+    return {
+        rankedDocs,
+        matchedDoc,
+        topDoc,
+        vectorHitCount: vecSimByKey.size,
+    };
+}
+
+export function formatKnowledgeDocsForPrompt(picked = [], lang = "vi") {
+    if (!Array.isArray(picked) || picked.length === 0) return "";
 
     const lines = [];
     let charBudget = 2400;
@@ -129,6 +243,11 @@ export function formatKnowledgeContextForPrompt(docs = [], lang = "vi", queryTex
 
     if (lines.length === 0) return "";
     return `[KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT]\n${lines.join("\n")}`;
+}
+
+export function formatKnowledgeContextForPrompt(docs = [], lang = "vi", queryText = "") {
+    const picked = selectRelevantKnowledgeDocs(docs, queryText, 6);
+    return formatKnowledgeDocsForPrompt(picked, lang);
 }
 
 export const DEFAULT_KNOWLEDGE_SEEDS = [

@@ -14,6 +14,11 @@ import {
     parsePagination,
     handleControllerError,
 } from "../utils/validation.js";
+import {
+    isVectorConfigured,
+    syncKnowledgeDocBestEffort,
+    generateKnowledgeKeywords,
+} from "../services/vector.service.js";
 
 function escapeRegex(str = "") {
     return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -279,6 +284,7 @@ export async function createKnowledgeDocController(req, res) {
         });
 
         invalidateKnowledgeCache();
+        await syncKnowledgeDocBestEffort(doc);
 
         return res.status(201).json({
             message: "Thêm tài liệu tri thức thành công",
@@ -397,6 +403,7 @@ export async function updateKnowledgeDocController(req, res) {
         );
 
         invalidateKnowledgeCache();
+        await syncKnowledgeDocBestEffort(updated);
 
         return res.json({
             message: "Cập nhật tài liệu tri thức thành công",
@@ -435,6 +442,7 @@ export async function toggleKnowledgeDocController(req, res) {
         await existing.save();
 
         invalidateKnowledgeCache();
+        await syncKnowledgeDocBestEffort(existing);
 
         return res.json({
             message: nextActive ? "Đã kích hoạt tài liệu cho Chatbot" : "Đã tạm tắt tài liệu khỏi Chatbot",
@@ -472,6 +480,7 @@ export async function deleteKnowledgeDocController(req, res) {
         }
 
         invalidateKnowledgeCache();
+        await syncKnowledgeDocBestEffort(deleted);
 
         return res.json({
             message: "Đã xóa tài liệu tri thức thành công",
@@ -490,13 +499,14 @@ export async function seedKnowledgeDocsController(req, res) {
         for (const seed of DEFAULT_KNOWLEDGE_SEEDS) {
             const exists = await KnowledgeDocModel.findOne({ slug: seed.slug }).select("_id").lean();
             if (exists) continue;
-            await KnowledgeDocModel.create({
+            const created = await KnowledgeDocModel.create({
                 ...seed,
                 isActive: true,
                 isDeleted: false,
                 createdBy: req.userId,
                 updatedBy: req.userId,
             });
+            await syncKnowledgeDocBestEffort(created);
             inserted++;
         }
 
@@ -513,5 +523,128 @@ export async function seedKnowledgeDocsController(req, res) {
         });
     } catch (error) {
         return handleControllerError(res, error, "Lỗi khi nạp dữ liệu tri thức mẫu");
+    }
+}
+
+export async function syncKnowledgeVectorsController(req, res) {
+    try {
+        if (!isVectorConfigured()) {
+            return res.status(503).json({
+                message: "Chưa cấu hình GEMINI_API_KEY, SUPABASE_URL hoặc SUPABASE_SECRET_KEY",
+                error: true,
+                success: false,
+            });
+        }
+
+        const docs = await KnowledgeDocModel.find({}).lean();
+        let upserted = 0;
+        let deleted = 0;
+        let failed = 0;
+
+        for (const doc of docs) {
+            const result = await syncKnowledgeDocBestEffort(doc, { timeoutMs: 10000 });
+            if (!result.synced) {
+                failed++;
+            } else if (result.action === "upserted") {
+                upserted++;
+            } else if (result.action === "deleted") {
+                deleted++;
+            }
+        }
+
+        return res.json({
+            message: `Đã đồng bộ vector: ${upserted} cập nhật, ${deleted} đã gỡ, ${failed} lỗi`,
+            data: { total: docs.length, upserted, deleted, failed },
+            error: false,
+            success: true,
+        });
+    } catch (error) {
+        return handleControllerError(res, error, "Lỗi khi đồng bộ vector kho tri thức");
+    }
+}
+
+export async function generateKnowledgeKeywordsController(req, res) {
+    try {
+        const { title, content, category = "", i18n } = req.body || {};
+
+        if (typeof title !== "string" || title.trim().length < 3 || title.trim().length > 200) {
+            return res.status(400).json({
+                message: "Vui lòng nhập tiêu đề từ 3 đến 200 ký tự trước khi tạo từ khóa",
+                error: true,
+                success: false,
+            });
+        }
+        const cleanTitle = title.trim();
+
+        if (typeof content !== "string" || content.trim().length < 10 || content.trim().length > 4000) {
+            return res.status(400).json({
+                message: "Vui lòng nhập nội dung từ 10 đến 4000 ký tự trước khi tạo từ khóa",
+                error: true,
+                success: false,
+            });
+        }
+        const cleanContent = content.trim();
+
+        if (category && !KNOWLEDGE_CATEGORIES.includes(category)) {
+            return res.status(400).json({
+                message: "Nhóm phân loại tài liệu không hợp lệ",
+                error: true,
+                success: false,
+            });
+        }
+
+        const titleSafety = validateTextSafety(cleanTitle, "Tiêu đề");
+        if (titleSafety) {
+            return res.status(400).json({
+                message: titleSafety.error,
+                code: titleSafety.code,
+                error: true,
+                success: false,
+            });
+        }
+
+        const contentSafety = validateTextSafety(cleanContent, "Nội dung");
+        if (contentSafety) {
+            return res.status(400).json({
+                message: contentSafety.error,
+                code: contentSafety.code,
+                error: true,
+                success: false,
+            });
+        }
+
+        const safeI18n = sanitizeI18nEn(i18n, ["title", "content"]);
+        const { keywords: rawKeywords } = await generateKnowledgeKeywords({
+            title: cleanTitle,
+            content: cleanContent,
+            category,
+            enTitle: safeI18n?.en?.title || "",
+            enContent: safeI18n?.en?.content || "",
+        });
+
+        const parsed = parseKeywords(rawKeywords);
+        if (parsed.error || !parsed.value.length) {
+            return res.status(503).json({
+                message: "AI chưa gợi ý được từ khóa phù hợp, bạn vui lòng thử lại hoặc nhập tay",
+                error: true,
+                success: false,
+            });
+        }
+
+        return res.json({
+            message: `Đã gợi ý ${parsed.value.length} từ khóa phù hợp`,
+            data: { keywords: parsed.value },
+            error: false,
+            success: true,
+        });
+    } catch (error) {
+        if (error?.status === 503) {
+            return res.status(503).json({
+                message: error.message,
+                error: true,
+                success: false,
+            });
+        }
+        return handleControllerError(res, error, "Không thể gợi ý từ khóa bằng AI lúc này");
     }
 }

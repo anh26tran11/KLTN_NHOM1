@@ -12,7 +12,9 @@
     "license": "ISC",
     "description": "",
     "dependencies": {
+        "@google/genai": "^3.9.0",
         "@google/generative-ai": "^0.24.1",
+        "@supabase/supabase-js": "^2.120.1",
         "bcryptjs": "^3.0.2",
         "cloudinary": "^2.6.1",
         "cookie-parser": "^1.4.7",

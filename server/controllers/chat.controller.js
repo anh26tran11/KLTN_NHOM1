@@ -28,9 +28,10 @@ import {
 } from "../utils/chatTools.js";
 import {
     getActiveKnowledgeDocs,
-    formatKnowledgeContextForPrompt,
-    selectRelevantKnowledgeDocs,
+    formatKnowledgeDocsForPrompt,
+    mergeHybridKnowledgeDocs,
 } from "../utils/knowledgeCache.js";
+import { searchKnowledgeVectors } from "../services/vector.service.js";
 import {
     validateMenuPlanInput,
     normalizeCatalogProducts,
@@ -774,15 +775,7 @@ export async function generateAiReplyDetailed(message, history = [], options = {
         };
     }
 
-    // Load active KnowledgeDoc from RAM cache (isActive: true, isDeleted: false)
-    // Policies are managed exclusively through active KnowledgeDocs (never revive hardcoded FAQ/opening-hour fallbacks)
-    const activeKbDocs = await getActiveKnowledgeDocs().catch(() => []);
-    const kbContext = formatKnowledgeContextForPrompt(activeKbDocs, safeLang, text);
-    const matchedKbDoc =
-        selectRelevantKnowledgeDocs(activeKbDocs, text, 1, { requireKeywordMatch: true })[0] || null;
-    const topKbDoc = matchedKbDoc || selectRelevantKnowledgeDocs(activeKbDocs, text, 1)[0] || null;
-
-    // Tầng 1: Intent Router + Live MongoDB Lookup (0 LLM calls)
+    // Tầng 1: Truy xuất song song — KnowledgeDoc (RAM Cache + Supabase Vector timeout 1.5s) + Live MongoDB Tools
     const dbStart = Date.now();
     const ctx = getVietnamTimeContext(now);
     const lower = text.toLowerCase();
@@ -792,19 +785,35 @@ export async function generateAiReplyDetailed(message, history = [], options = {
     const guestMatch = lower.match(/\b(\d{1,2})\s*(?:người|nguoi|khách|khach|bạn|ban|guests?|people)\b/);
     const guestCount = guestMatch ? Number(guestMatch[1]) : null;
 
-    const toolResults = plan.tools.length
-        ? await runChatTools(plan, text, {
-              user,
-              history,
-              now,
-              timeContext: ctx,
-              parsedDate,
-              parsedTime,
-              guestCount,
-              lang: safeLang,
-          })
-        : {};
+    // Policies are managed exclusively through active KnowledgeDocs (never revive hardcoded FAQ/opening-hour fallbacks)
+    const activeKbDocs = await getActiveKnowledgeDocs().catch(() => []);
+    const [vectorHits, toolResults] = await Promise.all([
+        activeKbDocs.length > 0
+            ? searchKnowledgeVectors(text, {
+                  matchThreshold: 0.64,
+                  matchCount: 6,
+                  timeoutMs: 1500,
+              })
+            : Promise.resolve([]),
+        plan.tools.length
+            ? runChatTools(plan, text, {
+                  user,
+                  history,
+                  now,
+                  timeContext: ctx,
+                  parsedDate,
+                  parsedTime,
+                  guestCount,
+                  lang: safeLang,
+              })
+            : Promise.resolve({}),
+    ]);
     const dbLatencyMs = Date.now() - dbStart;
+
+    const hybridKb = mergeHybridKnowledgeDocs(activeKbDocs, text, vectorHits, { maxDocs: 6 });
+    const kbContext = formatKnowledgeDocsForPrompt(hybridKb.rankedDocs, safeLang);
+    const matchedKbDoc = hybridKb.matchedDoc;
+    const topKbDoc = hybridKb.topDoc;
 
     const liveToolContext = formatLiveToolContext(toolResults);
     const sources = extractProductSources(toolResults);
@@ -826,6 +835,7 @@ export async function generateAiReplyDetailed(message, history = [], options = {
                 path: `llm:${llmRes.model}`,
                 tools: plan.tools,
                 knowledgeDocsUsed: activeKbDocs.length,
+                vectorHits: hybridKb.vectorHitCount,
                 blocked: false,
                 fallback: false,
                 llmCalls: 1,
@@ -858,6 +868,7 @@ export async function generateAiReplyDetailed(message, history = [], options = {
                     path: "db_fallback",
                     tools: plan.tools,
                     knowledgeDocsUsed: activeKbDocs.length,
+                    vectorHits: hybridKb.vectorHitCount,
                     blocked: false,
                     fallback: true,
                     llmCalls: 1,
