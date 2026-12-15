@@ -161,7 +161,7 @@ export function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "",
 
     const langRule =
         lang === "en"
-            ? "\n\nLANGUAGE REQUIREMENT: The customer selected English (EN). Respond strictly in natural, polite English (2–6 concise lines, no * or ** markdown). Keep currency in VND (e.g., 100,000 VND) and voucher codes unchanged."
+            ? "\n\nLANGUAGE REQUIREMENT: The customer selected English (EN). Respond strictly in warm, natural, polite English like a helpful restaurant host (2–6 concise lines, no * or ** markdown). Keep currency in VND (e.g., 100,000 VND) and voucher codes unchanged."
             : "";
 
     return `${SYSTEM_PROMPT}
@@ -445,6 +445,7 @@ QUY TẮC BẮT BUỘC:
 - Khi có cả thực đơn và voucher cho câu hỏi nhóm/ngân sách, hãy nêu ngắn gọn tổng tạm tính và mã voucher giảm lợi nhất nếu đủ điều kiện đơn tối thiểu.
 - Chỉ báo "nhà hàng chưa có món này" khi khách hỏi đích danh một tên món cụ thể không có trong dữ liệu (ví dụ phở bò, pizza); sau đó gợi ý món gần nhất có trong thực đơn.
 - Nếu khách hỏi về thời gian mơ hồ hoặc thiếu ngày/giờ/số khách khi đặt bàn, hỏi lại nhẹ nhàng.
+- Phong cách trả lời: thân thiện, tự nhiên và tinh tế như nhân viên tư vấn nhà hàng; mở câu linh hoạt theo đúng ngữ cảnh khách hỏi (đi nhóm, gia đình, hẹn hò...), nêu gọn điểm hấp dẫn dựa trên mô tả món có sẵn và gợi mở nhẹ bước tiếp theo (chọn thêm món, áp mã voucher hoặc đặt bàn) khi phù hợp — tuyệt đối không suy diễn hay thêm thông tin ngoài dữ liệu.
 - Ngắn gọn (2–6 dòng), lịch sự, tiếng Việt, không mở/kết bài dài dòng.
 - Không thêm mục "Nguồn dữ liệu" (giao diện tự hiển thị thẻ món ăn).
 - Tuyệt đối không dùng ký tự * hoặc ** dưới mọi hình thức; dùng tối đa 1 emoji gọn đầu mỗi dòng.`;
@@ -572,22 +573,43 @@ export async function resolveOptionalRequestUser(req) {
     return verifyAccessTokenUser(token);
 }
 
-// ─── Lazy Gemini client & timeout helper ────────────────────────────────────
+// ─── Lazy Gemini client cache & multi-key failover ──────────────────────────
 const AI_REQUEST_TIMEOUT_MS = 12_000;
-let cachedGenAI = null;
+const genAICache = new Map();
 
-function getGenAIClient() {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (typeof apiKey !== "string" || !apiKey.trim()) {
+export function getChatApiKeys(env = process.env) {
+    const candidates = [
+        {
+            label: "chat",
+            apiKey: typeof env?.GEMINI_CHAT_API_KEY === "string" ? env.GEMINI_CHAT_API_KEY.trim() : "",
+        },
+        {
+            label: "default",
+            apiKey: typeof env?.GEMINI_API_KEY === "string" ? env.GEMINI_API_KEY.trim() : "",
+        },
+    ];
+    const seen = new Set();
+    const keys = [];
+    for (const item of candidates) {
+        if (!item.apiKey || seen.has(item.apiKey)) continue;
+        seen.add(item.apiKey);
+        keys.push(item);
+    }
+    return keys;
+}
+
+function getGenAIClient(rawKey) {
+    const apiKey = typeof rawKey === "string" ? rawKey.trim() : getChatApiKeys()[0]?.apiKey || "";
+    if (!apiKey) {
         const err = new Error("Dịch vụ AI chưa được cấu hình");
         err.status = 503;
         err.code = "AI_NOT_CONFIGURED";
         throw err;
     }
-    if (!cachedGenAI) {
-        cachedGenAI = new GoogleGenerativeAI(apiKey.trim());
+    if (!genAICache.has(apiKey)) {
+        genAICache.set(apiKey, new GoogleGenerativeAI(apiKey));
     }
-    return cachedGenAI;
+    return genAICache.get(apiKey);
 }
 
 function withTimeout(promise, ms = AI_REQUEST_TIMEOUT_MS) {
@@ -609,21 +631,74 @@ function withTimeout(promise, ms = AI_REQUEST_TIMEOUT_MS) {
 // ─── Gemini fallback chain ──────────────────────────────────────────────────
 const SKIP_STATUSES = new Set([429, 404, 503]);
 
+export function isInvalidApiKeyError(error) {
+    if (!error) return false;
+    const status = error.status;
+    const rawMsg = typeof error.message === "string" ? error.message : "";
+    return (
+        status === 401 ||
+        status === 403 ||
+        /API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(rawMsg)
+    );
+}
+
+function isModelNotFoundError(error) {
+    if (!error) return false;
+    if (error.status === 404) return true;
+    const rawMsg = typeof error.message === "string" ? error.message : "";
+    return rawMsg.includes("404") || rawMsg.includes("no longer available");
+}
+
 function shouldSkipError(error) {
     if (!error) return false;
     if (SKIP_STATUSES.has(error.status)) return true;
     if (typeof error.message === "string") {
-        if (
-            error.message.includes("404") ||
-            error.message.includes("503") ||
-            error.message.includes("429") ||
-            error.message.includes("high demand") ||
-            error.message.includes("no longer available")
-        ) {
+        if (/404|503|429|high demand|no longer available|quota|resource_exhausted|timed out/i.test(error.message)) {
             return true;
         }
     }
     return false;
+}
+
+export async function runGeminiWithKeyFallback(
+    invoke,
+    { apiKeys = getChatApiKeys(), models = MODEL_FALLBACK_CHAIN, logPrefix = "[Chat]" } = {}
+) {
+    if (!apiKeys.length) {
+        const err = new Error("Dịch vụ AI chưa được cấu hình");
+        err.status = 503;
+        err.code = "AI_NOT_CONFIGURED";
+        throw err;
+    }
+
+    let lastError;
+    const badKeys = new Set();
+
+    for (const modelName of models) {
+        for (const keyEntry of apiKeys) {
+            if (badKeys.has(keyEntry.apiKey)) continue;
+            try {
+                return await invoke({ modelName, keyEntry });
+            } catch (error) {
+                lastError = error;
+                if (error?.skipModel || isModelNotFoundError(error)) {
+                    console.warn(`${logPrefix} Model ${modelName} unavailable (${error.status || error.message}), trying next model...`);
+                    break;
+                }
+                if (isInvalidApiKeyError(error)) {
+                    badKeys.add(keyEntry.apiKey);
+                    console.warn(`${logPrefix} Key "${keyEntry.label}" rejected (auth error), trying next key...`);
+                    continue;
+                }
+                if (shouldSkipError(error)) {
+                    console.warn(`${logPrefix} Model ${modelName} on key "${keyEntry.label}" unavailable (${error.status || error.message}), trying next...`);
+                    continue;
+                }
+                throw error;
+            }
+        }
+    }
+    throw lastError;
 }
 
 function formatGeminiHistory(history = []) {
@@ -671,39 +746,29 @@ export function removeMarkdownAsterisks(text) {
 }
 
 async function sendWithModelFallback(message, formattedHistory, now = new Date(), liveToolContext = "", lang = "vi", knowledgeContext = "") {
-    let lastError;
-    const genAI = getGenAIClient();
     const dynamicPrompt = buildDynamicSystemPrompt(now, liveToolContext, lang, knowledgeContext);
-    for (const modelName of MODEL_FALLBACK_CHAIN) {
-        try {
-            const model = genAI.getGenerativeModel({
-                model: modelName,
-                systemInstruction: dynamicPrompt,
-                generationConfig: { maxOutputTokens: 512, temperature: 0.35 },
-            });
-            const chat = model.startChat({ history: formattedHistory });
-            const result = await withTimeout(chat.sendMessage(message), AI_REQUEST_TIMEOUT_MS);
-            const usage = result.response.usageMetadata || {};
-            console.log(`[Chat] Served by: ${modelName}`);
-            return {
-                text: result.response.text(),
-                model: modelName,
-                usage: {
-                    promptTokens: usage.promptTokenCount || 0,
-                    outputTokens: usage.candidatesTokenCount || 0,
-                    totalTokens: usage.totalTokenCount || 0,
-                },
-            };
-        } catch (error) {
-            lastError = error;
-            if (shouldSkipError(error)) {
-                console.warn(`[Chat] Model ${modelName} unavailable (${error.status || error.message}), trying next...`);
-                continue;
-            }
-            throw error;
-        }
-    }
-    throw lastError;
+    return runGeminiWithKeyFallback(async ({ modelName, keyEntry }) => {
+        const genAI = getGenAIClient(keyEntry.apiKey);
+        const model = genAI.getGenerativeModel({
+            model: modelName,
+            systemInstruction: dynamicPrompt,
+            generationConfig: { maxOutputTokens: 560, temperature: 0.55 },
+        });
+        const chat = model.startChat({ history: formattedHistory });
+        const result = await withTimeout(chat.sendMessage(message), AI_REQUEST_TIMEOUT_MS);
+        const usage = result.response.usageMetadata || {};
+        console.log(`[Chat] Served by: ${modelName} (key:${keyEntry.label})`);
+        return {
+            text: result.response.text(),
+            model: modelName,
+            keyLabel: keyEntry.label,
+            usage: {
+                promptTokens: usage.promptTokenCount || 0,
+                outputTokens: usage.candidatesTokenCount || 0,
+                totalTokens: usage.totalTokenCount || 0,
+            },
+        };
+    });
 }
 
 export function buildQuotaFallbackReply({
@@ -833,6 +898,7 @@ export async function generateAiReplyDetailed(message, history = [], options = {
             sources,
             meta: {
                 path: `llm:${llmRes.model}`,
+                keySlot: llmRes.keyLabel,
                 tools: plan.tools,
                 knowledgeDocsUsed: activeKbDocs.length,
                 vectorHits: hybridKb.vectorHitCount,
@@ -1117,10 +1183,7 @@ export async function chatController(req, res) {
     } catch (error) {
         const status = error?.status;
         const rawMsg = typeof error?.message === "string" ? error.message : "";
-        const isInvalidKey =
-            status === 401 ||
-            status === 403 ||
-            /API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(rawMsg);
+        const isInvalidKey = isInvalidApiKeyError(error);
         console.error("[Chat] AI error:", status || error?.code || "ERR", isInvalidKey ? "API_KEY_OR_AUTH_ERROR" : rawMsg.slice(0, 200));
 
         if (error?.code === "AI_NOT_CONFIGURED" || status === 503 || isInvalidKey) {
@@ -1146,7 +1209,6 @@ export async function chatController(req, res) {
 // ─── Feature 1 (PB22 / US22): AI Party / Budget Menu Planner ────────────────
 async function pickDishesWithGemini(candidates, { guests, budget, dietary, occasion, hardCap, customNote }) {
     try {
-        const genAI = getGenAIClient();
         const menuList = candidates
             .slice(0, 35)
             .map((c) => `${c.id} | ${c.name} [${c.course}] | ${c.finalPrice} VND`)
@@ -1157,8 +1219,9 @@ ONLY pick IDs from the list below. Return ONLY valid JSON array: [{"id":"<exact_
 AVAILABLE MENU:
 ${menuList}`;
 
-        for (const modelName of MODEL_FALLBACK_CHAIN) {
-            try {
+        return await runGeminiWithKeyFallback(
+            async ({ modelName, keyEntry }) => {
+                const genAI = getGenAIClient(keyEntry.apiKey);
                 const model = genAI.getGenerativeModel({
                     model: modelName,
                     generationConfig: { maxOutputTokens: 320, temperature: 0.25 },
@@ -1166,16 +1229,17 @@ ${menuList}`;
                 const res = await withTimeout(model.generateContent(prompt), 9_000);
                 const raw = res.response.text() || "";
                 const jsonMatch = raw.match(/\[[\s\S]*\]/);
-                if (!jsonMatch) continue;
+                if (!jsonMatch) {
+                    throw Object.assign(new Error("Invalid JSON array from model"), { skipModel: true });
+                }
                 const parsed = JSON.parse(jsonMatch[0]);
                 if (Array.isArray(parsed) && parsed.length > 0) {
                     return { items: parsed, usedLlm: true, model: modelName };
                 }
-            } catch (err) {
-                if (shouldSkipError(err)) continue;
-                break;
-            }
-        }
+                throw Object.assign(new Error("Empty JSON array from model"), { skipModel: true });
+            },
+            { logPrefix: "[MenuPlanner]" }
+        );
     } catch {
         // Fallback to deterministic server planner if Gemini key missing or unavailable
     }
