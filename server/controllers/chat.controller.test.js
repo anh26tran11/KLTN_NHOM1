@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+    buildDynamicSystemPrompt,
     getChatApiKeys,
     isInvalidApiKeyError,
+    resolveLiveToolPayload,
     runGeminiWithKeyFallback,
 } from "./chat.controller.js";
 
@@ -136,4 +138,60 @@ test("runGeminiWithKeyFallback rethrows non-retryable errors immediately", async
         /Invalid argument/
     );
     assert.deepEqual(calls, ["m1:chat"]);
+});
+
+test("resolveLiveToolPayload suppresses default menu cards when KnowledgeDoc matched", () => {
+    const sampleToolResults = {
+        menu: {
+            products: [
+                {
+                    id: "p1",
+                    name: "Soup Hải Sản Tóc Tiên",
+                    category: "Khai vị",
+                    price: 79000,
+                    finalPrice: 79000,
+                    discount: 0,
+                    url: "/product/soup-p1",
+                },
+            ],
+            totalActive: 1,
+            categories: ["Khai vị"],
+        },
+    };
+
+    // Policy/KB Q&A without explicit menu intent -> suppress unrelated default menu
+    const suppressed = resolveLiveToolPayload({
+        matchedKbDoc: { _id: "kb1", title: "Fun Q&A" },
+        isDefaultMenu: true,
+        toolResults: sampleToolResults,
+    });
+    assert.equal(suppressed.liveToolContext, "");
+    assert.deepEqual(suppressed.sources, []);
+
+    // Explicit menu intent alongside KB match -> keep menu context & cards
+    const keptExplicit = resolveLiveToolPayload({
+        matchedKbDoc: { _id: "kb1", title: "Policy" },
+        isDefaultMenu: false,
+        toolResults: sampleToolResults,
+    });
+    assert.match(keptExplicit.liveToolContext, /Soup Hải Sản Tóc Tiên/);
+    assert.equal(keptExplicit.sources.length, 1);
+
+    // No KB match -> keep default menu context
+    const keptNoKb = resolveLiveToolPayload({
+        matchedKbDoc: null,
+        isDefaultMenu: true,
+        toolResults: sampleToolResults,
+    });
+    assert.match(keptNoKb.liveToolContext, /Soup Hải Sản Tóc Tiên/);
+    assert.equal(keptNoKb.sources.length, 1);
+});
+
+test("buildDynamicSystemPrompt encourages natural rewriting without fabricating facts", () => {
+    const viPrompt = buildDynamicSystemPrompt(new Date(), "", "vi", "[KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT]\n- [faq] Test: Nội dung");
+    assert.match(viPrompt, /KHÔNG chép nguyên văn cộc lốc/);
+    assert.match(viPrompt, /diễn đạt lại câu chữ tự nhiên/);
+
+    const enPrompt = buildDynamicSystemPrompt(new Date(), "", "en", "[KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT]\n- [faq] Test: Content");
+    assert.match(enPrompt, /never copy knowledge base text stiffly word-for-word/);
 });

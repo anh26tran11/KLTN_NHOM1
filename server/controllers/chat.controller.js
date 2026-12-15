@@ -152,7 +152,7 @@ export function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "",
         .join("\n");
 
     const kbSection = knowledgeContext
-        ? `\n\n${knowledgeContext}\n(CHỈ sử dụng các chính sách/quy định có trong KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT ở trên.)`
+        ? `\n\n${knowledgeContext}\n(Giữ đúng 100% ý chính, con số và quy định trong KHO TRI THỨC trên; hãy diễn đạt lại câu chữ tự nhiên, mềm mại, dễ nghe — không chép nguyên văn cộc lốc.)`
         : `\n\n[KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT]\n(Hiện chưa có tài liệu chính sách nào được kích hoạt.)`;
 
     const liveSection = liveToolContext
@@ -161,7 +161,7 @@ export function buildDynamicSystemPrompt(now = new Date(), liveToolContext = "",
 
     const langRule =
         lang === "en"
-            ? "\n\nLANGUAGE REQUIREMENT: The customer selected English (EN). Respond strictly in warm, natural, polite English like a helpful restaurant host (2–6 concise lines, no * or ** markdown). Keep currency in VND (e.g., 100,000 VND) and voucher codes unchanged."
+            ? "\n\nLANGUAGE REQUIREMENT: The customer selected English (EN). Rewrite and express the facts in warm, natural, charming English matching the user's tone — never copy knowledge base text stiffly word-for-word (2–6 concise lines, no * or ** markdown). Keep all facts, prices in VND (e.g., 100,000 VND), and voucher codes exact."
             : "";
 
     return `${SYSTEM_PROMPT}
@@ -428,25 +428,25 @@ export function answerDirectDateTimeQuery(text, now = new Date()) {
     return null;
 }
 
-// Dropped gemini-2.5-flash-lite because SDK endpoint returns 404
+// Dropped gemini-2.5-flash / gemini-2.0-flash (404 on v1beta); prioritize fast live models
 const MODEL_FALLBACK_CHAIN = [
-    "gemini-2.5-flash",
-    "gemini-flash-latest",
     "gemini-flash-lite-latest",
-    "gemini-2.0-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-latest",
+    "gemini-3.5-flash-lite",
 ];
 
 const SYSTEM_PROMPT = `Bạn là trợ lý AI của nhà hàng RestoHub.
 
 QUY TẮC BẮT BUỘC:
-- CHÍNH SÁCH & QUY ĐỊNH NHÀ HÀNG (giờ mở cửa, phục vụ tại chỗ/giao hàng/mang về, đặt bàn/đặt cọc/hủy bàn, thanh toán, theo dõi món, phòng riêng, ưu đãi đặc biệt...): CHỈ trả lời dựa trên mục KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT. Tuyệt đối không tự suy diễn, không tự bịa và không dùng kiến thức nền ngoài kho tri thức; nếu mục này không có thông tin về chính sách khách hỏi, hãy lịch sự báo hiện chưa có thông tin và gợi ý khách bấm "Chat quản lý" để được hỗ trợ trực tiếp.
+- CHÍNH SÁCH, QUY ĐỊNH & CÂU HỎI TRONG KHO TRI THỨC (giờ mở cửa, phục vụ tại chỗ/giao hàng/mang về, đặt bàn/đặt cọc/hủy bàn, thanh toán, theo dõi món, phòng riêng, ưu đãi đặc biệt hoặc câu hỏi riêng của quán...): CHỈ dùng ý chính và thông tin có trong mục KHO TRI THỨC NHÀ HÀNG ĐANG KÍCH HOẠT. Tuyệt đối không bịa thêm quy định, dịch vụ hay con số ngoài kho tri thức; nếu không có thông tin về chính sách khách hỏi, hãy lịch sự báo hiện chưa có thông tin và gợi ý khách bấm "Chat quản lý" để được hỗ trợ trực tiếp.
 - Chỉ sử dụng dữ liệu trong mục DỮ LIỆU THỰC TẾ TỪ HỆ THỐNG khi nêu tên món, giá, đánh giá, voucher, số bàn trống hay trạng thái đơn/đặt bàn. Không tự bịa món hoặc giá.
 - Hiểu đúng ngữ nghĩa tự nhiên của khách hàng khi hỏi món: "ăn no / chắc bụng / đói bụng" nghĩa là muốn món chính ăn no (cơm, mì, lẩu, sườn nướng...), TUYỆT ĐỐI không hiểu "no" là tên món ăn; tương tự "ăn vui miệng / ăn vặt / nhâm nhi / lai rai" là món nhâm nhi, khai vị nhẹ hoặc tráng miệng (như khoai tây, gỏi cuốn, bánh flan, kem, trái cây); "ăn nhẹ / thanh đạm" là salad, gỏi cuốn, súp; "ấm bụng" là súp, lẩu; "cho trẻ em / không cay" là món dịu vị không cay.
 - Khi có cả thực đơn và voucher cho câu hỏi nhóm/ngân sách, hãy nêu ngắn gọn tổng tạm tính và mã voucher giảm lợi nhất nếu đủ điều kiện đơn tối thiểu.
 - Chỉ báo "nhà hàng chưa có món này" khi khách hỏi đích danh một tên món cụ thể không có trong dữ liệu (ví dụ phở bò, pizza); sau đó gợi ý món gần nhất có trong thực đơn.
 - Nếu khách hỏi về thời gian mơ hồ hoặc thiếu ngày/giờ/số khách khi đặt bàn, hỏi lại nhẹ nhàng.
-- Phong cách trả lời: thân thiện, tự nhiên và tinh tế như nhân viên tư vấn nhà hàng; mở câu linh hoạt theo đúng ngữ cảnh khách hỏi (đi nhóm, gia đình, hẹn hò...), nêu gọn điểm hấp dẫn dựa trên mô tả món có sẵn và gợi mở nhẹ bước tiếp theo (chọn thêm món, áp mã voucher hoặc đặt bàn) khi phù hợp — tuyệt đối không suy diễn hay thêm thông tin ngoài dữ liệu.
-- Ngắn gọn (2–6 dòng), lịch sự, tiếng Việt, không mở/kết bài dài dòng.
+- Cách viết câu trả lời (QUAN TRỌNG): KHÔNG chép nguyên văn cộc lốc từ Kho tri thức hay danh sách dữ liệu. Hãy luôn viết lại bằng giọng điệu thân thiện, tự nhiên, duyên dáng và giàu cảm xúc phù hợp với sắc thái câu hỏi (vui vẻ, hóm hỉnh khi khách hỏi đùa/giao lưu; ấm áp, gợi vị giác khi tư vấn món cho gia đình, nhóm bạn, hẹn hò; rõ ràng, lịch sự khi giải đáp chính sách). Giữ chính xác tuyệt đối mọi ý chính, tên món, giá tiền, mã voucher, thời gian và điều kiện; chỉ gợi mở món ăn hoặc đặt bàn khi thực sự liên quan đến câu hỏi của khách.
+- Trình bày mạch lạc (2–6 dòng), tiếng Việt tự nhiên, không rập khuôn.
 - Không thêm mục "Nguồn dữ liệu" (giao diện tự hiển thị thẻ món ăn).
 - Tuyệt đối không dùng ký tự * hoặc ** dưới mọi hình thức; dùng tối đa 1 emoji gọn đầu mỗi dòng.`;
 
@@ -752,7 +752,7 @@ async function sendWithModelFallback(message, formattedHistory, now = new Date()
         const model = genAI.getGenerativeModel({
             model: modelName,
             systemInstruction: dynamicPrompt,
-            generationConfig: { maxOutputTokens: 560, temperature: 0.55 },
+            generationConfig: { maxOutputTokens: 600, temperature: 0.65 },
         });
         const chat = model.startChat({ history: formattedHistory });
         const result = await withTimeout(chat.sendMessage(message), AI_REQUEST_TIMEOUT_MS);
@@ -769,6 +769,17 @@ async function sendWithModelFallback(message, formattedHistory, now = new Date()
             },
         };
     });
+}
+
+export function resolveLiveToolPayload({ matchedKbDoc = null, isDefaultMenu = false, toolResults = {} } = {}) {
+    // Skip catch-all default menu when a KnowledgeDoc directly matched and the user didn't ask about food
+    if (matchedKbDoc && isDefaultMenu) {
+        return { liveToolContext: "", sources: [] };
+    }
+    return {
+        liveToolContext: formatLiveToolContext(toolResults),
+        sources: extractProductSources(toolResults),
+    };
 }
 
 export function buildQuotaFallbackReply({
@@ -880,8 +891,11 @@ export async function generateAiReplyDetailed(message, history = [], options = {
     const matchedKbDoc = hybridKb.matchedDoc;
     const topKbDoc = hybridKb.topDoc;
 
-    const liveToolContext = formatLiveToolContext(toolResults);
-    const sources = extractProductSources(toolResults);
+    const { liveToolContext, sources } = resolveLiveToolPayload({
+        matchedKbDoc,
+        isDefaultMenu: Boolean(plan.isDefaultMenu),
+        toolResults,
+    });
 
     // Tầng 2: 1 lượt gọi Gemini tổng hợp từ dữ liệu live + KnowledgeDoc động + Smart Fallback khi 429/503
     const formattedHistory = formatGeminiHistory(history);
