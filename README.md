@@ -8,6 +8,7 @@
 ![Vite](https://img.shields.io/badge/Vite-7-646CFF?style=for-the-badge&logo=vite&logoColor=fff)
 ![Node.js](https://img.shields.io/badge/Node.js-Express%205-339933?style=for-the-badge&logo=node.js&logoColor=fff)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%208-47A248?style=for-the-badge&logo=mongodb&logoColor=fff)
+![Supabase](https://img.shields.io/badge/Supabase-pgvector-3ECF8E?style=for-the-badge&logo=supabase&logoColor=111)
 ![Tailwind](https://img.shields.io/badge/TailwindCSS-3-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=fff)
 ![Socket.io](https://img.shields.io/badge/Socket.io-4-010101?style=for-the-badge&logo=socket.io&logoColor=fff)
 ![Gemini](https://img.shields.io/badge/Gemini-AI-8E75FF?style=for-the-badge&logo=google&logoColor=fff)
@@ -23,7 +24,7 @@
 Hệ thống được xây dựng theo mô hình tách riêng:
 
 - **Frontend (`client/`)**: React 19, Vite 7, JavaScript ES6+ & TypeScript, Tailwind CSS 3, Shadcn/Radix UI, Redux Toolkit, Socket.io Client.
-- **Backend (`server/`)**: Node.js 20+, Express 5, MongoDB & Mongoose 8, Socket.io 4, JWT & Google OAuth 2.0, Cloudinary, SePay VietQR, Google Gemini AI, Nodemailer.
+- **Backend (`server/`)**: Node.js 20+, Express 5, MongoDB & Mongoose 8, Supabase `pgvector`, Socket.io 4, JWT & Google OAuth 2.0, Cloudinary, SePay VietQR, Google Gemini AI & Embedding, Nodemailer.
 
 ---
 
@@ -54,8 +55,8 @@ Hệ thống được xây dựng theo mô hình tách riêng:
 | **Phục vụ (`WAITER`)** | Xem sơ đồ & cập nhật trạng thái bàn, quản lý danh sách đặt bàn, quản lý đơn gọi món tại bàn (POS), theo dõi tiến độ món từ bếp, xác nhận thanh toán & in hóa đơn K80 |
 | **Thu ngân (`CASHIER`)** | Quản lý hóa đơn & lịch sử thanh toán, xác nhận thu tiền mặt / đối soát VietQR, in phiếu K80, xuất hóa đơn Excel, xử lý đơn tại bàn & đặt bàn |
 | **Đầu bếp (`CHEF`)** | Màn hình điều phối bếp **KDS** realtime qua Socket.io, nhận âm báo món mới, lọc theo bàn/trạng thái, cập nhật tiến độ (`pending` → `cooking` → `done` → `served`) & cảnh báo món trễ |
-| **Quản lý (`MANAGER`)** | Toàn quyền vận hành: quản lý thực đơn (danh mục, loại sản phẩm, món ăn, xóa mềm & nội dung song ngữ `i18n.en`), bàn ăn, nhân viên, khách hàng (khóa & thu hồi phiên tức thì), voucher, đánh giá, thông báo, hộp thư hỗ trợ trực tuyến, kho tri thức Chatbot (`KnowledgeDoc`) và báo cáo doanh thu (Excel/PDF) |
-| **AI Assistant** | Chatbot mô hình lai (1 lượt gọi Google Gemini + truy vấn trực tiếp MongoDB cho `Product`, `Voucher`, `KnowledgeDoc`), gợi ý mâm/bàn tiệc theo ngân sách & tối ưu Voucher, chuyển tiếp chat Quản lý |
+| **Quản lý (`MANAGER`)** | Toàn quyền vận hành: quản lý thực đơn (danh mục, loại sản phẩm, món ăn, xóa mềm & nội dung song ngữ `i18n.en`), bàn ăn, nhân viên, khách hàng (khóa & thu hồi phiên tức thì), voucher, đánh giá, thông báo, hộp thư hỗ trợ trực tuyến, kho tri thức Chatbot (`KnowledgeDoc` có gợi ý từ khóa bằng AI & tự đồng bộ vector sang Supabase) và báo cáo doanh thu (Excel/PDF) |
+| **AI Assistant** | Chatbot Hybrid RAG (kết hợp tìm từ khóa MongoDB/RAM cache + tìm hiểu ý nghĩa qua Supabase `pgvector` & Gemini Embedding, tự lùi về từ khóa nếu timeout/lỗi + truy vấn trực tiếp MongoDB cho `Product`, `Voucher`, bàn trống, đơn cá nhân), gợi ý mâm/bàn tiệc theo ngân sách & tối ưu Voucher, chuyển tiếp chat Quản lý |
 
 Các điểm đáng chú ý:
 
@@ -98,7 +99,8 @@ Các điểm đáng chú ý:
 | Socket.io 4 | Kênh WebSocket thời gian thực |
 | JWT & `bcryptjs` | Xác thực Access/Refresh Token, mã hóa mật khẩu |
 | `google-auth-library` | Xác thực Google OAuth 2.0 |
-| `@google/generative-ai` | Trợ lý AI Gemini (chuỗi dự phòng Flash + Fallback 429) |
+| `@google/generative-ai` & `@google/genai` | Trợ lý AI Gemini (chuỗi dự phòng + Fallback 429), tạo vector embedding (`gemini-embedding-001`, 768 chiều) và gợi ý từ khóa tri thức tự động |
+| `@supabase/supabase-js` (`pgvector`) | Lưu trữ vector (HNSW index) và truy vấn ngữ nghĩa (`match_documents`) cho tìm kiếm Hybrid RAG |
 | SePay & VietQR (`qrcode`) | Sinh mã QR thanh toán và đối soát Webhook tự động |
 | Cloudinary & Multer | Tải lên và lưu trữ hình ảnh |
 | Nodemailer | Gửi email xác thực tài khoản, OTP và xác nhận đặt bàn |
@@ -136,9 +138,9 @@ RestoHub/
 |   +-- middleware/          # Xác thực JWT, phân quyền RBAC, Multer, rate-limit
 |   +-- models/              # 16 file Mongoose schemas (tổng 17 collection gồm BookingLock)
 |   +-- route/               # 17 nhóm REST API routes
-|   +-- services/
+|   +-- services/            # Dịch vụ vector Hybrid RAG (Gemini Embedding + Supabase pgvector) & gợi ý từ khóa AI
 |   +-- socket/              # appSocket & supportChat socket (Socket.io)
-|   +-- utils/               # Token, OTP, email templates, menuPlanner, contentModeration, i18n
+|   +-- utils/               # Token, OTP, email templates, menuPlanner, knowledgeCache (Hybrid RRF), contentModeration, i18n
 |   +-- index.js
 |   +-- package.json
 +-- package.json
@@ -153,7 +155,8 @@ RestoHub/
 - **MongoDB Atlas** hoặc **MongoDB local** tại `mongodb://127.0.0.1:27017/RestoHub` (backend có cơ chế fallback về local nếu `MONGODB_URL` lỗi kết nối).
 - Tài khoản **Cloudinary** (upload ảnh món ăn & avatar).
 - Tài khoản **SePay** (đối soát thanh toán chuyển khoản VietQR).
-- **Google Gemini API key** (Trợ lý AI).
+- **Google Gemini API key** (Trợ lý AI, Gemini Embedding và gợi ý từ khóa tri thức).
+- **Supabase project** có bật `pgvector` *(tùy chọn — dùng cho nhánh tìm kiếm ngữ nghĩa Hybrid RAG; nếu bỏ trống, chatbot tự động chạy theo tìm kiếm từ khóa trên MongoDB)*.
 - **Google OAuth Client ID** (đăng nhập bằng Google).
 - Tài khoản **SMTP / Gmail App Password** (gửi email xác thực, OTP và xác nhận đặt bàn).
 
@@ -255,6 +258,11 @@ CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 # Google Gemini AI
 GEMINI_API_KEY=your_gemini_api_key
 
+# Supabase pgvector (tùy chọn — dùng cho Hybrid RAG)
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_SECRET_KEY=your_supabase_secret_key
+# (cũng hỗ trợ tên biến SUPABASE_SERVICE_ROLE_KEY)
+
 # SePay & VietQR
 SEPAY_BANK_NAME=your_bank_code_or_name
 SEPAY_ACCOUNT_NUMBER=your_account_number
@@ -283,9 +291,63 @@ POST https://<your-public-domain>/api/order/sepay-webhook
 
 ## Cấu hình Knowledge Base
 
-Trợ lý AI RestoHub sử dụng kho tri thức động lưu trực tiếp trên **MongoDB** (collection `KnowledgeDoc`) kèm bộ nhớ đệm (`knowledgeCache.js`) tự động làm mới ngay sau mỗi thay đổi.
+Trợ lý AI RestoHub sử dụng kiến trúc **Hybrid RAG**:
 
-Để khởi tạo nhanh bộ dữ liệu tri thức mẫu (giờ mở cửa, quy định đặt cọc, món đặc trưng, ưu đãi):
+- **MongoDB (`KnowledgeDoc`)** vẫn là nguồn dữ liệu gốc (Source of Truth), kèm bộ nhớ đệm RAM (`knowledgeCache.js`) tự động làm mới sau mỗi thay đổi.
+- **Supabase (`pgvector`) + Gemini Embedding (`gemini-embedding-001`, 768 chiều)** bổ sung nhánh tìm kiếm theo ý nghĩa:
+  - Khi Quản lý **thêm / sửa / bật-tắt / xóa / nạp mẫu** tại `/dashboard/knowledge`, backend tự động đồng bộ vector sang bảng `public.documents` trên Supabase (bài bị tắt hoặc xóa sẽ tự được gỡ vector; lỗi mạng/Supabase không làm gián đoạn thao tác MongoDB).
+  - Khi khách nhắn tin, chatbot chạy **song song** tìm từ khóa + tìm ngữ nghĩa trên Supabase (giới hạn chờ `1,5 giây`) rồi gộp xếp hạng (ưu tiên bài khớp cả 2 nhánh, vẫn dùng độ ưu tiên `priority` khi đồng hạng). Nếu Supabase/Gemini quá tải hoặc chưa cấu hình, hệ thống tự động lùi về tìm kiếm từ khóa trên RAM cache.
+- **Gợi ý từ khóa bằng AI:** Trong form thêm/sửa tri thức tại `/dashboard/knowledge`, Quản lý có thể bấm nút **"Gợi ý bằng AI"** (`POST /api/knowledge/generate-keywords`) để Gemini đọc tiêu đề + nội dung và đề xuất cụm từ khóa ngắn gọn sát nội dung (gộp thêm vào từ khóa đã nhập tay để duyệt lại trước khi lưu).
+
+### 1. Khởi tạo bảng vector trên Supabase (chạy 1 lần trong SQL Editor)
+
+```sql
+create extension if not exists vector with schema extensions;
+
+create table if not exists public.documents (
+  id bigint generated always as identity primary key,
+  content text not null,
+  metadata jsonb default '{}'::jsonb,
+  embedding extensions.vector(768) not null,
+  created_at timestamptz default now()
+);
+
+create index if not exists documents_embedding_idx
+  on public.documents
+  using hnsw (embedding extensions.vector_cosine_ops);
+
+create or replace function public.match_documents (
+  query_embedding extensions.vector(768),
+  match_threshold float default 0.5,
+  match_count int default 5
+)
+returns table (
+  id bigint,
+  content text,
+  metadata jsonb,
+  similarity float
+)
+language sql stable
+set search_path = public, extensions
+as $$
+  select
+    d.id,
+    d.content,
+    d.metadata,
+    1 - (d.embedding <=> query_embedding) as similarity
+  from public.documents d
+  where 1 - (d.embedding <=> query_embedding) > match_threshold
+  order by d.embedding <=> query_embedding
+  limit match_count;
+$$;
+
+grant usage on schema public, extensions to service_role;
+grant select, insert, update, delete on table public.documents to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant execute on function public.match_documents(extensions.vector, float, int) to service_role;
+```
+
+### 2. Nạp dữ liệu tri thức mẫu & đồng bộ vector
 
 1. Đăng nhập bằng tài khoản có vai trò **`MANAGER`**.
 2. Truy cập trang quản trị kho tri thức tại:
@@ -294,7 +356,8 @@ Trợ lý AI RestoHub sử dụng kho tri thức động lưu trực tiếp trê
 /dashboard/knowledge
 ```
 
-3. Nhấn nút **"Nạp tri thức mẫu"** (gọi `POST /api/knowledge/seed`), hoặc thêm/chỉnh sửa trực tiếp từng tài liệu (hỗ trợ phân loại `policy`, `faq`, `menu_guide`, `booking_guide`, `promotion`, `other`, độ ưu tiên `1–10` và bản dịch song ngữ `i18n.en`).
+3. Nhấn nút **"Nạp tri thức mẫu"** (gọi `POST /api/knowledge/seed`), hoặc thêm/chỉnh sửa trực tiếp từng tài liệu (hỗ trợ phân loại `policy`, `faq`, `menu_guide`, `booking_guide`, `promotion`, `other`, độ ưu tiên `1–10`, gợi ý từ khóa bằng AI và bản dịch song ngữ `i18n.en`).
+4. Nếu cần đồng bộ lại toàn bộ bài viết đang có từ MongoDB sang Supabase sau khi cấu hình mới, Quản lý có thể gọi `POST /api/knowledge/sync-vectors`.
 
 Chỉ các bản ghi có `isActive = true` và `isDeleted = false` mới được Trợ lý AI truy xuất khi trả lời khách hàng.
 
@@ -423,12 +486,15 @@ npm run build
 npm run lint
 ```
 
-Kiểm tra syntax Backend:
+Kiểm tra syntax và chạy test Backend (Hybrid RAG & gợi ý từ khóa):
 
 ```bash
 cd server
 node --check index.js
 node --check controllers/chat.controller.js
+node --test services/vector.service.test.js
+# Chạy kèm kiểm tra trực tiếp Gemini + Supabase (PowerShell):
+# $env:LIVE_TEST="1"; node --test services/vector.service.test.js
 ```
 
 ---
@@ -438,7 +504,7 @@ node --check controllers/chat.controller.js
 - Không commit `.env`, API key, secret key hoặc `tai_khoan_va_mat_khau.txt` lên Git (đã khai báo trong `.gitignore`).
 - Xác thực JWT kết hợp Refresh Token băm SHA-256 và `tokenVersion` thu hồi phiên tức thì khi khóa tài khoản hoặc đổi mật khẩu.
 - Backend bật `helmet`, chặn khóa nguy hiểm trong JSON body (`$`, `__proto__`, `constructor`, `prototype`) và áp dụng rate limiting cho endpoint nhạy cảm cũng như sự kiện Socket.io.
-- `SEPAY_API_KEY`, `CLOUDINARY_API_SECRET` và `GEMINI_API_KEY` chỉ được đặt ở Backend; đối soát thanh toán dùng khóa `Idempotency-Key` (`CheckoutIdempotency`) và nhật ký `PaymentWebhookLog` chống xử lý trùng.
+- `SEPAY_API_KEY`, `CLOUDINARY_API_SECRET`, `GEMINI_API_KEY` và `SUPABASE_SECRET_KEY` chỉ được đặt ở Backend; đối soát thanh toán dùng khóa `Idempotency-Key` (`CheckoutIdempotency`) và nhật ký `PaymentWebhookLog` chống xử lý trùng.
 - Liên kết theo dõi công khai `/track/:code` dùng mã `shareCode` 96-bit khó đoán, có rate-limit chống dò mã và loại bỏ hoàn toàn thông tin định danh cá nhân (PII).
 - Google Gemini free tier có giới hạn hạn mức (HTTP 429); khi hết quota, Trợ lý AI tự động chuyển sang chuỗi mô hình dự phòng và chế độ Fallback dựa trên dữ liệu thực tế từ MongoDB.
 
