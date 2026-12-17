@@ -14,6 +14,8 @@ export function getSocket() {
             socket = null;
         }
         socket = io(SOCKET_URL, {
+            // Skip HTTP polling so multi-AZ ALB behind CloudFront HTTP:80 does not break sticky sessions
+            transports: ["websocket"],
             autoConnect: false,
             withCredentials: true,
             auth: (cb) => {
