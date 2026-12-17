@@ -64,6 +64,7 @@ export function registerSupportChatSocket(io) {
                 if (authUser) {
                     socket.userId = String(authUser._id);
                     socket.userRole = authUser.role;
+                    socket.join(`user:${socket.userId}`);
                 }
 
                 let chat = hasConvId
@@ -531,6 +532,7 @@ export function registerSupportChatSocket(io) {
                 socket.isAdmin = true;
                 socket.userId = adminId;
                 socket.userRole = adminUser.role;
+                socket.join(`user:${adminId}`);
                 socket.adminName = adminUser.name?.trim().slice(0, 120) || "Quản lý";
                 console.log(`[Socket] Admin joined: ${socket.id}`);
                 socket.emit("admin:joined", { message: "Đã kết nối admin panel" });

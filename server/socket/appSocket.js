@@ -1,3 +1,4 @@
+import { createAdapter } from "@socket.io/mongo-adapter";
 import BookingModel from "../models/booking.model.js";
 import OrderModel from "../models/order.model.js";
 import TableOrderModel from "../models/tableOrder.model.js";
@@ -73,20 +74,77 @@ function leaveRoomsMatching(socket, predicate) {
     }
 }
 
+const MONGO_ADAPTER_COLLECTION = "socket.io-adapter-events";
+const REPLICA_TOPOLOGY_TYPES = new Set([
+    "ReplicaSetWithPrimary",
+    "ReplicaSetNoPrimary",
+    "Sharded",
+]);
+// Delay room eviction/disconnect slightly so MongoAdapter broadcast finishes publishing before local sockets leave
+const ADAPTER_EVICT_DELAY_MS = 150;
+
+export async function attachMongoSocketAdapter(io, mongooseConnection, options = {}) {
+    if (!io || !mongooseConnection?.db) {
+        return { attached: false, reason: "no_db" };
+    }
+
+    const topologyType = mongooseConnection.getClient?.()?.topology?.description?.type;
+    if (topologyType && !REPLICA_TOPOLOGY_TYPES.has(topologyType)) {
+        console.warn(
+            `⚠️ [Socket.IO] Standalone MongoDB (${topologyType}) does not support Change Streams; keeping in-memory adapter`
+        );
+        return { attached: false, reason: "standalone" };
+    }
+
+    const collectionName = options.collectionName || MONGO_ADAPTER_COLLECTION;
+    try {
+        let collection;
+        try {
+            collection = await mongooseConnection.db.createCollection(collectionName, {
+                capped: true,
+                size: 1_000_000,
+                max: 10_000,
+            });
+        } catch (err) {
+            // MongoDB error code 48 = NamespaceExists (collection already created by another instance)
+            if (err?.code === 48 || err?.codeName === "NamespaceExists") {
+                collection = mongooseConnection.db.collection(collectionName);
+            } else {
+                throw err;
+            }
+        }
+
+        // shortcut: Atlas M0 free tier shares ops/bandwidth with app queries; upgrade to @socket.io/redis-adapter under high realtime traffic
+        io.adapter(
+            createAdapter(collection, {
+                heartbeatInterval: 30_000,
+                heartbeatTimeout: 65_000,
+                // Keep below connectDB socketTimeoutMS (20s) so idle Change Streams don't timeout/reconnect
+                changeStreamOptions: { maxAwaitTimeMS: 10_000 },
+                ...options.adapterOptions,
+            })
+        );
+        console.log(`✅ [Socket.IO] MongoDB multi-node adapter attached (${collectionName})`);
+        return { attached: true, collectionName };
+    } catch (err) {
+        console.warn(
+            "⚠️ [Socket.IO] Failed to attach MongoDB adapter, falling back to in-memory:",
+            err?.message || err
+        );
+        return { attached: false, reason: "error", error: err };
+    }
+}
+
 export function evictTableRoomCustomers(tableNumber) {
     if (!ioInstance) return;
     const tableRoom = normalizeTableRoom(tableNumber);
     if (!tableRoom) return;
 
-    const roomSockets = ioInstance.sockets?.adapter?.rooms?.get(tableRoom);
-    if (!roomSockets) return;
-
-    for (const socketId of [...roomSockets]) {
-        const sock = ioInstance.sockets.sockets.get(socketId);
-        if (sock && !sock.rooms.has("all_staff") && !STAFF_ROLES.has(sock.userRole)) {
-            sock.leave(tableRoom);
-        }
-    }
+    const timer = setTimeout(() => {
+        if (!ioInstance) return;
+        ioInstance.in(tableRoom).except("all_staff").socketsLeave(tableRoom);
+    }, ADAPTER_EVICT_DELAY_MS);
+    timer.unref?.();
 }
 
 export function initAppSocket(io) {
@@ -172,6 +230,10 @@ export function initAppSocket(io) {
 
                 socket.userId = String(verifiedUser._id);
                 socket.userRole = verifiedUser.role;
+                socket.join(`user:${socket.userId}`);
+                if (STAFF_ROLES.has(verifiedUser.role)) {
+                    socket.join("all_staff");
+                }
 
                 leaveRoomsMatching(socket, (room) => room.startsWith("table:"));
                 const room = normalizeTableRoom(matchedOrder.tableNumber);
@@ -257,6 +319,7 @@ export function initAppSocket(io) {
                 if (verifiedUser) {
                     socket.userId = String(verifiedUser._id);
                     socket.userRole = verifiedUser.role;
+                    socket.join(`user:${socket.userId}`);
                 }
 
                 leaveRoomsMatching(socket, (room) => room.startsWith("payment:"));
@@ -306,31 +369,31 @@ export function emitAccountRevoked(
     const uid = String(userId);
     const roomName = `user:${uid}`;
 
-    const socketsToDisconnect = new Set();
-    const roomSockets = ioInstance.sockets?.adapter?.rooms?.get(roomName);
-    if (roomSockets) {
-        for (const socketId of roomSockets) {
-            const sock = ioInstance.sockets.sockets.get(socketId);
-            if (sock) socketsToDisconnect.add(sock);
-        }
-    }
-    for (const sock of ioInstance.sockets?.sockets?.values() || []) {
-        if (sock.userId === uid) {
-            socketsToDisconnect.add(sock);
-        }
-    }
-
     const payload = {
         userId: uid,
         code: "TOKEN_REVOKED",
         message,
     };
 
-    for (const sock of socketsToDisconnect) {
-        sock.emit("account:revoked", payload);
-        leaveRoomsMatching(sock, () => true);
-        sock.disconnect(true);
+    ioInstance.to(roomName).emit("account:revoked", payload);
+
+    const extraLocalSockets = [];
+    for (const sock of ioInstance.sockets?.sockets?.values() || []) {
+        if (sock.userId === uid && !sock.rooms.has(roomName)) {
+            sock.emit("account:revoked", payload);
+            extraLocalSockets.push(sock);
+        }
     }
+
+    const timer = setTimeout(() => {
+        if (!ioInstance) return;
+        ioInstance.in(roomName).disconnectSockets(true);
+        for (const sock of extraLocalSockets) {
+            leaveRoomsMatching(sock, () => true);
+            sock.disconnect(true);
+        }
+    }, ADAPTER_EVICT_DELAY_MS);
+    timer.unref?.();
 }
 
 export function emitNotification(notification) {
@@ -500,13 +563,11 @@ export function emitPublicTrackingRevoked(shareCode) {
     if (!ioInstance || !shareCode) return;
     const room = `track:${shareCode}`;
     ioInstance.to(room).emit("tracking:revoked", { revoked: true });
-    const roomSockets = ioInstance.sockets?.adapter?.rooms?.get(room);
-    if (roomSockets) {
-        for (const sid of [...roomSockets]) {
-            const s = ioInstance.sockets.sockets.get(sid);
-            if (s) s.leave(room);
-        }
-    }
+    const timer = setTimeout(() => {
+        if (!ioInstance) return;
+        ioInstance.in(room).socketsLeave(room);
+    }, ADAPTER_EVICT_DELAY_MS);
+    timer.unref?.();
 }
 
 export function emitBookingDepositPaid(bookingData) {

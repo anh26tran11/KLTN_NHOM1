@@ -26,7 +26,7 @@ import notificationRouter from './route/notification.route.js';
 import reviewRouter from './route/review.route.js';
 import knowledgeRouter from './route/knowledge.route.js';
 import { registerSupportChatSocket } from "./socket/supportChat.socket.js";
-import { initAppSocket } from "./socket/appSocket.js";
+import { attachMongoSocketAdapter, initAppSocket } from "./socket/appSocket.js";
 import {
     ensureDailyTableReset,
     resetStaleOccupiedTablesForNewDay,
@@ -248,7 +248,8 @@ if (!isVercel) {
     initAppSocket(io);
 
     connectDB()
-        .then(async () => {
+        .then(async (mongoConnection) => {
+            await attachMongoSocketAdapter(io, mongoConnection);
             let startupResetFailed = false;
             await resetStaleOccupiedTablesForNewDay().catch((err) => {
                 startupResetFailed = true;
